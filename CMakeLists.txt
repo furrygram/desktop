@@ -65,3 +65,4 @@ set(desktop_app_skip_libs
 
 add_subdirectory(cmake)
 add_subdirectory(Telegram)
+add_subdirectory(mod)

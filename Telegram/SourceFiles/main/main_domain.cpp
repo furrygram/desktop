@@ -18,6 +18,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "export/export_settings.h"
 #include "main/main_account.h"
 #include "main/main_session.h"
+#include "mod/accounts/mod_accounts.h"
 #include "mtproto/mtproto_config.h"
 #include "mtproto/mtproto_dc_options.h"
 #include "storage/localstorage.h"
@@ -343,7 +344,7 @@ void Domain::scheduleUpdateUnreadBadge() {
 
 not_null<Main::Account*> Domain::add(MTP::Environment environment) {
 	Expects(started());
-	Expects(_accounts.size() < kPremiumMaxAccounts);
+	Expects(Mod::Accounts::CanAdd(_accounts.size()));
 
 	static const auto cloneConfig = [](const MTP::Config &config) {
 		return std::make_unique<MTP::Config>(config);
@@ -634,7 +635,7 @@ int Domain::maxAccounts() const {
 			&& (d.account->session().premium()
 				|| d.account->session().isTestMode());
 	});
-	return std::min(int(premiumCount) + kMaxAccounts, kPremiumMaxAccounts);
+	return Mod::Accounts::EffectiveLimit(int(premiumCount));
 }
 
 rpl::producer<int> Domain::maxAccountsChanges() const {

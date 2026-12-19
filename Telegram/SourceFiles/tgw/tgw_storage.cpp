@@ -22,6 +22,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "tgw/tgw_storage_disk.h"
 #include "twidget/sdk_policy.h"
 
+#include <QtCore/QDir>
+
 #include <atomic>
 
 namespace Tgw {
@@ -757,9 +759,15 @@ void EraseStorage(not_null<Main::Account*> account) {
 void EraseDomainStorage(
 		not_null<Main::Domain*> domain,
 		const QString &dataName) {
-	for (auto i = 0; i != Main::Domain::kPremiumMaxAccounts; ++i) {
-		auto account = Main::Account(domain, dataName, i);
-		EraseStorage(&account);
+	auto account = Main::Account(domain, dataName, 0);
+	const auto tdata = QDir(account.local().basePath()).absolutePath();
+	const auto entries = QDir(tdata).entryInfoList(
+		QDir::Dirs | QDir::NoDotAndDotDot);
+	for (const auto &entry : entries) {
+		const auto folder = entry.absoluteFilePath();
+		if (QDir(folder).exists(u"tgw"_q)) {
+			EraseStorageFolder(QDir(folder).filePath(u"tgw/"_q));
+		}
 	}
 	Storage::details::Sync();
 }

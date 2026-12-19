@@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
 #include "menu/menu_mark_as_read.h"
+#include "mod/accounts/mod_accounts.h"
 #include "mtproto/mtproto_dc_options.h"
 #include "settings/business/settings_chatbots.h"
 #include "settings/sections/settings_main.h"
@@ -1192,7 +1193,7 @@ void AccountsList::rebuild() {
 		std::max(1, count - premiumLimit));
 
 	_addAccount->toggle(
-		(count < ::Main::Domain::kPremiumMaxAccounts),
+		Mod::Accounts::CanAdd(count),
 		anim::type::instant);
 
 	_reorder->start();

@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "media/streaming/media_streaming_instance.h"
 #include "media/streaming/media_streaming_player.h"
+#include "mod/accounts/mod_accounts.h"
 #include "settings/sections/settings_business.h"
 #include "settings/sections/settings_premium.h"
 #include "ui/boxes/confirm_box.h"
@@ -1687,20 +1688,22 @@ void DoubledLimitsPreviewBox(
 			premium,
 		});
 	}
-	const auto nextMax = session->domain().maxAccounts() + 1;
-	const auto till = (nextMax >= Main::Domain::kPremiumMaxAccounts)
-		? QString::number(Main::Domain::kPremiumMaxAccounts)
-		: (QString::number(nextMax) + QChar('+'));
-	entries.push_back({
-		tr::lng_premium_double_limits_subtitle_accounts(),
-		tr::lng_premium_double_limits_about_accounts(
-			lt_count,
-			rpl::single(float64(Main::Domain::kPremiumMaxAccounts)),
-			tr::rich),
-		Main::Domain::kMaxAccounts,
-		Main::Domain::kPremiumMaxAccounts,
-		till,
-	});
+	if (Mod::Accounts::ShowPremiumAccountLimit()) {
+		const auto nextMax = session->domain().maxAccounts() + 1;
+		const auto till = (nextMax >= Main::Domain::kPremiumMaxAccounts)
+			? QString::number(Main::Domain::kPremiumMaxAccounts)
+			: (QString::number(nextMax) + QChar('+'));
+		entries.push_back({
+			tr::lng_premium_double_limits_subtitle_accounts(),
+			tr::lng_premium_double_limits_about_accounts(
+				lt_count,
+				rpl::single(float64(Main::Domain::kPremiumMaxAccounts)),
+				tr::rich),
+			Main::Domain::kMaxAccounts,
+			Main::Domain::kPremiumMaxAccounts,
+			till,
+		});
+	}
 	{
 		const auto premium = limits.similarChannelsPremium();
 		entries.push_back({

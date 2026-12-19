@@ -1,0 +1,28 @@
+# Build hooks and tests for custom modules kept outside Telegram/SourceFiles.
+
+cmake_minimum_required(VERSION 3.25...3.31)
+
+if (CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
+    project(tdesktop_mod LANGUAGES CXX)
+endif()
+
+add_library(mod_accounts STATIC
+    accounts/mod_accounts.cpp
+    accounts/mod_accounts.h
+)
+add_library(tdesktop::mod_accounts ALIAS mod_accounts)
+target_compile_features(mod_accounts PUBLIC cxx_std_20)
+target_include_directories(mod_accounts PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
+
+if (TARGET Telegram)
+    target_link_libraries(Telegram PRIVATE tdesktop::mod_accounts)
+endif()
+
+enable_testing()
+
+add_executable(test_mod_accounts tests/test_accounts.cpp)
+target_link_libraries(test_mod_accounts PRIVATE tdesktop::mod_accounts)
+set_target_properties(test_mod_accounts PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/mod
+)
+add_test(NAME mod_accounts COMMAND test_mod_accounts)
