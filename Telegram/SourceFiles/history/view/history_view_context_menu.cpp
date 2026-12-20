@@ -76,6 +76,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_app_config.h"
 #include "main/main_session.h"
 #include "mod/buttoncopy/mod_button_copy.h"
+#include "mod/messagedetails/mod_message_details.h"
 #include "mod/ttlmedia/mod_ttlmedia.h"
 #include "main/main_session_settings.h"
 #include "media/audio/media_audio.h"
@@ -2071,6 +2072,12 @@ void FillContextMenuItems(
 				item,
 				list->controller());
 		}
+	}
+	if (item && request.selectedItems.empty()) {
+		Mod::MessageDetails::AddAction(
+			result.get(),
+			item,
+			list->controller().get());
 	}
 }
 

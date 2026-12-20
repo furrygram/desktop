@@ -100,6 +100,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session_settings.h"
 #include "mainwidget.h"
 #include "mod/buttoncopy/mod_button_copy.h"
+#include "mod/messagedetails/mod_message_details.h"
 #include "media/player/media_player_instance.h"
 #include "menu/menu_item_download_files.h"
 #include "menu/menu_item_rate_transcribe.h"
@@ -4013,6 +4014,10 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 
 	if (leaderOrSelf && !hasSelected) {
 		Mod::TtlMedia::AddBurnAction(_menu, leaderOrSelf);
+		Mod::MessageDetails::AddAction(
+			_menu.get(),
+			leaderOrSelf,
+			_controller.get());
 	}
 
 	if (_menu->empty()) {

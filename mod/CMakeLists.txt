@@ -56,12 +56,19 @@ add_library(mod_profile_id_logic STATIC
 target_compile_features(mod_profile_id_logic PUBLIC cxx_std_20)
 target_include_directories(mod_profile_id_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
+add_library(mod_message_details_logic STATIC
+    messagedetails/mod_message_details_logic.cpp
+    messagedetails/mod_message_details_logic.h
+)
+target_compile_features(mod_message_details_logic PUBLIC cxx_std_20)
+target_include_directories(mod_message_details_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
+
 if (TARGET td_iv)
     target_include_directories(td_iv PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
 endif()
 
 if (TARGET Telegram)
-    target_link_libraries(Telegram PRIVATE tdesktop::mod_accounts mod_lastseen_logic mod_phone_spoiler_logic mod_username_spoiler_logic mod_ttlmedia_logic mod_button_copy_logic mod_profile_id_logic)
+    target_link_libraries(Telegram PRIVATE tdesktop::mod_accounts mod_lastseen_logic mod_phone_spoiler_logic mod_username_spoiler_logic mod_ttlmedia_logic mod_button_copy_logic mod_profile_id_logic mod_message_details_logic)
     target_sources(Telegram PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/buttoncopy/mod_button_copy.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/buttoncopy/mod_button_copy.h
@@ -71,6 +78,8 @@ if (TARGET Telegram)
         ${CMAKE_CURRENT_SOURCE_DIR}/phonespoiler/mod_phone_spoiler.h
         ${CMAKE_CURRENT_SOURCE_DIR}/phonespoiler/mod_phone_spoiler_logic.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/phonespoiler/mod_phone_spoiler_logic.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/messagedetails/mod_message_details.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/messagedetails/mod_message_details.h
         ${CMAKE_CURRENT_SOURCE_DIR}/phonespoiler/mod_phone_spoiler_settings.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/profileid/mod_profile_id.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/profileid/mod_profile_id.h
@@ -142,3 +151,10 @@ set_target_properties(test_mod_profile_id PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/mod
 )
 add_test(NAME mod_profileid COMMAND test_mod_profile_id)
+
+add_executable(test_mod_message_details tests/test_message_details.cpp)
+target_link_libraries(test_mod_message_details PRIVATE mod_message_details_logic)
+set_target_properties(test_mod_message_details PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/mod
+)
+add_test(NAME mod_messagedetails COMMAND test_mod_message_details)
