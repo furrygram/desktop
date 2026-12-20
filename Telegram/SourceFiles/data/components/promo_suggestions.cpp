@@ -19,6 +19,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
+#include "mod/ads/mod_ads.h"
 
 namespace Data {
 namespace {
@@ -199,6 +200,9 @@ void PromoSuggestions::setTopPromoted(
 		History *promoted,
 		const QString &type,
 		const QString &message) {
+	if (Mod::Ads::Hidden()) {
+		promoted = nullptr;
+	}
 	const auto changed = (_topPromoted != promoted);
 	if (!changed
 		&& (!promoted || promoted->topPromotionMessage() == message)) {

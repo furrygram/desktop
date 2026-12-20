@@ -70,6 +70,8 @@ endif()
 if (TARGET Telegram)
     target_link_libraries(Telegram PRIVATE tdesktop::mod_accounts mod_lastseen_logic mod_phone_spoiler_logic mod_username_spoiler_logic mod_ttlmedia_logic mod_button_copy_logic mod_profile_id_logic mod_message_details_logic)
     target_sources(Telegram PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/ads/mod_ads.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/ads/mod_ads.h
         ${CMAKE_CURRENT_SOURCE_DIR}/buttoncopy/mod_button_copy.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/buttoncopy/mod_button_copy.h
         ${CMAKE_CURRENT_SOURCE_DIR}/lastseen/mod_lastseen.cpp
