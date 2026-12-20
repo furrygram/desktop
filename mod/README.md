@@ -19,13 +19,18 @@ constants and tests stay here.
 - `vibegram/` - VibeGram Settings page and SVG logo.
 - `lastseen/` - RAM-only approximate last seen for hidden statuses
   (`mod_lastseen_logic` is pure C++, `mod_lastseen` is the Qt/tdesktop adapter).
-- `phonespoiler/` - TG-spoiler hiding of own/other/shared-contact phone numbers
-  (`mod_phone_spoiler_logic` is pure C++, `mod_phone_spoiler` and
-  `mod_phone_spoiler_settings` are the Qt/tdesktop adapter and toggle widget).
-- `usernamespoiler/` - TG-spoiler hiding of own/other usernames in profiles,
-  settings and menus (`mod_username_spoiler_logic` is pure C++,
-  `mod_username_spoiler` and `mod_username_spoiler_settings` are the
-  Qt/tdesktop adapter and toggle widget).
+- `streamermode/` - Streamer Mode module: optional Windows-only capture
+  hiding toggle (off by default; state in `tdata/vibegram_streamer_capture`)
+  excluding visible top-level Telegram windows from screen capture, plus the
+  masking submodules nested inside it:
+  - `streamermode/phonespoiler/` - TG-spoiler hiding of own/other/shared-contact
+    phone numbers (`mod_phone_spoiler_logic` is pure C++, `mod_phone_spoiler`
+    and `mod_phone_spoiler_settings` are the Qt/tdesktop adapter and toggle
+    widget);
+  - `streamermode/usernamespoiler/` - TG-spoiler hiding of own/other usernames
+    in profiles, settings and menus (`mod_username_spoiler_logic` is pure C++,
+    `mod_username_spoiler` and `mod_username_spoiler_settings` are the
+    Qt/tdesktop adapter and toggle widget).
 - `ttlmedia/` - always-on viewing of self-destructing photos, videos, video
   messages (circles) and voice messages, plus the localized Burn/«Сжечь»
   context-menu action (`mod_ttlmedia_logic` is pure C++, `mod_ttlmedia` is
@@ -51,11 +56,12 @@ constants and tests stay here.
   forwarding, flags, media metadata and text stats
   (`mod_message_details_logic` is pure C++, `mod_message_details` is the
   Qt/tdesktop adapter; strings come from the shared localization module).
-- `streamermode/` - experimental Streamer Mode capture hiding: optional
-  Windows-only toggle excluding every top-level Telegram window (main and
-  separate windows, media viewer, mini apps, dialogs, menus and popups) from
-  screen capture with no overlay/backdrop (off by default; state in
-  `tdata/vibegram_streamer_capture`).
+- `streamermode/` - Streamer Mode capture hiding: optional Windows-only
+  toggle excluding every visible top-level Telegram window (main and separate
+  windows, media viewer, mini apps, dialogs, menus and popups) from screen
+  capture with no overlay/backdrop (off by default; state in
+  `tdata/vibegram_streamer_capture`), plus the nested masking submodules
+  `streamermode/phonespoiler/` and `streamermode/usernamespoiler/`.
 - `localization/` - shared ru/en string table (`Mod::Localization::Tr`):
   Russian for any `ru`/`ru-*`/`ru_*` language id, English for every other
   language. All user-facing module strings live in
@@ -112,9 +118,9 @@ settings menu and its own settings section:
   pages, like AyuGram): `Not Sorted` / `Без сортировки` opens a page with the
   `Approximate last seen` toggle (no leading icon) and the `Show dialog ID` /
   `Показывать ID диалога` selector (Hide / Telegram API / Bot API);
-  `Streamer Mode` / `Режим стримера` opens a page with the experimental
-  `Hide windows in screen capture` / `Скрывать окна в захвате экрана`
-  toggle, then the common `Masking` / `Маскировка` heading and the toggles
+  `Streamer Mode` / `Режим стримера` opens a page with the
+  `Hide windows from streams` / `Скрывать окна в стримах` toggle,
+  then the common `Masking` / `Маскировка` heading and the toggles
   `Phone numbers` / `Номера телефонов`, `Usernames` / `Юзернеймы` and
   `Dialog ID` / `ID диалога`;
 - localized `Links` section with placeholder rows for Channel, Chats,
@@ -188,7 +194,7 @@ Official hooks are thin:
 
 ## Phone spoiler module
 
-`phonespoiler/` hides phone numbers with Telegram's native text spoiler
+`streamermode/phonespoiler/` hides phone numbers with Telegram's native text spoiler
 (`EntityType::Spoiler`): the leading `+` stays visible, the digits and the rest
 of the number are covered by the spoiler until clicked/revealed. The Shared
 contacts category is an exception: it removes phone entries from shared-contact
@@ -247,12 +253,12 @@ Official hooks (thin, all delegate to `Mod::PhoneSpoiler`):
   uses `DecoratePhoneNow`.
 
 The pure selection logic lives in
-`phonespoiler/mod_phone_spoiler_logic.{h,cpp}` and is tested without Qt in
+`streamermode/phonespoiler/mod_phone_spoiler_logic.{h,cpp}` and is tested without Qt in
 `tests/test_phone_spoiler.cpp`.
 
 ## Username spoiler module
 
-`usernamespoiler/` hides `@username` mentions with the same native TG
+`streamermode/usernamespoiler/` hides `@username` mentions with the same native TG
 spoiler while keeping the leading `@` visible; only the username text after
 `@` is covered. It applies to profiles, settings and menus — not chat
 messages. The collapsible VibeGram Settings group mirrors the phone toggle:
@@ -306,7 +312,7 @@ Official hooks (thin, all delegate to `Mod::UsernameSpoiler`):
   spoiler animation.
 
 The pure selection logic lives in
-`usernamespoiler/mod_username_spoiler_logic.{h,cpp}` and is tested without Qt
+`streamermode/usernamespoiler/mod_username_spoiler_logic.{h,cpp}` and is tested without Qt
 in `tests/test_username_spoiler.cpp`.
 
 ## Updates module
@@ -557,17 +563,17 @@ file, `mod_localization_strings.cpp` (parallel Russian/English table).
 `mod_localization.h` declares the `String` keys and `Mod::Localization::Tr`;
 `mod_localization.cpp` resolves the language from
 `Lang::GetInstance().id()`: `ru`, `ru-*` and `ru_*` (case-insensitive) use
-Russian, every other language uses English. `vibegram`, `phonespoiler`,
-`usernamespoiler`, `profileid`, `ttlmedia`, `buttoncopy`,
-`messagedetails` and `streamermode` take their labels, menu items and toasts
-from this table; no official language resources are modified.
+Russian, every other language uses English. `vibegram`, `streamermode`
+(including its nested `phonespoiler` and `usernamespoiler` submodules),
+`profileid`, `ttlmedia`, `buttoncopy` and `messagedetails` take their labels,
+menu items and toasts from this table; no official language resources are
+modified.
 
-## Streamer Mode capture module
+## Streamer Mode module
 
-`streamermode/` is an experimental, off-by-default feature shown on the
-`Streamer Mode` category page. Its toggle `Hide windows in screen capture` /
-`Скрывать окна в захвате экрана` persists in
-`tdata/vibegram_streamer_capture`. While enabled:
+`streamermode/` is a Streamer Mode feature shown on the `Streamer Mode`
+category page. Its toggle `Hide windows from streams` / `Скрывать окна в
+стримах` persists in `tdata/vibegram_streamer_capture`. While enabled:
 
 - every visible top-level window of the Telegram process (main and separate
   windows, media viewer windows, mini app windows, dialogs, menus and popups)
@@ -583,10 +589,15 @@ from this table; no official language resources are modified.
 - the previous affinity of every tracked window is saved and restored when
   the toggle is turned off (or when the last controller window unregisters);
 - `AddMainMenuToggle` is hooked into the left main menu (`window_main_menu.cpp`)
-  right after the Night Mode row: a `Hider` toggle (temporary test label,
-  `st::menuIconStealth`, `st::mainMenuButton`) bound live to
-  `CaptureBlurValue()` and writing back through `SetCaptureBlurEnabled`, so the
-  sidebar and Settings switches stay in sync and share the same persisted state.
+  right after the Night Mode row: a localized `Hide from stream` /
+  `Скрыть в стриме` toggle (`st::menuIconStealth`, `st::mainMenuButton`)
+  bound live to `CaptureBlurValue()` and writing back through
+  `SetCaptureBlurEnabled`, so the sidebar and Settings switches stay in sync
+  and share the same persisted state.
+
+The masking submodules `streamermode/phonespoiler/` and
+`streamermode/usernamespoiler/` live inside the same module directory and are
+shown in Streamer Mode under the `Masking` / `Маскировка` section.
 
 In a full-screen capture (for example Discord screen share) the Telegram
 windows disappear completely, and the captured area shows whatever is behind

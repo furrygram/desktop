@@ -67,7 +67,7 @@ Audit log of changes made to official Telegram Desktop source files.
   BuildSectionButtons().
 - Purpose: register the "VibeGram Settings" menu item/section from the module.
 - Later phone-spoiler hooks (commit e5e7667b66):
-  - added include "mod/phonespoiler/mod_phone_spoiler.h";
+  - added include "mod/streamermode/phonespoiler/mod_phone_spoiler.h";
   - Cover::initViewers() subscribes to Mod::PhoneSpoiler::SelfPhoneHiddenValue
     instead of only session settings phoneNumberHiddenValue(), so the cover
     phone refreshes live when the module selection changes;
@@ -77,7 +77,7 @@ Audit log of changes made to official Telegram Desktop source files.
     subsection title label so the phone in "Is ... still your number?" is
     covered by the spoiler.
 - Later username-spoiler hooks (commits 1b22e2becb and 92bad16640):
-  - added include "mod/usernamespoiler/mod_username_spoiler.h";
+  - added include "mod/streamermode/usernamespoiler/mod_username_spoiler.h";
   - Cover::initViewers() username label now passes the already-decorated
     TextWithEntities value to tr::link (using tr::marked for the empty
     "add username" branch) instead of rebuilding from plain value.text, so
@@ -133,12 +133,12 @@ Audit log of changes made to official Telegram Desktop source files.
 - Introduced in commit: ca49aab850
 
 ### 11. Telegram/SourceFiles/info/profile/info_profile_values.cpp
-- Change: added include "mod/phonespoiler/mod_phone_spoiler.h";
+- Change: added include "mod/streamermode/phonespoiler/mod_phone_spoiler.h";
   PhoneValue() now passes its original producer through
   Mod::PhoneSpoiler::DecoratePhoneValue(user, value); PhoneWithSpoilerValue()
   delegates to the same module function.
 - Later change (commit 1b22e2becb): added include
-  "mod/usernamespoiler/mod_username_spoiler.h"; UsernameValue() now wraps its
+  "mod/streamermode/usernamespoiler/mod_username_spoiler.h"; UsernameValue() now wraps its
   mapped producer through
   Mod::UsernameSpoiler::DecorateUsernameValue(peer, value).
 - Purpose: apply the spoiler reactively to every PhoneValue consumer (own and
@@ -149,7 +149,7 @@ Audit log of changes made to official Telegram Desktop source files.
 - Introduced in commit: e5e7667b66 (username hook in 1b22e2becb)
 
 ### 12. Telegram/SourceFiles/boxes/peers/edit_contact_box.cpp
-- Change: added include "mod/phonespoiler/mod_phone_spoiler.h"; contact edit
+- Change: added include "mod/streamermode/phonespoiler/mod_phone_spoiler.h"; contact edit
   Cover status now calls
   _status->setMarkedText(Mod::PhoneSpoiler::DecoratePhoneNow(_user, tr::marked(status))).
 - Purpose: cover the other user's phone number in the edit-contact dialog when
@@ -157,18 +157,18 @@ Audit log of changes made to official Telegram Desktop source files.
 - Introduced in commit: e5e7667b66
 
 ### 13. Telegram/SourceFiles/boxes/peers/peer_short_info_box.cpp
-- Change: added include "mod/phonespoiler/mod_phone_spoiler.h"; the Mobile row
+- Change: added include "mod/streamermode/phonespoiler/mod_phone_spoiler.h"; the Mobile row
   in PeerShortInfoBox::prepareRows() now uses
   Mod::PhoneSpoiler::DecorateSelectedPhoneValue(_type == PeerShortInfoType::Self, phoneValue()).
 - Later change (commit 1b22e2becb): added include
-  "mod/usernamespoiler/mod_username_spoiler.h"; the username row uses
+  "mod/streamermode/usernamespoiler/mod_username_spoiler.h"; the username row uses
   Mod::UsernameSpoiler::DecorateSelectedUsernameValue(_type == PeerShortInfoType::Self, usernameValue()).
 - Purpose: cover phone and username in the short-info popup with the matching
   own/other category.
 - Introduced in commit: e5e7667b66 (username hook in 1b22e2becb)
 
 ### 14. Telegram/SourceFiles/history/view/media/history_view_contact.cpp
-- Change: added include "mod/phonespoiler/mod_phone_spoiler.h";
+- Change: added include "mod/streamermode/phonespoiler/mod_phone_spoiler.h";
   - AddContactClickHandler only sets dragText with the formatted phone when
     SharedContactPhonesHidden() is false;
   - VcardBoxFactory always keeps all vCard items and returns a factory for any
@@ -206,7 +206,7 @@ Audit log of changes made to official Telegram Desktop source files.
 - Introduced in commit: e5e7667b66 (final shared-contact behavior in e0e5be1c0d)
 
 ### 15. Telegram/SourceFiles/history/view/history_view_contact_status.cpp
-- Change: added include "mod/phonespoiler/mod_phone_spoiler.h"; the
+- Change: added include "mod/streamermode/phonespoiler/mod_phone_spoiler.h"; the
   share-my-phone-number confirmation uses
   Mod::PhoneSpoiler::DecoratePhoneNow(self, tr::marked(Ui::FormatPhone(...)))
   instead of a plain marked phone.
@@ -215,7 +215,7 @@ Audit log of changes made to official Telegram Desktop source files.
 - Introduced in commit: e5e7667b66
 
 ### 16. Telegram/SourceFiles/info/profile/info_profile_actions.cpp
-- Change: added include "mod/usernamespoiler/mod_username_spoiler.h";
+- Change: added include "mod/streamermode/usernamespoiler/mod_username_spoiler.h";
   UsernamesSubtext() wraps its combined producer in
   Mod::UsernameSpoiler::DecorateUsernamesSubtextValue(peer, result).
 - Later change (commit 92bad16640): usernameLine.text and
@@ -233,7 +233,7 @@ Audit log of changes made to official Telegram Desktop source files.
 - Introduced in commit: 1b22e2becb (click fix in 92bad16640)
 
 ### 17. Telegram/SourceFiles/boxes/peers/edit_peer_usernames_list.cpp
-- Change: added include "mod/usernamespoiler/mod_username_spoiler.h";
+- Change: added include "mod/streamermode/usernamespoiler/mod_username_spoiler.h";
   UsernamesList::Row constructor takes an extra bool self argument, and
   rebuild() passes _peer->isSelf() to the Row.
 - Later crash fix (commit 4b4878050a): _title is default-constructed and
@@ -592,13 +592,13 @@ Audit log of changes made to official Telegram Desktop source files.
   Mod::StreamerMode::RegisterWindow(&_widget) right after _widget.init();
   Controller::~Controller() calls
   Mod::StreamerMode::UnregisterWindow(&_widget) before clearing the widget.
-- Purpose: wake the optional experimental Streamer Mode module when a
-  controller window is created/destroyed; the module itself now tracks the
-  visible top-level windows of the Telegram process and excludes them from
-  screen capture with WDA_EXCLUDEFROMCAPTURE (no backdrop/overlay), skipping
-  hidden Qt helper windows and restoring the previous affinity when hidden,
-  disabled or when the last controller unregisters.
-- Verification: enable "Hide windows in screen capture" in Streamer Mode and
+- Purpose: wake the Streamer Mode module when a controller window is
+  created/destroyed; the module itself tracks the visible top-level windows of
+  the Telegram process and excludes them from screen capture with
+  WDA_EXCLUDEFROMCAPTURE (no backdrop/overlay), skipping hidden Qt helper
+  windows and restoring the previous affinity when hidden, disabled or when
+  the last controller unregisters.
+- Verification: enable "Hide windows from streams" in Streamer Mode and
   share the whole screen in Discord; the local Telegram windows remain normal
   while all of them (main, media viewer, mini apps, dialogs, menus, popups)
   are absent from the capture. Disabling restores normal capture.
@@ -608,15 +608,28 @@ Audit log of changes made to official Telegram Desktop source files.
 - Change: added include "mod/streamermode/mod_streamermode.h"; at the end of
   MainMenu::setupMenu(), right after the Night Mode toggle, calls
   Mod::StreamerMode::AddMainMenuToggle(_menu).
-- Purpose: expose the experimental Streamer Mode capture toggle directly in
-  the left sidebar as a quick "Hider" row (temporary test label,
-  menuIconStealth) like AyuGram Ghost Mode, kept in sync with the Settings
+- Purpose: expose the Streamer Mode capture toggle directly in the left
+  sidebar as a localized "Hide from stream" / "Скрыть в стриме" row
+  (menuIconStealth) like AyuGram Ghost Mode, kept in sync with the Settings
   toggle through Mod::StreamerMode::CaptureBlurValue()/SetCaptureBlurEnabled.
 - Verification: open the left main menu; below "Night mode" there is a
-  "Hider" row with an icon and switch; toggling it persists
-  tdata/vibegram_streamer_capture and matches the "Hide windows in screen
-  capture" switch in VibeGram Settings -> Streamer Mode.
+  localized "Hide from stream" / "Скрыть в стриме" row with an icon and
+  switch; toggling it persists tdata/vibegram_streamer_capture and matches
+  the "Hide windows from streams" switch in VibeGram Settings -> Streamer
+  Mode.
 - Introduced in commit: 283cd4b189
+
+### 44. Telegram/SourceFiles/{boxes/peers/edit_contact_box.cpp, boxes/peers/edit_peer_usernames_list.cpp, boxes/peers/peer_short_info_box.cpp, history/view/history_view_contact_status.cpp, history/view/media/history_view_contact.cpp, info/profile/info_profile_actions.cpp, info/profile/info_profile_values.cpp, settings/sections/settings_main.cpp}
+- Change: updated only the custom include paths from "mod/phonespoiler/…
+  and mod/usernamespoiler/… to mod/streamermode/phonespoiler/… and
+  mod/streamermode/usernamespoiler/… after moving both masking modules
+  inside mod/streamermode/. No official logic changed.
+- Purpose: keep phone and username spoilers grouped inside the Streamer Mode
+  module directory instead of separate top-level module folders.
+- Verification: build TelegramDev successfully and run the full mod test
+  suite; open profiles/settings/shared contacts to confirm phone and username
+  spoilers still hide/reveal as before.
+- Introduced in commit: d7b0fe2ece
 
 ## Custom code location
 
@@ -624,15 +637,15 @@ All custom implementation is outside the upstream source paths above:
 - mod/accounts/ (account-limit logic, pure C++)
 - mod/vibegram/ (VibeGram Settings UI module, SVG logo, qrc)
 - mod/lastseen/ (RAM approximate last-seen tracker + Qt/tdesktop adapter)
-- mod/phonespoiler/ (phone number spoiler state, decorators, settings UI)
-- mod/usernamespoiler/ (username spoiler state, decorators, settings UI)
+- mod/streamermode/phonespoiler/ (phone number spoiler state, decorators, settings UI)
+- mod/streamermode/usernamespoiler/ (username spoiler state, decorators, settings UI)
 - mod/ttlmedia/ (self-destructing media viewing without server read, localized notes, save-menu enabling, Burn action)
 - mod/updates/ (always-on blocking of the official Telegram Desktop updater)
 - mod/ads/ (always-on hiding of ads in channels and bots, sponsored search channels, top-promoted/proxy sponsor channel and the News feed via Mod::Ads::Hidden())
 - mod/buttoncopy/ (copy name/callback/link context actions for inline, URL/WebApp and rich message buttons; pure logic plus Qt adapter)
 - mod/profileid/ (profile ID row with Hide / Telegram API / Bot API mode selector, spoiler and join-date calendar button; pure logic plus Qt adapter/UI)
 - mod/localization/ (shared Russian/English string table for all custom modules; Russian for ru locales, English otherwise)
-- mod/streamermode/ (experimental Windows-only Streamer Mode capture hiding toggle excluding all top-level Telegram process windows via display affinity, with no backdrop, plus the sidebar "Hider" quick toggle; isolated for easy rollback)
+- mod/streamermode/ (Streamer Mode module: Windows-only capture hiding toggle excluding visible top-level Telegram process windows via display affinity, with no backdrop, localized sidebar "Hide from stream" / "Скрыть в стриме" toggle, plus nested phonespoiler and usernamespoiler masking submodules; isolated for easy rollback)
 - mod/messagedetails/ (message context-menu info action and details box with IDs, dates, sender/forward/reply data, flags, media metadata, text summary and copy-all; pure logic plus Qt/tdesktop adapter)
 - mod/tests/ (standalone account, lastseen, phone-spoiler, username-spoiler, ttlmedia, button-copy, profile-id and message-details tests)
 - mod/CMakeLists.txt, mod/README.md
