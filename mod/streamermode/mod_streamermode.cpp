@@ -8,10 +8,15 @@ It is kept outside the official Telegram source tree.
 #include "mod/localization/mod_localization.h"
 #include "settings.h"
 #include "settings/settings_builder.h"
+#include "settings/settings_common.h"
+#include "ui/widgets/buttons.h"
 #include "ui/widgets/rp_window.h"
+#include "ui/wrap/vertical_layout.h"
 
+#include "styles/style_menu_icons.h"
 #include "styles/style_settings.h"
 #include "styles/style_widgets.h"
+#include "styles/style_window.h"
 
 #include <QtCore/QDir>
 #include <QtCore/QFile>
@@ -405,6 +410,23 @@ void SetCaptureBlurEnabled(bool enabled) {
 #else
 	(void)enabled;
 #endif
+}
+
+void AddMainMenuToggle(not_null<Ui::VerticalLayout*> menu) {
+	if (!Supported()) {
+		return;
+	}
+	const auto button = Settings::AddButtonWithIcon(
+		menu,
+		rpl::single(Localization::Tr(
+			Localization::String::MainMenuHiderTitle)),
+		st::mainMenuButton,
+		{ &st::menuIconStealth });
+	button->toggleOn(CaptureBlurValue());
+	button->toggledChanges(
+	) | rpl::on_next([=](bool enabled) {
+		SetCaptureBlurEnabled(enabled);
+	}, button->lifetime());
 }
 
 void RegisterWindow(QWidget *window) {

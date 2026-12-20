@@ -14,6 +14,7 @@ extern const Translation kTranslations[] = {
 	{ u"Режим стримера", u"Streamer Mode" },
 	{ u"Чёрная заливка в захвате экрана", u"Black fill in screen capture" },
 	{ u"Экспериментально: окно Telegram исключается из захвата экрана, а на его месте в трансляции показывается чёрная заливка внутри рамки. Для Discord нужно демонстрировать весь экран.", u"Experimental: Telegram is excluded from screen capture and a black fill is shown inside the window frame in its place. Share your entire screen in Discord." },
+	{ u"Hider", u"Hider" },
 	{ u"Маскировка", u"Masking" },
 	{ u"Приблизительный последний онлайн", u"Approximate last seen" },
 	{ u"Ссылки", u"Links" },
