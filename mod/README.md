@@ -266,8 +266,9 @@ voice messages does not call `markContentsRead` or send
 the still-unread item. The media remains self-destructing/unread and is not
 converted into a saved normal message or persisted locally. To burn explicitly,
 the context menu has the localized **Burn / Сжечь** action for incoming unread
-TTL media, which sends `ReadMessageContents`, applies the affected state and
-marks the item read locally. The TTL voice/round viewer uses "Close" instead of
+TTL media, which sends `ReadMessageContents`, applies the affected state,
+marks the item read locally and calls `clearMediaAsExpired()` so the media is
+also burned/cleared locally in this client. The TTL voice/round viewer uses "Close" instead of
 "Delete and close" and shows the infinite-playback note; the single-view
 photo/video overlay tooltip shows the infinite-viewing note.
 

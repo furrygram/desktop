@@ -92,6 +92,7 @@ void AddBurnAction(
 			}
 			if (const auto item = session->data().message(itemId)) {
 				item->markContentsRead();
+				item->clearMediaAsExpired();
 			}
 		}).send();
 	}, &st::menuIconTTL);
