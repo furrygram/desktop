@@ -1602,12 +1602,6 @@ BlockPart DetailsFiller::makeInfo() {
 		result.text->setContextCopyText(contextCopyText);
 		return result;
 	};
-	const auto addProfileIdRow = [&](not_null<PeerData*> peer) {
-		addInfoOneLine(
-			rpl::single(u"ID"_q),
-			Mod::ProfileId::ValueForPeer(peer),
-			Mod::ProfileId::CopyIdText());
-	};
 	const auto fitLabelToButton = [&](
 			not_null<Ui::RpWidget*> button,
 			not_null<Ui::FlatLabel*> label,
@@ -1635,6 +1629,34 @@ BlockPart DetailsFiller::makeInfo() {
 		}, button->lifetime());
 	};
 	const auto controller = _controller->parentController();
+	const auto addProfileIdRow = [&](not_null<PeerData*> peer) {
+		auto idLine = addInfoOneLine(
+			rpl::single(u"ID"_q),
+			Mod::ProfileId::ValueForPeer(peer),
+			Mod::ProfileId::CopyIdText());
+		const auto bot = Ui::CreateChild<Ui::IconButton>(
+			idLine.text->parentWidget(),
+			st::infoProfileLabeledButtonQr);
+		bot->setIconOverride(&st::menuIconBot);
+		bot->setAccessibleName(Mod::ProfileId::BotCopyLabel());
+		bot->setToolTip(Mod::ProfileId::BotCopyLabel());
+		bot->show();
+		const auto rightSkip = st::infoProfileLabeledButtonQrRightSkip;
+		fitLabelToButton(bot, idLine.text, rightSkip);
+		fitLabelToButton(bot, idLine.subtext, rightSkip);
+		bot->setClickedCallback([=] {
+			const auto id = Mod::ProfileId::BotApiIdForPeer(peer);
+			if (id.isEmpty()) {
+				return;
+			}
+			TextUtilities::SetClipboardText({ id });
+			controller->showToast({
+				.text = { Mod::ProfileId::BotCopiedToast() },
+				.iconLottie = u"toast/copy"_q,
+				.iconLottieSize = st::toastLottieIconSize,
+			});
+		});
+	};
 	const auto weak = base::make_weak(controller);
 	const auto peerIdRaw = QString::number(_peer->id.value);
 	const auto lnkHook = [=](Ui::FlatLabel::ContextMenuRequest request) {

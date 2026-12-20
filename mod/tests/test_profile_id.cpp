@@ -61,20 +61,9 @@ int main() {
 
 	const auto defaults = State{};
 	Check(!defaults.enabled, "default state is disabled");
-	Check(defaults.mode == Mode::Both, "default mode is Both");
 	Check(!defaults.spoiler, "default spoiler is off");
 
-	Check(ShowsApi(Mode::Telegram, ApiMode::Telegram), "Telegram mode shows TG");
-	Check(!ShowsApi(Mode::Telegram, ApiMode::Bot), "Telegram mode hides Bot");
-	Check(!ShowsApi(Mode::Bot, ApiMode::Telegram), "Bot mode hides TG");
-	Check(ShowsApi(Mode::Bot, ApiMode::Bot), "Bot mode shows Bot");
-	Check(ShowsApi(Mode::Both, ApiMode::Telegram), "Both shows TG");
-	Check(ShowsApi(Mode::Both, ApiMode::Bot), "Both shows Bot");
-
-	const auto disabled = State{
-		.enabled = false,
-		.mode = Mode::Both,
-	};
+	const auto disabled = State{ .enabled = false };
 	Check(
 		DisplayPeerId(disabled, PeerType::Channel, 42, ApiMode::Telegram).empty(),
 		"disabled hides telegram id");
@@ -82,52 +71,28 @@ int main() {
 		DisplayPeerId(disabled, PeerType::Channel, 42, ApiMode::Bot).empty(),
 		"disabled hides bot id");
 
-	const auto telegramOnly = State{
-		.enabled = true,
-		.mode = Mode::Telegram,
-	};
+	const auto enabled = State{ .enabled = true };
 	Check(
-		DisplayPeerId(telegramOnly, PeerType::Channel, 42, ApiMode::Telegram)
-			== "42",
-		"telegram-only formats telegram id");
+		DisplayPeerId(enabled, PeerType::Channel, 42, ApiMode::Telegram) == "42",
+		"enabled shows telegram id");
 	Check(
-		DisplayPeerId(telegramOnly, PeerType::Channel, 42, ApiMode::Bot).empty(),
-		"telegram-only hides bot id");
-
-	const auto botOnly = State{
-		.enabled = true,
-		.mode = Mode::Bot,
-	};
-	Check(
-		DisplayPeerId(botOnly, PeerType::Channel, 42, ApiMode::Telegram).empty(),
-		"bot-only hides telegram id");
-	Check(
-		DisplayPeerId(botOnly, PeerType::Channel, 42, ApiMode::Bot)
+		DisplayPeerId(enabled, PeerType::Channel, 42, ApiMode::Bot)
 			== "-1000000000042",
-		"bot-only formats bot id");
+		"enabled shows bot id");
+	Check(
+		DisplayPeerId(enabled, PeerType::Chat, 42, ApiMode::Telegram) == "42",
+		"enabled shows positive telegram chat id");
+	Check(
+		DisplayPeerId(enabled, PeerType::Chat, 42, ApiMode::Bot) == "-42",
+		"enabled shows negative bot chat id");
+	Check(
+		DisplayPeerId(enabled, PeerType::User, 42, ApiMode::Telegram) == "42",
+		"enabled shows telegram user id");
+	Check(
+		DisplayPeerId(enabled, PeerType::User, 42, ApiMode::Bot) == "42",
+		"enabled shows bot user id");
 
-	const auto both = State{
-		.enabled = true,
-		.mode = Mode::Both,
-	};
-	Check(
-		DisplayPeerId(both, PeerType::User, 42, ApiMode::Telegram) == "42",
-		"Both shows telegram id");
-	Check(
-		DisplayPeerId(both, PeerType::User, 42, ApiMode::Bot) == "42",
-		"Both shows bot id for user");
-	Check(
-		DisplayPeerId(both, PeerType::Chat, 42, ApiMode::Telegram) == "42",
-		"Both shows positive telegram chat id");
-	Check(
-		DisplayPeerId(both, PeerType::Chat, 42, ApiMode::Bot) == "-42",
-		"Both shows negative bot chat id");
-
-	const auto spoiled = State{
-		.enabled = true,
-		.mode = Mode::Both,
-		.spoiler = true,
-	};
+	const auto spoiled = State{ .enabled = true, .spoiler = true };
 	Check(spoiled.spoiler, "spoiler flag can be enabled");
 	Check(
 		DisplayPeerId(spoiled, PeerType::User, 42, ApiMode::Telegram) == "42",

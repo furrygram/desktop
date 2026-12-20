@@ -20,12 +20,6 @@ enum class ApiMode {
 	Bot,
 };
 
-enum class Mode {
-	Telegram,
-	Bot,
-	Both,
-};
-
 enum class PeerType {
 	User,
 	Chat,
@@ -34,14 +28,12 @@ enum class PeerType {
 
 struct State {
 	bool enabled = false;
-	Mode mode = Mode::Both;
 	bool spoiler = false;
 
 	friend bool operator==(const State &, const State &) = default;
 };
 
 [[nodiscard]] Language ResolveLanguage(std::string_view languageId);
-[[nodiscard]] bool ShowsApi(Mode mode, ApiMode api);
 [[nodiscard]] std::string FormatPeerId(
 	PeerType type,
 	std::uint64_t bareId,

@@ -28,23 +28,6 @@ namespace {
 	auto result = Logic::State();
 	result.enabled = settings.value(u"enabled"_q, false).toBool();
 	result.spoiler = settings.value(u"spoiler"_q, false).toBool();
-	if (settings.contains(u"mode"_q)) {
-		const auto value = settings.value(u"mode"_q).toInt();
-		result.mode = (value == int(Logic::Mode::Telegram))
-			? Logic::Mode::Telegram
-			: (value == int(Logic::Mode::Bot))
-			? Logic::Mode::Bot
-			: Logic::Mode::Both;
-	} else if (settings.contains(u"telegram_api"_q)
-		|| settings.contains(u"bot_api"_q)) {
-		const auto telegram = settings.value(u"telegram_api"_q, true).toBool();
-		const auto bot = settings.value(u"bot_api"_q, true).toBool();
-		result.mode = (telegram && !bot)
-			? Logic::Mode::Telegram
-			: (!telegram && bot)
-			? Logic::Mode::Bot
-			: Logic::Mode::Both;
-	}
 	return result;
 }
 
@@ -52,8 +35,8 @@ void SaveState(Logic::State state) {
 	QDir().mkpath(cWorkingDir() + u"tdata"_q);
 	auto settings = QSettings(SettingsPath(), QSettings::IniFormat);
 	settings.setValue(u"enabled"_q, state.enabled);
-	settings.setValue(u"mode"_q, int(state.mode));
 	settings.setValue(u"spoiler"_q, state.spoiler);
+	settings.remove(u"mode"_q);
 	settings.remove(u"telegram_api"_q);
 	settings.remove(u"bot_api"_q);
 	settings.sync();
@@ -72,6 +55,11 @@ void SaveState(Logic::State state) {
 		return Logic::PeerType::Chat;
 	}
 	return Logic::PeerType::User;
+}
+
+[[nodiscard]] bool Russian() {
+	return Logic::ResolveLanguage(
+		Lang::GetInstance().id().toStdString()) == Logic::Language::Russian;
 }
 
 } // namespace
@@ -97,33 +85,21 @@ rpl::producer<TextWithEntities> ValueForPeer(not_null<PeerData*> peer) {
 	const auto type = PeerTypeFor(peer);
 	const auto bareId = peer->id.value & PeerId::kChatTypeMask;
 	return StateValue() | rpl::map([=](const Logic::State &state) {
-		if (!state.enabled) {
+		const auto formatted = Logic::DisplayPeerId(
+			state,
+			type,
+			bareId,
+			Logic::ApiMode::Telegram);
+		if (formatted.empty()) {
 			return TextWithEntities();
 		}
-		auto result = TextWithEntities();
-		const auto addLine = [&](const QString &label, Logic::ApiMode mode) {
-			const auto formatted = Logic::FormatPeerId(type, bareId, mode);
-			if (formatted.empty()) {
-				return;
-			}
-			const auto id = QString::fromStdString(formatted);
-			auto line = Ui::Text::Wrapped(
-				Ui::Text::Link(
-					label + u": "_q + id,
-					u"internal:~peer_id~:copy:"_q + id),
-				EntityType::Code);
-			if (!result.text.isEmpty()) {
-				result.text.append('\n');
-			}
-			result.append(std::move(line));
-		};
-		if (Logic::ShowsApi(state.mode, Logic::ApiMode::Telegram)) {
-			addLine(u"Telegram API"_q, Logic::ApiMode::Telegram);
-		}
-		if (Logic::ShowsApi(state.mode, Logic::ApiMode::Bot)) {
-			addLine(u"Bot API"_q, Logic::ApiMode::Bot);
-		}
-		if (state.spoiler && !result.text.isEmpty()) {
+		const auto id = QString::fromStdString(formatted);
+		auto result = Ui::Text::Wrapped(
+			Ui::Text::Link(
+				id,
+				u"internal:~peer_id~:copy:"_q + id),
+			EntityType::Code);
+		if (state.spoiler) {
 			result.entities.push_back({
 				EntityType::Spoiler,
 				0,
@@ -134,12 +110,27 @@ rpl::producer<TextWithEntities> ValueForPeer(not_null<PeerData*> peer) {
 	});
 }
 
+QString BotApiIdForPeer(not_null<PeerData*> peer) {
+	const auto type = PeerTypeFor(peer);
+	const auto bareId = peer->id.value & PeerId::kChatTypeMask;
+	return QString::fromStdString(
+		Logic::FormatPeerId(type, bareId, Logic::ApiMode::Bot));
+}
+
 QString CopyIdText() {
-	const auto language = Logic::ResolveLanguage(
-		Lang::GetInstance().id().toStdString());
-	return (language == Logic::Language::Russian)
-		? u"Копировать ID"_q
-		: u"Copy ID"_q;
+	return Russian() ? u"Копировать ID"_q : u"Copy ID"_q;
+}
+
+QString BotCopyLabel() {
+	return Russian()
+		? u"Копировать Bot API ID"_q
+		: u"Copy Bot API ID"_q;
+}
+
+QString BotCopiedToast() {
+	return Russian()
+		? u"Bot API ID скопирован в буфер обмена."_q
+		: u"Bot API ID copied to clipboard."_q;
 }
 
 QString SettingsControlId() {

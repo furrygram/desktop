@@ -28,12 +28,6 @@ Language ResolveLanguage(std::string_view languageId) {
 	return Language::English;
 }
 
-bool ShowsApi(Mode mode, ApiMode api) {
-	return (api == ApiMode::Telegram)
-		? (mode == Mode::Telegram || mode == Mode::Both)
-		: (mode == Mode::Bot || mode == Mode::Both);
-}
-
 std::string FormatPeerId(PeerType type, std::uint64_t bareId, ApiMode mode) {
 	if (!bareId) {
 		return {};
@@ -57,7 +51,7 @@ std::string DisplayPeerId(
 		PeerType type,
 		std::uint64_t bareId,
 		ApiMode mode) {
-	return (state.enabled && ShowsApi(state.mode, mode))
+	return state.enabled
 		? FormatPeerId(type, bareId, mode)
 		: std::string();
 }
