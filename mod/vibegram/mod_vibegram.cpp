@@ -39,6 +39,7 @@ using namespace Settings::Builder;
 	return u"VibeGram Desktop v"_q + QString::fromLatin1(AppVersionStr);
 }
 
+// Render the official vector Telegram logo at the final device-pixel resolution.
 [[nodiscard]] QImage RenderTelegramLogo(int pixelSide) {
 	if (pixelSide <= 0) {
 		return {};
