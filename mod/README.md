@@ -42,6 +42,10 @@ constants and tests stay here.
   forwarding, flags, media metadata and text stats
   (`mod_message_details_logic` is pure C++, `mod_message_details` is the
   Qt/tdesktop adapter; strings come from the shared localization module).
+- `streamermode/` - experimental Streamer Mode capture blur: optional
+  Windows-only toggle excluding Telegram main windows from screen capture and
+  drawing a blurred snapshot backdrop behind them (off by default; state in
+  `tdata/vibegram_streamer_capture`).
 - `localization/` - shared ru/en string table (`Mod::Localization::Tr`):
   Russian for any `ru`/`ru-*`/`ru_*` language id, English for every other
   language. All user-facing module strings live in
@@ -98,9 +102,11 @@ settings menu and its own settings section:
   pages, like AyuGram): `Not Sorted` / `Без сортировки` opens a page with the
   `Approximate last seen` toggle (no leading icon) and the `Show dialog ID` /
   `Показывать ID диалога` selector (Hide / Telegram API / Bot API);
-  `Streamer Mode` / `Режим стримера` opens a page with the common `Masking` /
-  `Маскировка` heading and the toggles `Phone numbers` / `Номера телефонов`,
-  `Usernames` / `Юзернеймы` and `Dialog ID` / `ID диалога`;
+  `Streamer Mode` / `Режим стримера` opens a page with the experimental
+  `Blur window in screen capture` / `Размывать окно в захвате экрана` toggle,
+  then the common `Masking` / `Маскировка` heading and the toggles
+  `Phone numbers` / `Номера телефонов`, `Usernames` / `Юзернеймы` and
+  `Dialog ID` / `ID диалога`;
 - localized `Links` section with placeholder rows for Channel, Chats,
   Translate and Documentation; clicks show a localized toast until real links
   are configured.
@@ -542,9 +548,35 @@ file, `mod_localization_strings.cpp` (parallel Russian/English table).
 `mod_localization.cpp` resolves the language from
 `Lang::GetInstance().id()`: `ru`, `ru-*` and `ru_*` (case-insensitive) use
 Russian, every other language uses English. `vibegram`, `phonespoiler`,
-`usernamespoiler`, `profileid`, `ttlmedia`, `buttoncopy` and
-`messagedetails` take their labels, menu items and toasts from this table;
-no official language resources are modified.
+`usernamespoiler`, `profileid`, `ttlmedia`, `buttoncopy`,
+`messagedetails` and `streamermode` take their labels, menu items and toasts
+from this table; no official language resources are modified.
+
+## Streamer Mode capture module
+
+`streamermode/` is an experimental, off-by-default feature shown on the
+`Streamer Mode` category page. Its toggle `Blur window in screen capture` /
+`Размывать окно в захвате экрана` persists in
+`tdata/vibegram_streamer_capture`. While enabled:
+
+- each visible Telegram main window gets
+  `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` (fallback
+  `WDA_MONITOR`), so real pixels are excluded from screen capture;
+- a click-through `Qt::Tool` backdrop window is placed directly below in
+  z-order and refreshed every 200 ms with a downscaled/upscaled blurred
+  snapshot of the window;
+- when disabled, hidden, minimized or closed, the backdrop is hidden/removed
+  and the previous display affinity is restored.
+
+For Discord this is intended for full-screen sharing: locally Telegram looks
+normal, while the stream sees the blurred backdrop instead of the real window.
+Window-specific capture or capture APIs that do not reveal windows underneath
+may show the excluded area as empty/black instead of the backdrop. The module
+is Windows-only (`Supported()` is false elsewhere). It is deliberately
+isolated: to revert, remove `mod/streamermode/`, its entries in
+`mod/CMakeLists.txt` and `mod/localization/`, and the
+`Mod::StreamerMode::AddSettings` / `RegisterWindow` / `UnregisterWindow`
+calls.
 
 ## Tests
 
