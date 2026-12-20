@@ -134,9 +134,11 @@ Official hooks are thin:
 
 `phonespoiler/` hides phone numbers with Telegram's native text spoiler
 (`EntityType::Spoiler`): the leading `+` stays visible, the digits and the rest
-of the number are covered by the spoiler until clicked/revealed. The feature is
-configured by a collapsible toggle group in VibeGram Settings with three
-independent categories:
+of the number are covered by the spoiler until clicked/revealed. The Shared
+contacts category is an exception: it removes phone entries from shared-contact
+cards/details instead of drawing a spoiler over them. The feature is configured
+by a collapsible toggle group in VibeGram Settings with three independent
+categories:
 
 - **My phone number** - own number in the settings cover, Edit Profile row,
   own profile, phone validation suggestion, share/auth confirmations, etc.
@@ -145,8 +147,9 @@ independent categories:
 - **Other users' phone numbers** - other users' numbers in their profile,
   contact edit cover, short-info popup, etc., wherever Telegram actually
   displays their phone (contacts or publicly visible profile phone).
-- **Shared contacts** - phone numbers inside shared-contact message cards and
-  their vCard details box; this is deliberately independent from other users.
+- **Shared contacts** - phone numbers are omitted completely from shared-contact
+  message cards and their vCard details box, and the card does not expose the
+  phone through drag text; this is deliberately independent from other users.
 
 The header row shows the selected count (`Hide phone numbers  0/3`), the master
 toggle selects all three categories when turned on and clears them when turned
@@ -168,13 +171,13 @@ Official hooks (thin, all delegate to `Mod::PhoneSpoiler`):
   `DecoratePhoneNow` for the other user.
 - `boxes/peers/peer_short_info_box.cpp`: short-info phone row uses
   `DecorateSelectedPhoneValue(_type == Self, phoneValue())`.
-- `history/view/media/history_view_contact.cpp`: shared-contact message phone
-  lines and vCard detail phone labels use `DecorateSharedContactPhone`. The
-  standalone `Ui::Text::String` phone lines pass a
-  `Ui::Text::MarkedContext` with `.repaint = [parent = _parent.get()] { parent->repaint(); }`
-  to `setMarkedText`, because spoiler blocks construct `Ui::SpoilerAnimation`
-  which requires a non-null repaint callback (a default empty context asserts
-  in `spoiler_mess.cpp`).
+- `history/view/media/history_view_contact.cpp`: when
+  `SharedContactPhonesHidden()` is true, `AddContactClickHandler` skips the
+  phone drag text, `VcardBoxFactory` filters out phone vCard items (returning
+  `nullptr` if nothing else remains), and `Contact::Contact`'s `addPhone`
+  returns before adding any `_phoneLines`. When the category is off, the
+  original plain FlatLabel/`Text::String::setText` rendering is unchanged; no
+  shared-contact spoilers are created anymore.
 - `history/view/history_view_contact_status.cpp`: own-phone sharing confirmation
   uses `DecoratePhoneNow`.
 

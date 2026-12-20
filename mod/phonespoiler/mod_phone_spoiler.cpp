@@ -187,10 +187,8 @@ rpl::producer<TextWithEntities> DecorateSelectedPhoneValue(
 	});
 }
 
-TextWithEntities DecorateSharedContactPhone(TextWithEntities text) {
-	return CurrentSelection().sharedContacts
-		? SpoilPhoneDigits(std::move(text))
-		: text;
+bool SharedContactPhonesHidden() {
+	return CurrentSelection().sharedContacts;
 }
 
 void DecoratePhoneTitle(

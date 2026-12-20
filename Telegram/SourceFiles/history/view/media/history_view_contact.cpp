@@ -105,7 +105,9 @@ ClickHandlerPtr AddContactClickHandler(not_null<HistoryItem*> item) {
 		}
 	});
 	if (const auto contact = sharedContact()) {
-		clickHandlerPtr->setDragText(Ui::FormatPhone(contact->phoneNumber));
+		if (!Mod::PhoneSpoiler::SharedContactPhonesHidden()) {
+			clickHandlerPtr->setDragText(Ui::FormatPhone(contact->phoneNumber));
+		}
 	}
 	return clickHandlerPtr;
 }
@@ -122,10 +124,19 @@ ClickHandlerPtr AddContactClickHandler(not_null<HistoryItem*> item) {
 
 [[nodiscard]] Fn<void(not_null<Ui::GenericBox*>)> VcardBoxFactory(
 		const Data::SharedContact::VcardItems &vcardItems) {
-	if (vcardItems.empty()) {
+	auto visible = vcardItems;
+	const auto hidePhones = Mod::PhoneSpoiler::SharedContactPhonesHidden();
+	if (hidePhones) {
+		visible.erase(
+			ranges::remove_if(visible, [](const auto &item) {
+				return IsPhone(item.type);
+			}),
+			end(visible));
+	}
+	if (visible.empty()) {
 		return nullptr;
 	}
-	return [=](not_null<Ui::GenericBox*> box) {
+	return [visible = std::move(visible)](not_null<Ui::GenericBox*> box) {
 		box->setTitle(tr::lng_contact_details_title());
 		const auto &stL = st::proxyApplyBoxLabel;
 		const auto &stSubL = st::boxDividerLabel;
@@ -140,7 +151,7 @@ ClickHandlerPtr AddContactClickHandler(not_null<HistoryItem*> item) {
 			}
 			return (Ui::FlatLabel*)(nullptr);
 		};
-		for (const auto &item : vcardItems) {
+		for (const auto &item : visible) {
 			const auto type = item.type;
 			const auto &value = item.value;
 			using Type = Data::SharedContact::VcardItemType;
@@ -197,10 +208,6 @@ ClickHandlerPtr AddContactClickHandler(not_null<HistoryItem*> item) {
 				} else if (type == Type::Url) {
 					label->setMarkedText(
 						Ui::Text::Wrapped({ value }, EntityType::Url));
-				} else if (isPhoneType) {
-					label->setMarkedText(
-						Mod::PhoneSpoiler::DecorateSharedContactPhone(
-							tr::marked(Ui::FormatPhone(value))));
 				}
 				label->setSelectable(true);
 				using Request = Ui::FlatLabel::ContextMenuRequest;
@@ -276,6 +283,9 @@ Contact::Contact(
 
 	auto seen = base::flat_set<QString>();
 	const auto addPhone = [&](const QString &value) {
+		if (Mod::PhoneSpoiler::SharedContactPhonesHidden()) {
+			return;
+		}
 		const auto number = value.trimmed();
 		auto digits = QString();
 		for (const auto ch : number) {
@@ -285,16 +295,10 @@ Contact::Contact(
 		}
 		const auto &key = digits.isEmpty() ? number : digits;
 		if (!number.isEmpty() && seen.emplace(key).second) {
-			_phoneLines.emplace_back().setMarkedText(
+			_phoneLines.emplace_back().setText(
 				st::webPageDescriptionStyle,
-				Mod::PhoneSpoiler::DecorateSharedContactPhone(
-					tr::marked(Ui::FormatPhone(number))),
-				Ui::WebpageTextTitleOptions(),
-				Ui::Text::MarkedContext{
-					.repaint = [parent = _parent.get()] {
-						parent->repaint();
-					},
-				});
+				Ui::FormatPhone(number),
+				Ui::WebpageTextTitleOptions());
 		}
 	};
 	for (const auto &item : items) {

@@ -39,8 +39,7 @@ void SetSelection(Logic::Selection selection);
 [[nodiscard]] rpl::producer<TextWithEntities> DecorateSelectedPhoneValue(
 	bool self,
 	rpl::producer<QString> phone);
-[[nodiscard]] TextWithEntities DecorateSharedContactPhone(
-	TextWithEntities text);
+[[nodiscard]] bool SharedContactPhonesHidden();
 void DecoratePhoneTitle(
 	not_null<Ui::FlatLabel*> label,
 	not_null<UserData*> user,
