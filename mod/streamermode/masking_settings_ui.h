@@ -5,6 +5,8 @@ It is kept outside the official Telegram source tree.
 #pragma once
 
 #include "base/basic_types.h"
+#include "rpl/rpl.h"
+#include "settings/settings_builder.h"
 #include "ui/effects/animations.h"
 #include "ui/rp_widget.h"
 #include "ui/text/text_entity.h"
@@ -13,6 +15,8 @@ It is kept outside the official Telegram source tree.
 #include "styles/style_widgets.h"
 
 #include <QtCore/QString>
+
+#include <vector>
 
 class QPainter;
 
@@ -62,5 +66,26 @@ void AddRowClick(
 	not_null<Ui::VerticalLayout*> inner,
 	not_null<Ui::Checkbox*> checkbox,
 	Fn<void()> onToggle);
+
+struct State {
+	bool any = false;
+	int count = 0;
+	std::vector<bool> checked;
+};
+
+struct SettingsConfig {
+	QString title;
+	int total = 0;
+	std::vector<QString> categories;
+	State initial;
+	Fn<rpl::producer<State>()> state;
+	Fn<void(bool)> setAll;
+	Fn<void(int)> toggleCategory;
+	Settings::Builder::SearchEntry search;
+};
+
+void AddSettings(
+	Settings::Builder::SectionBuilder &builder,
+	SettingsConfig config);
 
 } // namespace Mod::StreamerMode::MaskingUi

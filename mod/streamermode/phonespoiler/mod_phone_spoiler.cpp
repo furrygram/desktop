@@ -2,6 +2,7 @@
 This file is part of a custom tdesktop modification.
 It is kept outside the official Telegram source tree.
 */
+#include "mod/streamermode/masking_utils.h"
 #include "mod/streamermode/phonespoiler/mod_phone_spoiler.h"
 
 #include "data/data_user.h"
@@ -48,17 +49,9 @@ void SaveSelection(Logic::Selection selection) {
 	return *result;
 }
 
-[[nodiscard]] bool HasSpoiler(const TextWithEntities &text) {
-	for (const auto &entity : text.entities) {
-		if (entity.type() == EntityType::Spoiler) {
-			return true;
-		}
-	}
-	return false;
-}
-
 [[nodiscard]] TextWithEntities SpoilPhoneDigits(TextWithEntities text) {
-	if (text.text.isEmpty() || HasSpoiler(text)) {
+	if (text.text.isEmpty()
+		|| StreamerMode::MaskingUtils::HasSpoiler(text)) {
 		return text;
 	}
 	auto firstDigit = 0;

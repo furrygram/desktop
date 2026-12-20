@@ -2,6 +2,7 @@
 This file is part of a custom tdesktop modification.
 It is kept outside the official Telegram source tree.
 */
+#include "mod/streamermode/masking_utils.h"
 #include "mod/streamermode/usernamespoiler/mod_username_spoiler.h"
 
 #include "data/data_peer.h"
@@ -46,17 +47,9 @@ void SaveSelection(Logic::Selection selection) {
 	return *result;
 }
 
-[[nodiscard]] bool HasSpoiler(const TextWithEntities &text) {
-	for (const auto &entity : text.entities) {
-		if (entity.type() == EntityType::Spoiler) {
-			return true;
-		}
-	}
-	return false;
-}
-
 [[nodiscard]] TextWithEntities SpoilUsername(TextWithEntities text) {
-	if (text.text.isEmpty() || HasSpoiler(text)) {
+	if (text.text.isEmpty()
+		|| StreamerMode::MaskingUtils::HasSpoiler(text)) {
 		return text;
 	}
 	auto start = 0;
@@ -150,7 +143,9 @@ rpl::producer<TextWithEntities> DecorateUsernamesSubtextValue(
 				: selection.otherUsernames;
 		})
 	) | rpl::map([](TextWithEntities text, bool hidden) {
-		if (!hidden || text.text.isEmpty() || HasSpoiler(text)) {
+		if (!hidden
+			|| text.text.isEmpty()
+			|| StreamerMode::MaskingUtils::HasSpoiler(text)) {
 			return text;
 		}
 		const auto at = text.text.indexOf(QChar('@'));

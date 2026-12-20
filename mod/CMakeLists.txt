@@ -125,6 +125,7 @@ if (TARGET Telegram)
         ${CMAKE_CURRENT_SOURCE_DIR}/profileid/mod_profile_id_settings.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/streamermode/masking_settings_ui.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/streamermode/masking_settings_ui.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/streamermode/masking_utils.h
         ${CMAKE_CURRENT_SOURCE_DIR}/streamermode/mod_streamermode.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/streamermode/mod_streamermode.h
         ${CMAKE_CURRENT_SOURCE_DIR}/streamermode/phonespoiler/mod_phone_spoiler.cpp
