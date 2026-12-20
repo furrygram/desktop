@@ -28,6 +28,12 @@ Language ResolveLanguage(std::string_view languageId) {
 	return Language::English;
 }
 
+bool ShowsApi(Mode mode, ApiMode api) {
+	return (api == ApiMode::Telegram)
+		? (mode == Mode::Telegram || mode == Mode::Both)
+		: (mode == Mode::Bot || mode == Mode::Both);
+}
+
 std::string FormatPeerId(PeerType type, std::uint64_t bareId, ApiMode mode) {
 	if (!bareId) {
 		return {};
@@ -46,25 +52,14 @@ std::string FormatPeerId(PeerType type, std::uint64_t bareId, ApiMode mode) {
 	return {};
 }
 
-bool ShouldShow(const State &state, ApiMode mode) {
-	if (!state.enabled) {
-		return false;
-	}
-	return (mode == ApiMode::Telegram) ? state.showTelegram : state.showBot;
-}
-
 std::string DisplayPeerId(
 		const State &state,
 		PeerType type,
 		std::uint64_t bareId,
 		ApiMode mode) {
-	return ShouldShow(state, mode)
+	return (state.enabled && ShowsApi(state.mode, mode))
 		? FormatPeerId(type, bareId, mode)
 		: std::string();
-}
-
-int SelectedCount(const State &state) {
-	return (state.showTelegram ? 1 : 0) + (state.showBot ? 1 : 0);
 }
 
 } // namespace Mod::ProfileId::Logic

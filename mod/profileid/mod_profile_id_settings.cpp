@@ -31,7 +31,6 @@ namespace {
 using namespace Settings::Builder;
 
 constexpr auto kTitle = "Show profile ID";
-constexpr auto kCounterTotal = 2;
 
 [[nodiscard]] style::margins CheckboxPadding() {
 	auto padding = st::settingsCheckboxPadding;
@@ -39,19 +38,22 @@ constexpr auto kCounterTotal = 2;
 	return padding;
 }
 
-[[nodiscard]] QString CounterText(Logic::State state) {
-	return QString::number(Logic::SelectedCount(state))
-		+ u'/'
-		+ QString::number(kCounterTotal);
+[[nodiscard]] QString ModeName(Logic::Mode mode) {
+	switch (mode) {
+	case Logic::Mode::Telegram: return u"Telegram API"_q;
+	case Logic::Mode::Bot: return u"Bot API"_q;
+	case Logic::Mode::Both: return u"Both"_q;
+	}
+	return {};
 }
 
 [[nodiscard]] QString PlainHeader(Logic::State state) {
-	return QString::fromLatin1(kTitle) + u"  "_q + CounterText(state);
+	return QString::fromLatin1(kTitle) + u"  "_q + ModeName(state.mode);
 }
 
 [[nodiscard]] TextWithEntities HeaderText(Logic::State state) {
 	auto result = tr::marked(QString::fromLatin1(kTitle));
-	result.append(tr::bold(u"  "_q + CounterText(state)));
+	result.append(tr::bold(u"  "_q + ModeName(state.mode)));
 	return result;
 }
 
@@ -196,19 +198,33 @@ void AddSettings(SectionBuilder &builder) {
 			object_ptr<Ui::Checkbox>(
 				inner,
 				u"Telegram API"_q,
-				CurrentState().showTelegram,
+				CurrentState().mode == Logic::Mode::Telegram,
 				st::settingsCheckbox),
 			CheckboxPadding());
 		auto botCheckbox = inner->add(
 			object_ptr<Ui::Checkbox>(
 				inner,
 				u"Bot API"_q,
-				CurrentState().showBot,
+				CurrentState().mode == Logic::Mode::Bot,
+				st::settingsCheckbox),
+			CheckboxPadding());
+		auto bothCheckbox = inner->add(
+			object_ptr<Ui::Checkbox>(
+				inner,
+				u"Both"_q,
+				CurrentState().mode == Logic::Mode::Both,
+				st::settingsCheckbox),
+			CheckboxPadding());
+		auto spoilerCheckbox = inner->add(
+			object_ptr<Ui::Checkbox>(
+				inner,
+				u"Spoiler"_q,
+				CurrentState().spoiler,
 				st::settingsCheckbox),
 			CheckboxPadding());
 
-		const auto addModeClick = [&](not_null<Ui::Checkbox*> checkbox,
-				Logic::ApiMode mode) {
+		const auto addRowClick = [&](not_null<Ui::Checkbox*> checkbox,
+				Fn<void(Logic::State&)> action) {
 			auto ripple = Ui::CreateChild<Ui::RippleButton>(
 				inner,
 				st::defaultRippleAnimation);
@@ -222,16 +238,22 @@ void AddSettings(SectionBuilder &builder) {
 			}, ripple->lifetime());
 			ripple->setClickedCallback([=] {
 				auto state = CurrentState();
-				if (mode == Logic::ApiMode::Telegram) {
-					state.showTelegram = !state.showTelegram;
-				} else {
-					state.showBot = !state.showBot;
-				}
+				action(state);
 				SetState(state);
 			});
 		};
-		addModeClick(telegramCheckbox, Logic::ApiMode::Telegram);
-		addModeClick(botCheckbox, Logic::ApiMode::Bot);
+		addRowClick(telegramCheckbox, [](Logic::State &state) {
+			state.mode = Logic::Mode::Telegram;
+		});
+		addRowClick(botCheckbox, [](Logic::State &state) {
+			state.mode = Logic::Mode::Bot;
+		});
+		addRowClick(bothCheckbox, [](Logic::State &state) {
+			state.mode = Logic::Mode::Both;
+		});
+		addRowClick(spoilerCheckbox, [](Logic::State &state) {
+			state.spoiler = !state.spoiler;
+		});
 
 		wrapRaw->hide(anim::type::instant);
 		layout->add(std::move(header));
@@ -254,10 +276,16 @@ void AddSettings(SectionBuilder &builder) {
 			*headerText = HeaderText(state);
 			checkView->setChecked(state.enabled, anim::type::normal);
 			telegramCheckbox->setChecked(
-				state.showTelegram,
+				state.mode == Logic::Mode::Telegram,
 				Ui::Checkbox::NotifyAboutChange::DontNotify);
 			botCheckbox->setChecked(
-				state.showBot,
+				state.mode == Logic::Mode::Bot,
+				Ui::Checkbox::NotifyAboutChange::DontNotify);
+			bothCheckbox->setChecked(
+				state.mode == Logic::Mode::Both,
+				Ui::Checkbox::NotifyAboutChange::DontNotify);
+			spoilerCheckbox->setChecked(
+				state.spoiler,
 				Ui::Checkbox::NotifyAboutChange::DontNotify);
 			placeArrow();
 		}, headerRaw->lifetime());
@@ -278,6 +306,7 @@ void AddSettings(SectionBuilder &builder) {
 				u"api"_q,
 				u"bot"_q,
 				u"telegram"_q,
+				u"spoiler"_q,
 				u"vibegram"_q,
 			},
 		};
