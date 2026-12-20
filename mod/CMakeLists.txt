@@ -61,6 +61,8 @@ if (TARGET Telegram)
         ${CMAKE_CURRENT_SOURCE_DIR}/ttlmedia/mod_ttlmedia.h
         ${CMAKE_CURRENT_SOURCE_DIR}/ttlmedia/mod_ttlmedia_logic.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/ttlmedia/mod_ttlmedia_logic.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/updates/mod_updates.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/updates/mod_updates.h
         ${CMAKE_CURRENT_SOURCE_DIR}/vibegram/mod_vibegram.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/vibegram/mod_vibegram.h
         ${CMAKE_CURRENT_SOURCE_DIR}/vibegram/mod_vibegram.qrc
