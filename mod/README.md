@@ -24,6 +24,10 @@ constants and tests stay here.
 - `updates/` - always-on blocking of the official Telegram Desktop updater:
   `Mod::Updates::Disabled()` returns true, so update UI is never shown and
   the client never downloads or installs an official update.
+- `buttoncopy/` - button context-menu actions: copy button name for every
+  button, copy callback data for callback buttons, copy link for URL/WebApp
+  buttons; rich callback buttons get a standalone two-item menu
+  (`mod_button_copy_logic` is pure C++, `mod_button_copy` is the Qt adapter).
 - `tests/` - standalone module tests.
 - `CMakeLists.txt` — builds the modules, links them into `Telegram` and
   registers the tests.
@@ -278,6 +282,50 @@ hook in `core/update_checker.cpp` makes `Core::UpdaterDisabled()` return
 The build script additionally passes `-DDESKTOP_APP_DISABLE_AUTOUPDATE=ON`,
 so the updater target is not built at all. No settings toggle exists.
 
+## Button copy module
+
+`buttoncopy/` adds copy actions when right-clicking message buttons:
+
+- Regular inline keyboard buttons and buttons in rich messages (button rows
+  and inline button entities) in the normal message context menu get
+  **Копировать название / Copy name** for every recognised button.
+- Callback and CallbackWithPassword buttons also get **Копировать callback /
+  Copy callback** below the name action and copy the raw callback data.
+- URL, Auth, WebView and SimpleWebView buttons also get **Копировать ссылку /
+  Copy link** below the name action when payload data is present; WebApp
+  buttons (`WebView`, `SimpleWebView`) expose their URL this way.
+- Rich buttons with callback data use a standalone custom two-item menu
+  (copy name, copy callback) instead of the full message menu.
+- Rich CopyText buttons keep their stock copy action after the name action;
+  buttons without copyable payload still get the name action.
+
+Translations are embedded in the adapter: `ru` (including ru-RU/ru_RU) uses
+Russian, `en` and every other language fall back to English; the link label
+uses the standard `tr::lng_context_copy_link` key.
+
+Official hooks (thin, all delegate to `Mod::ButtonCopy`):
+
+- `iv/markdown/iv_markdown_button_row.cpp`: `RichPageButtonClickHandler`
+  implements `Mod::ButtonCopy::Provider` and returns the live rich button row
+  record via `FromButton(*lookup(), true)`.
+- `iv/markdown/iv_markdown_article_text.cpp`: `InlineButtonClickHandler`
+  implements `Provider` and parses its inline button entity data via
+  `FromInlineButtonData`.
+- `history/view/history_view_context_menu.cpp`: `AddCopyLinkAction` calls
+  `AddContextActions` before the stock link copy; `AddPostLinkAction`
+  suppresses the generic message/post link copy for recognised buttons.
+- `history/history_inner_widget.cpp` and
+  `history/view/history_view_list_widget.cpp`: show the custom rich callback
+  menu before the normal menu; the HistoryInner menu also adds
+  `AddContextActions` at the stock copy-link position and treats buttons like
+  copyable links for the surrounding menu conditions.
+- `mod/CMakeLists.txt` adds the include path to `td_iv` because the rich
+  button handlers live in that static library.
+
+Pure decision logic (language resolution, button kind predicates, action
+ordering) lives in `buttoncopy/mod_button_copy_logic.{h,cpp}` and is tested
+in `tests/test_button_copy.cpp`.
+
 ## Self-destructing media module
 
 `ttlmedia/` lets the user view incoming self-destructing media without
@@ -371,8 +419,9 @@ behavior. `mod_usernamespoiler` covers its two-category selection, counts,
 individual toggles and master select-all/clear-all behavior. `mod_ttlmedia`
 covers Russian/English language resolution with English fallback for other
 languages, skip-mark-read rules for incoming TTL media, and Burn action
-eligibility. They do not replace an application-level smoke test with real
-accounts.
+eligibility. `mod_buttoncopy` covers language resolution, callback/link
+classification, rich callback menu detection, and action ordering. They do not
+replace an application-level smoke test with real accounts.
 
 ## Updating upstream
 
