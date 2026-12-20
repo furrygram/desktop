@@ -1,0 +1,640 @@
+# ORIGINAL_CHANGES - Telegram Desktop
+
+Audit log of changes made to official Telegram Desktop source files.
+
+- Upstream source: tdesktop, tag v7.5.3 (2ace1e8945), branch mod
+- Baseline for comparison: v7.5.3
+- Current HEAD when verified: f4e23019e3 (2026-12-20)
+- Rule: official files are upstream; every change below is a thin hook that
+  delegates to D:\VibeGram\desktop\tdesktop\mod. All implementation,
+  resources and tests live in mod/.
+- Verification command (run in tdesktop):
+  git diff --name-status v7.5.3..HEAD -- . ":(exclude)mod"
+
+## Official files changed
+
+### 1. CMakeLists.txt
+- Change: added one line at the end: add_subdirectory(mod)
+- Purpose: build custom modules and tests from mod/ without listing custom
+  sources in the upstream build files.
+- Introduced in commit: 33435dce94
+
+### 2. Telegram/SourceFiles/boxes/premium_preview_box.cpp
+- Change: added include "mod/accounts/mod_accounts.h"; wrapped the account
+  limit entry in DoubledLimitsPreviewBox() with
+  if (Mod::Accounts::ShowPremiumAccountLimit()) { ... }.
+- Purpose: hide the Telegram Premium account-limit promotion because the limit
+  is removed by mod/accounts.
+- Introduced in commit: 33435dce94
+
+### 3. Telegram/SourceFiles/info/settings/info_settings_widget.cpp
+- Change: added include "mod/vibegram/mod_vibegram.h"; added
+  || Mod::VibeGram::IsOwnSettingsSection(_type) to the exception list in
+  Widget::desiredShadowVisibility().
+- Purpose: VibeGram Settings page has no forced top shadow/separator line,
+  matching AyuGram (together with empty section title() in mod/vibegram).
+- Introduced in commit: 28a21c5bac
+
+### 4. Telegram/SourceFiles/main/main_domain.cpp
+- Change: added include "mod/accounts/mod_accounts.h";
+  - Domain::add(): Expects(_accounts.size() < kPremiumMaxAccounts) replaced
+    with Expects(Mod::Accounts::CanAdd(_accounts.size()));
+  - Domain::maxAccounts(): returns Mod::Accounts::EffectiveLimit(int(premiumCount))
+    instead of std::min(int(premiumCount) + kMaxAccounts, kPremiumMaxAccounts).
+- Purpose: remove the hard account-count/premium limit while leaving the
+  arithmetic guard inside mod/accounts.
+- Introduced in commit: 33435dce94
+
+### 5. Telegram/SourceFiles/settings/sections/settings_information.cpp
+- Change: added include "mod/accounts/mod_accounts.h"; in
+  AccountsList::rebuild() the Add Account button visibility uses
+  Mod::Accounts::CanAdd(count) instead of count < kPremiumMaxAccounts.
+- Later username-spoiler hook (commit 92bad16640): the Edit Profile username
+  AddRow() call now passes markedValue = true (the existing official parameter)
+  so the right label uses CreateRightLabel's marked renderer for the username
+  spoiler and the copy menu receives *forcopy text.
+- Purpose: keep Add Account available beyond the old premium limit (no paid
+  limit anymore); render the username spoiler in Edit Profile and keep its
+  copy action functional.
+- Note: this file was also temporarily touched by preview-mode commits
+  f14d8b874a and 00b688a6d8; that preview hook was fully removed in
+  00b688a6d8. The mod/accounts and username-spoiler hooks remain.
+- Introduced in commit: 33435dce94 (username hook in 92bad16640)
+
+### 6. Telegram/SourceFiles/settings/sections/settings_main.cpp
+- Change: added include "mod/vibegram/mod_vibegram.h"; added
+  Mod::VibeGram::AddSettingsMenuEntry(builder); at the start of
+  BuildSectionButtons().
+- Purpose: register the "VibeGram Settings" menu item/section from the module.
+- Later phone-spoiler hooks (commit e5e7667b66):
+  - added include "mod/phonespoiler/mod_phone_spoiler.h";
+  - Cover::initViewers() subscribes to Mod::PhoneSpoiler::SelfPhoneHiddenValue
+    instead of only session settings phoneNumberHiddenValue(), so the cover
+    phone refreshes live when the module selection changes;
+  - Cover::updatePhoneText() calls Mod::PhoneSpoiler::DecoratePhoneNow();
+  - SetupValidatePhoneNumberSuggestion() computes the formatted phone and
+    title string, then calls Mod::PhoneSpoiler::DecoratePhoneTitle() on the
+    subsection title label so the phone in "Is ... still your number?" is
+    covered by the spoiler.
+- Later username-spoiler hooks (commits 1b22e2becb and 92bad16640):
+  - added include "mod/usernamespoiler/mod_username_spoiler.h";
+  - Cover::initViewers() username label now passes the already-decorated
+    TextWithEntities value to tr::link (using tr::marked for the empty
+    "add username" branch) instead of rebuilding from plain value.text, so
+    the spoiler entity from UsernameValue survives on the cover;
+  - the cover username click callback is installed through
+    Mod::UsernameSpoiler::OverrideLinkClickHandlerPreservingSpoilers instead
+    of FlatLabel::overrideLinkClickHandler, so an unrevealed spoiler click is
+    passed to SpoilerClickHandler (revealing it) and only the next click runs
+    the original copy/open-usernames callback.
+- Introduced in commit: e177f4845c (later phone hooks in e5e7667b66, username
+  hooks in 1b22e2becb/92bad16640)
+
+### 7. Telegram/SourceFiles/storage/storage_domain.cpp
+- Change: added include "mod/accounts/mod_accounts.h";
+  - stored accounts count validated with Mod::Accounts::ValidStoredCount(count)
+    instead of (count <= 0 || count > kPremiumMaxAccounts);
+  - stored account indices validated with
+    Mod::Accounts::ValidStoredIndex(index) instead of index < kPremiumMaxAccounts.
+- Purpose: allow loading tdata with more accounts than the old premium cap.
+- Introduced in commit: 33435dce94
+
+### 8. Telegram/SourceFiles/tgw/tgw_storage.cpp
+- Change: added <QtCore/QDir>; rewrote EraseDomainStorage() to discover account
+  folders (any tdata directory containing a tgw/ subfolder) and erase their
+  tgw storage, instead of looping indices up to Main::Domain::kPremiumMaxAccounts.
+- Purpose: correct cleanup when account limits/indices are no longer bounded by
+  the old premium cap.
+- Introduced in commit: 33435dce94
+
+### 9. Telegram/SourceFiles/data/data_user.cpp
+- Change: added include "mod/lastseen/mod_lastseen.h"; in
+  UserData::updateLastseen() added
+  Mod::LastSeen::OnStatusUpdated(this, _lastseen, value); right after the
+  equality early-return and before assigning _lastseen.
+- Purpose: let the RAM-only approximate-last-seen tracker observe every
+  online/offline status transition without changing official status storage.
+- Introduced in commit: ca49aab850
+
+### 10. Telegram/SourceFiles/data/data_peer_values.cpp
+- Change: added include "mod/lastseen/mod_lastseen.h"; added optional module
+  calls before official fallbacks:
+  - OnlineChangeTimeout(user, now): after the bot/service early-return, use
+    Mod::LastSeen::OnlineChangeTimeout(user, now) when it returns a value;
+  - OnlineText(user, now): after OnlineTextSpecial(user), use
+    Mod::LastSeen::OnlineText(user, now) when it returns a value;
+  - OnlineTextFull(user, now): after OnlineTextSpecial(user) and before
+    OnlineTextCommon(...), use Mod::LastSeen::OnlineTextFull(user, now) when it
+    returns a value.
+- Purpose: show the approximate "~..." last-seen text only for hidden offline
+  statuses that have a RAM observation, keep official wording for exact
+  visible statuses, and tick the chat-header refresh timer at the next
+  minute/hour/day boundary for approximate times.
+- Introduced in commit: ca49aab850
+
+### 11. Telegram/SourceFiles/info/profile/info_profile_values.cpp
+- Change: added include "mod/phonespoiler/mod_phone_spoiler.h";
+  PhoneValue() now passes its original producer through
+  Mod::PhoneSpoiler::DecoratePhoneValue(user, value); PhoneWithSpoilerValue()
+  delegates to the same module function.
+- Later change (commit 1b22e2becb): added include
+  "mod/usernamespoiler/mod_username_spoiler.h"; UsernameValue() now wraps its
+  mapped producer through
+  Mod::UsernameSpoiler::DecorateUsernameValue(peer, value).
+- Purpose: apply the spoiler reactively to every PhoneValue consumer (own and
+  other profile phone rows, Edit Profile row, URL-auth confirmation) and keep
+  the official self phoneNumberHidden setting working without double wrapping;
+  cover own/other usernames in profile, Edit Profile, settings cover and other
+  non-chat UsernameValue consumers.
+- Introduced in commit: e5e7667b66 (username hook in 1b22e2becb)
+
+### 12. Telegram/SourceFiles/boxes/peers/edit_contact_box.cpp
+- Change: added include "mod/phonespoiler/mod_phone_spoiler.h"; contact edit
+  Cover status now calls
+  _status->setMarkedText(Mod::PhoneSpoiler::DecoratePhoneNow(_user, tr::marked(status))).
+- Purpose: cover the other user's phone number in the edit-contact dialog when
+  the "Other users' phone numbers" category is selected.
+- Introduced in commit: e5e7667b66
+
+### 13. Telegram/SourceFiles/boxes/peers/peer_short_info_box.cpp
+- Change: added include "mod/phonespoiler/mod_phone_spoiler.h"; the Mobile row
+  in PeerShortInfoBox::prepareRows() now uses
+  Mod::PhoneSpoiler::DecorateSelectedPhoneValue(_type == PeerShortInfoType::Self, phoneValue()).
+- Later change (commit 1b22e2becb): added include
+  "mod/usernamespoiler/mod_username_spoiler.h"; the username row uses
+  Mod::UsernameSpoiler::DecorateSelectedUsernameValue(_type == PeerShortInfoType::Self, usernameValue()).
+- Purpose: cover phone and username in the short-info popup with the matching
+  own/other category.
+- Introduced in commit: e5e7667b66 (username hook in 1b22e2becb)
+
+### 14. Telegram/SourceFiles/history/view/media/history_view_contact.cpp
+- Change: added include "mod/phonespoiler/mod_phone_spoiler.h";
+  - AddContactClickHandler only sets dragText with the formatted phone when
+    SharedContactPhonesHidden() is false;
+  - VcardBoxFactory always keeps all vCard items and returns a factory for any
+    non-empty vcardItems (so clicking the card opens the contact details menu
+    even if all items are phones); when SharedContactPhonesHidden() is true,
+    phone labels use
+    label->setMarkedText(Mod::PhoneSpoiler::DecorateSharedContactPhone(
+      tr::marked(Ui::FormatPhone(value))))
+    so the menu shows the phone under a TG-spoiler (FlatLabel supplies its own
+    repaint context); when false phone rows keep the original plain FlatLabel;
+  - Contact::Contact always builds _phoneLines with the original
+    Text::String::setText (no spoiler entities) and subscribes to
+    Mod::PhoneSpoiler::SelectionValue() | map(sharedContacts) |
+    distinct_until_changed | skip(1), calling
+    history()->owner().requestViewResize(_parent) on changes via the
+    _selectionLifetime member (declared in history_view_contact.h);
+  - Contact::countOptimalSize() and Contact::draw() read
+    SharedContactPhonesHidden() dynamically: when true phone lines are ignored
+    for size/separator and skipped in draw, and the name line is vertically
+    centered by offsetting tshift with
+    std::max(0, (inner.height() - lineHeight) / 2); when false the original
+    layout, name position and visible phone lines are unchanged.
+- History: commit e5e7667b66 initially wrapped shared-contact phones in the
+  spoiler decorator; commit 4b4878050a supplied Ui::Text::MarkedContext with a
+  repaint callback to avoid the SpoilerAnimation "_repaint != nullptr"
+  assertion; commit 879b8ddea9 switched to omitting phones from the card and
+  vCard rows; commit d0bb4952c4 restored the menu factory and centered on
+  _phoneLines.empty(). e0e5be1c0d is the final behavior: card omits phones
+  dynamically with live resize updates, contact details menu opens with
+  spoiler-covered phone rows, and category-off keeps the original card/menu.
+- Purpose: with "Shared contacts" enabled remove phone numbers from the
+  shared-contact message card, center the name, keep the contact details menu
+  clickable with spoiler-protected phone rows, and update the card live when
+  the setting changes; with it disabled keep official normal behavior.
+- Introduced in commit: e5e7667b66 (final shared-contact behavior in e0e5be1c0d)
+
+### 15. Telegram/SourceFiles/history/view/history_view_contact_status.cpp
+- Change: added include "mod/phonespoiler/mod_phone_spoiler.h"; the
+  share-my-phone-number confirmation uses
+  Mod::PhoneSpoiler::DecoratePhoneNow(self, tr::marked(Ui::FormatPhone(...)))
+  instead of a plain marked phone.
+- Purpose: cover the user's own phone in that confirmation when the "My phone
+  number" category is selected.
+- Introduced in commit: e5e7667b66
+
+### 16. Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+- Change: added include "mod/usernamespoiler/mod_username_spoiler.h";
+  UsernamesSubtext() wraps its combined producer in
+  Mod::UsernameSpoiler::DecorateUsernamesSubtextValue(peer, result).
+- Later change (commit 92bad16640): usernameLine.text and
+  usernameLine.subtext install their UsernamesLinkCallback through
+  Mod::UsernameSpoiler::OverrideLinkClickHandlerPreservingSpoilers instead of
+  FlatLabel::overrideLinkClickHandler, which used to swallow clicks on the
+  SpoilerClickHandler (empty url -> callback copied the link instead of
+  revealing the spoiler).
+- Purpose: cover secondary usernames shown in the profile username subtext
+  with the matching own/other username category; the mapped subtext rebuilds
+  links from plain strings, so the producer wrapper re-applies the spoiler
+  over the usernames portion; make the first click on a hidden profile
+  username reveal the spoiler and the next click perform the original
+  copy/open action.
+- Introduced in commit: 1b22e2becb (click fix in 92bad16640)
+
+### 17. Telegram/SourceFiles/boxes/peers/edit_peer_usernames_list.cpp
+- Change: added include "mod/usernamespoiler/mod_username_spoiler.h";
+  UsernamesList::Row constructor takes an extra bool self argument, and
+  rebuild() passes _peer->isSelf() to the Row.
+- Later crash fix (commit 4b4878050a): _title is default-constructed and
+  filled in the Row constructor body with
+  _title.setMarkedText(_st.nameStyle,
+  Mod::UsernameSpoiler::DecorateSelectedUsernameNow(self, tr::marked('@' + data.username)),
+  kDefaultTextOptions, Ui::Text::MarkedContext{ .repaint = [this] { update(); } }).
+  The previous TextWithEntities constructor overload used an empty
+  MarkedContext, which would give the standalone Text::String spoiler
+  animation a null repaint callback and assert when spoilers are shown.
+- Purpose: cover @usernames in the username-management list with the own/other
+  username spoiler category without touching chat rendering.
+- Introduced in commit: 1b22e2becb (crash fix in 4b4878050a)
+
+### 18. Telegram/SourceFiles/history/view/media/history_view_contact.h
+- Change: added include "rpl/rpl.h" and private member
+  rpl::lifetime _selectionLifetime in Contact.
+- Purpose: own the Mod::PhoneSpoiler::SelectionValue() subscription for live
+  shared-contact card updates tied to the Contact media lifetime.
+- Introduced in commit: e0e5be1c0d
+
+### 19. Telegram/SourceFiles/apiwrap.cpp
+- Change: added include "mod/ttlmedia/mod_ttlmedia.h"; both
+  ApiWrap::markContentsRead overloads early-skip incoming unread TTL media via
+  Mod::TtlMedia::SkipMarkContentsRead(item), so neither local
+  item->markContentsRead(true) nor the MTPmessages_ReadMessageContents request
+  is sent while viewing.
+- Purpose: open self-destructing media without marking read or burning it on
+  the server; only the explicit Burn context action sends ReadMessageContents
+  and clears the item's media locally via clearMediaAsExpired() in the module.
+- Introduced in commit: 4c616c7063 (final skip behavior in c718e18760)
+
+### 20. Telegram/SourceFiles/history/history_item.cpp
+- Change: added include "mod/ttlmedia/mod_ttlmedia.h";
+  - clearMediaAsExpired returns early for incoming unread TTL media when
+    Mod::TtlMedia::Enabled(), preventing viewer-close/playback-stop local
+    clearing of still-unread media without changing normal expiry for other
+    items;
+  - forbidsSaving returns !Mod::TtlMedia::Enabled() for media with
+    ttlSeconds() so TTL media can be copied/saved/downloaded (forbidsForward
+    and paid-media checks remain).
+- History: commit 4c616c7063 briefly added ShowTtlMediaAsExpired /
+  isTtlCoveredMedia / clearMediaAsExpired local-preservation branches; commit
+  c718e18760 removed those so nothing is saved locally or converted into a
+  normal message, leaving only the unread guard and saving allowance above.
+- Purpose: view self-destructing media repeatedly without sending server burn
+  and without persisting expiring messages locally; enable save/copy menus.
+- Introduced in commit: 4c616c7063 (corrected in c718e18760)
+
+### 21. Telegram/SourceFiles/chat_helpers/ttl_media_layer_widget.cpp
+- Change: added include "mod/ttlmedia/mod_ttlmedia.h";
+  - PreviewWrap close button always uses tr::lng_close() for incoming TTL
+    voice/round viewer;
+  - incoming voice/round tooltip uses localized
+    Mod::TtlMedia::RichText(ExpiringVoiceNote/ExpiringVideoNote);
+  - PreviewWrap::paintElement only masks incoming unread round video content
+    when !Mod::TtlMedia::Enabled(), which is false for the always-on module.
+- Purpose: allow unlimited replay of self-destructing circles/voice messages
+  and localize the infinite-playback notes.
+- Introduced in commit: 4c616c7063
+
+### 22. Telegram/SourceFiles/media/view/media_view_overlay_widget.cpp
+- Change: added include "mod/ttlmedia/mod_ttlmedia.h";
+  - OverlayWidget::refreshTtlBadge uses localized
+    Mod::TtlMedia::RichText(OnceVideoNote/OncePhotoNote) for incoming
+    single-view photo/video tooltips instead of lng_ttl_video_tooltip_in /
+    photo_tooltip_in;
+  - the Create new sticker condition allows messageMedia->ttlSeconds() while
+    Mod::TtlMedia::Enabled() (4c616c7063 initially only localized the tooltip;
+    c718e18760 enabled the sticker action and saving/copy menus via the
+    HistoryItem::forbidsSaving change).
+- Purpose: show localized "can be viewed indefinitely" text on the once-media
+  badge tooltip and expose normal copy/save/sticker actions for TTL media;
+  Forward stays hidden because MediaPhoto/MediaFile::allowsForward still
+  rejects TTL media.
+- Introduced in commit: 4c616c7063 (menu actions in c718e18760)
+
+### 23. Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+- Change: added include "mod/ttlmedia/mod_ttlmedia.h";
+  - AddMessageActions calls Mod::TtlMedia::AddBurnAction(menu, request.item)
+    when request.item exists;
+  - ItemHasTtl returns ttlSeconds() > 0 && !Mod::TtlMedia::Enabled() (so false
+    while the module is enabled), allowing AddSaveSoundForNotifications and
+    AddSaveDocumentAction (Save sound / Save as) for TTL voice and round
+    messages in both context-menu paths; Forward remains governed by
+    allowsForward and stays hidden for TTL;
+  - AddPhotoActions uses Mod::TtlMedia::SavePhotoWithDialog(photo, contextId)
+    and Mod::TtlMedia::CopyPhotoToClipboard(photo, contextId) so an unloaded
+    TTL photo (including an unopened one) is fetched before saving/copying
+    instead of silently doing nothing;
+  - FillContextMenuItems makes lnkPhoto/lnkDocument mutable and calls
+    Mod::TtlMedia::ResolveContextMedia(item, lnkPhoto, lnkDocument), so an
+    unopened TTL photo/video without kPhotoLinkMediaProperty /
+    kDocumentLinkMediaProperty still gets its Save image/Copy image or
+    Save as context actions.
+- Purpose: expose the localized Burn/«Сжечь» action, enable save actions for
+  TTL voice/round messages without adding Forward, and make Save image/Copy
+  image/Save as work for unopened TTL photos and videos.
+- Introduced in commit: 4c616c7063 (save-menu allowance in c718e18760; photo
+  actions and media resolution in 6138576137)
+
+### 24. Telegram/SourceFiles/history/history_inner_widget.cpp
+- Change: added include "mod/ttlmedia/mod_ttlmedia.h";
+  - before the empty-menu check in HistoryInner::showContextMenu(), calls
+    Mod::TtlMedia::AddBurnAction(_menu, leaderOrSelf) when leaderOrSelf exists
+    and no selection is active;
+  - addPhotoActions shows Save image/Copy image for a TTL photo even when its
+    large size is not loaded yet, and performs the delayed save/copy through
+    Mod::TtlMedia::SavePhotoWithDialog(photo, itemId) /
+    CopyPhotoToClipboard(photo, itemId); loaded photos keep the original
+    savePhotoToFile/copyContextImage path;
+  - lnkPhoto/lnkDocument are mutable and passed through
+    Mod::TtlMedia::ResolveContextMedia(_dragStateItem, lnkPhoto, lnkDocument),
+    so an unopened TTL photo is recognized as a photo and gets the same
+    Save image/Copy image actions as a normal photo.
+- Purpose: expose the localized Burn/«Сжечь» action in the chat right-click
+  context menu for incoming unread TTL media and make the unopened TTL photo
+  menu identical to a normal photo for saving/copying.
+- Introduced in commit: 4c616c7063 (photo save/copy for unopened TTL photos
+  in 6138576137)
+
+### 25. Telegram/SourceFiles/data/data_media_types.cpp
+- Change: added include "mod/ttlmedia/mod_ttlmedia.h"; in MediaFile's
+  constructor, `if (_ttlSeconds)` became
+  `if (_ttlSeconds && !Mod::TtlMedia::Enabled())` around
+  `_document->setForbidsFileSave()`.
+- Purpose: TTL documents are no longer marked FileSaveForbidden while the
+  always-on module is enabled, so "Save as..." on an unopened TTL video
+  actually downloads and saves the file instead of silently returning.
+- History: c718e18760 briefly tried to enable Forward for TTL media here and
+  was reverted; 6138576137 adds only the file-save allowance.
+- Introduced in commit: 6138576137
+
+### 26. Telegram/SourceFiles/core/update_checker.cpp
+- Change: added include "mod/updates/mod_updates.h"; UpdaterDisabled() returns
+  `Mod::Updates::Disabled() || UpdaterIsDisabled` (the module returns true).
+- Purpose: permanently disable the official Telegram Desktop updater in
+  VibeGram regardless of build flags: no «Update Telegram» button in the left
+  column, no update checking/downloading, no Settings update section, and no
+  updater installation on restart. The left button itself is drawn in
+  dialogs/dialogs_widget.cpp (checkUpdateStatus / BottomButton _updateTelegram)
+  only while !Core::UpdaterDisabled(); this hook keeps that guard true.
+- Build config: scripts/configure.cmd now explicitly passes
+  `-DDESKTOP_APP_DISABLE_AUTOUPDATE=ON` (in addition to this runtime guard).
+- Introduced in commit: ab58cce84c
+- Note: ui/boxes/confirm_phone_box.cpp was briefly considered but is built in
+  td_ui (no mod include path); its hook was fully reverted and it is unchanged
+  versus v7.5.3.
+
+### 27. Telegram/SourceFiles/history/history_inner_widget.cpp
+- Change: added include "mod/buttoncopy/mod_button_copy.h";
+  - HistoryInner::showContextMenu() calls
+    Mod::ButtonCopy::ShowRichCallbackMenu(this, _menu, link, e->globalPos())
+    right after the frozen-error check; when true it accepts the event and
+    returns, so a rich button with callback data gets a custom two-item menu;
+  - computes buttonLink = Mod::ButtonCopy::IsButtonLink(link), keeps
+    actionText empty for buttons, suppresses the generic Copy text/Translate
+    block for button links, and calls
+    Mod::ButtonCopy::AddContextActions(_menu.get(), link) before the stock
+    actionText branch (Copy name + Copy callback/Copy link at the same place
+    where a URL button's Copy link appeared).
+- Purpose: give regular inline keyboard buttons the copy-name and
+  copy-callback/copy-link actions inside the normal message context menu, and
+  give rich callback buttons their own two-item menu.
+- Introduced in commit: 300944e356 (TTL hooks in the same file: section 24)
+
+### 28. Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+- Change: added include "mod/buttoncopy/mod_button_copy.h";
+  - AddCopyLinkAction() first calls
+    Mod::ButtonCopy::AddContextActions(menu, link) and returns when the link is
+    a recognised button (adds Copy name plus Copy callback / Copy link / stock
+    copy action), otherwise keeps the stock link-copy path;
+  - AddPostLinkAction() treats any Mod::ButtonCopy::IsButtonLink(request.link)
+    as already having its copy action, like links with copy text, so the
+    generic Copy message/post link action is not duplicated.
+- Purpose: module actions appear at the standard copy-link position in the
+  ListWidget message menu; non-button links keep upstream behaviour.
+- Introduced in commit: 300944e356 (TTL hooks in the same file: section 23)
+
+### 29. Telegram/SourceFiles/history/view/history_view_list_widget.cpp
+- Change: added include "mod/buttoncopy/mod_button_copy.h"; ListWidget::
+  showContextMenu() calls Mod::ButtonCopy::ShowRichCallbackMenu(this, _menu,
+  link, e->globalPos()) after the frozen-error check; when true it accepts the
+  event and returns.
+- Purpose: right-click on a rich button with callback data shows only the
+  custom Copy name / Copy callback menu instead of the full message menu.
+- Introduced in commit: 300944e356
+
+### 30. Telegram/SourceFiles/iv/markdown/iv_markdown_button_row.cpp
+- Change: added include "mod/buttoncopy/mod_button_copy.h";
+  RichPageButtonClickHandler now also inherits Mod::ButtonCopy::Provider and
+  implements buttonInfo() returning Mod::ButtonCopy::FromButton(*lookup(),
+  true) or an empty ButtonInfo.
+- Purpose: expose the live rich button-row record (title, type, payload) to
+  the button copy module without changing upstream copying/tooltips.
+- Introduced in commit: 300944e356
+
+### 31. Telegram/SourceFiles/iv/markdown/iv_markdown_article_text.cpp
+- Change: added include "mod/buttoncopy/mod_button_copy.h";
+  InlineButtonClickHandler now also inherits Mod::ButtonCopy::Provider and
+  implements buttonInfo() via
+  Mod::ButtonCopy::FromInlineButtonData(_data).
+- Purpose: expose rich inline button entities to the button copy module so
+  their copy-name/copy-callback menus and copy-link action work as well.
+- Introduced in commit: 300944e356
+
+### 32. Telegram/SourceFiles/info/profile/info_profile_actions.cpp
+- Change: added include "mod/profileid/mod_profile_id.h";
+  - legacy `ShowPeerIdBelowAbout` checks in AboutWithAdvancedValue(), the
+    joined-date spacing branch and SetupAboutPeerIdDrag() are gated with
+    Mod::ProfileId::LegacyBelowAboutEnabled() (the module returns false), so
+    the old below-about ID text/drag link never appears;
+  - DetailsFiller::makeInfo() defines addProfileIdRow(peer): it calls
+    addInfoOneLine(rpl::single(u"ID"_q),
+    Mod::ProfileId::ValueForPeer(peer), Mod::ProfileId::CopyIdText()) once for
+    the Telegram API ID block (code-styled clickable ID, optionally wrapped in
+    EntityType::Spoiler), then creates a Ui::IconButton child next to it with
+    st::infoProfileLabeledButtonQr geometry and
+    setIconOverride(&st::menuIconBot, &st::menuIconBot) plus
+    setIconColorOverride(st::windowActiveTextFg->c) (same blue as QR, no QR
+    fallback on hover), accessible name/tooltip from
+    Mod::ProfileId::BotCopyLabel(), fits the block with fitLabelToButton, and
+    on click copies Mod::ProfileId::BotApiIdForPeer(peer) via
+    TextUtilities::SetClipboardText and shows the localized
+    Mod::ProfileId::BotCopiedToast() toast. It is called for the user/bot
+    branch after the about row and for non-topic non-user peers (channels,
+    groups, supergroups) after their about row.
+- Purpose: add the VibeGram-controlled single profile ID block (Telegram API
+  ID) with a side bot-icon copy button for the Bot API ID, optional spoiler
+  for the ID text, and prevent the legacy experimental option from showing a
+  second ID in parallel.
+- Introduced in commit: b784dfde4e (single block with Bot copy button in
+  18ea331d5d)
+- Later change (commit e00457b97e): removed the side bot-icon copy button,
+  BotCopyLabel/BotApiIdForPeer usage and the Bot API copied toast; added
+  includes <QtCore/QPointer> and "ui/widgets/tooltip.h"; addProfileIdRow now
+  shows one ID from Mod::ProfileId::ValueForPeer() according to the selected
+  Hide / Telegram API / Bot API mode, and for channels/chats only creates a
+  calendar IconButton (st::infoProfileLabeledButtonQr with
+  setIconOverride(&st::menuIconCalendar, &st::menuIconCalendar) tinted
+  st::windowActiveTextFg). Clicking it shows an ImportantTooltip from
+  Mod::ProfileId::JoinDateText() with the localized subscription/creation date
+  (ChannelData::inviteDate with ChannelData::date / ChatData::date fallback);
+  the tooltip closes on outside click and deletes itself on hide. User and bot
+  profiles keep no side button.
+
+### 33. Telegram/SourceFiles/settings/settings_experimental.cpp
+- Change: added includes "mod/profileid/mod_profile_id.h" and
+  "mod/vibegram/mod_vibegram.h"; AddOption()/SetupExperimental() now receive
+  the SessionController; the "Show Peer IDs in Profile" option
+  (Info::Profile::kOptionShowPeerIdBelowAbout) stays in the "Profile"
+  category list, but for option.id() == "show-peer-id-below-about" the row is
+  created without toggleOn()/toggledChanges() and gets a click handler that
+  sets the highlight control id to Mod::ProfileId::SettingsControlId(),
+  calls controller->showSettings(Mod::VibeGram::SettingsSectionId()) and
+  activates the window.
+- Purpose: keep the experimental entry itself, remove only its toggle, and
+  make clicking it jump to VibeGram Settings with the "Show dialog ID" selector
+  block highlighted (AyuGram-style referrer). The target block registers highlight
+  id "vibegram/show_profile_id" with the default rectangular highlight
+  (radius 0, no rounded corners) through its SearchEntry.
+- Later change (commit f985ddfb9e): the referrer click now opens
+  Mod::VibeGram::NotSortedSectionId() instead of the VibeGram main section,
+  because the ID display selector (same highlight id
+  "vibegram/show_profile_id") moved to the separate Not Sorted category page.
+- Legacy direct option display remains gated off by
+  Mod::ProfileId::LegacyBelowAboutEnabled() in section 32.
+- Introduced in commit: 5d916701f8
+
+### 34. Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+- Change: added include "mod/messagedetails/mod_message_details.h"; at the end
+  of FillContextMenuItems(), for a single message (`item &&
+  request.selectedItems.empty()`), calls
+  Mod::MessageDetails::AddAction(result.get(), item,
+  list->controller().get()).
+- Purpose: append the localized "Информация о сообщении" / "Message info"
+  item with st::menuIconInfo at the very bottom of the message context menu
+  and open the message details box.
+- Verification: send any message, open its context menu and check the info
+  item is the last entry and opens the details box.
+- Introduced in commit: 4fe2191dbb
+
+### 35. Telegram/SourceFiles/history/history_inner_widget.cpp
+- Change: added include "mod/messagedetails/mod_message_details.h"; in
+  HistoryInner::showContextMenu(), inside the existing `leaderOrSelf &&
+  !hasSelected` block after Mod::TtlMedia::AddBurnAction, calls
+  Mod::MessageDetails::AddAction(_menu.get(), leaderOrSelf,
+  _controller.get()).
+- Purpose: the same details item in the legacy HistoryInner context menu.
+- Verification: right-click a single message in the legacy history view and
+  check the info item is shown at the end and opens the details box.
+- Introduced in commit: 4fe2191dbb
+
+### 36. Telegram/SourceFiles/data/components/sponsored_messages.cpp
+- Change: added include "mod/ads/mod_ads.h"; SponsoredMessages::canHaveFor(History*),
+  canHaveFor(HistoryItem*) and isTopBarFor(History*) return false immediately
+  when Mod::Ads::Hidden() is true.
+- Purpose: hide and stop loading sponsored messages in channels (appended or
+  injected ads) and bots (top-bar ads), including sponsored media-view ads via
+  canHaveFor(HistoryItem*); the client does not send
+  messages.getSponsoredMessages requests.
+- Verification: open a public channel with ads and a bot chat with a sponsored
+  top bar; no sponsored items/bars or requests should appear.
+- Introduced in commit: 94b8d87cae
+
+### 37. Telegram/SourceFiles/api/api_peer_search.cpp
+- Change: added include "mod/ads/mod_ads.h"; PeerSearch::request() marks the
+  sponsored part ready without calling requestSponsored() when
+  Mod::Ads::Hidden() is true.
+- Purpose: hide sponsored channel entries in global search results and avoid
+  sending contacts.getSponsoredPeers.
+- Verification: search for a query >= 4 characters that previously returned a
+  sponsored channel; only regular results remain.
+- Introduced in commit: 94b8d87cae
+
+### 38. Telegram/SourceFiles/data/components/promo_suggestions.cpp
+- Change: added include "mod/ads/mod_ads.h"; PromoSuggestions::setTopPromoted()
+  replaces a non-null promoted history with nullptr when Mod::Ads::Hidden() is
+  true.
+- Purpose: hide the proxy-sponsored / top-promoted channel pinned at the top of
+  the chat list, while keeping pending, custom and birthday promo suggestions
+  working.
+- Verification: connect through an MTProto/Web proxy whose promo data contains
+  a sponsor channel; it is not inserted into the chat list.
+- Introduced in commit: 94b8d87cae
+
+### 39. Telegram/SourceFiles/api/api_news_feed.cpp
+- Change: added include "mod/ads/mod_ads.h"; NewsFeed::requestAds() sets
+  _adsFinished = true and returns without sending feed.getSponsoredMessages
+  when Mod::Ads::Hidden() is true (same approach as AyuGram commit 184c28d).
+- Purpose: hide sponsored ads in the News feed and avoid ad requests.
+- Verification: open News (For You / Added); no NewsAd rows appear and no
+  feed.getSponsoredMessages request is sent.
+- Introduced in commit: 94b8d87cae
+
+### 40. Telegram/SourceFiles/ui/menu_icons.style
+- Change: added the icon alias
+  `menuIconCalendar: icon {{ "menu/calendar", menuIconColor }};` next to the
+  existing menu icons.
+- Purpose: expose the already shipped menu/calendar image as
+  `st::menuIconCalendar` for the profile join-date calendar button.
+- Introduced in commit: e00457b97e
+
+### 41. Telegram/SourceFiles/core/local_url_handlers.cpp
+- Change: added include "mod/localization/mod_localization.h"; the
+  CopyPeerId() toast text now uses
+  Mod::Localization::Tr(Mod::Localization::String::IdCopiedToast) instead of a
+  hardcoded English literal.
+- Purpose: localize the toast shown after copying a profile ID in Russian and
+  other-language clients (Russian for Russian clients, English otherwise).
+- Introduced in commit: e00457b97e
+
+### 42. Telegram/SourceFiles/window/window_controller.cpp
+- Change: added include "mod/streamermode/mod_streamermode.h";
+  Controller::Controller(CreateArgs &&) calls
+  Mod::StreamerMode::RegisterWindow(&_widget) right after _widget.init();
+  Controller::~Controller() calls
+  Mod::StreamerMode::UnregisterWindow(&_widget) before clearing the widget.
+- Purpose: wake the optional experimental Streamer Mode module when a
+  controller window is created/destroyed; the module itself now tracks the
+  visible top-level windows of the Telegram process and excludes them from
+  screen capture with WDA_EXCLUDEFROMCAPTURE (no backdrop/overlay), skipping
+  hidden Qt helper windows and restoring the previous affinity when hidden,
+  disabled or when the last controller unregisters.
+- Verification: enable "Hide windows in screen capture" in Streamer Mode and
+  share the whole screen in Discord; the local Telegram windows remain normal
+  while all of them (main, media viewer, mini apps, dialogs, menus, popups)
+  are absent from the capture. Disabling restores normal capture.
+- Introduced in commit: 98e4ba7381
+
+### 43. Telegram/SourceFiles/window/window_main_menu.cpp
+- Change: added include "mod/streamermode/mod_streamermode.h"; at the end of
+  MainMenu::setupMenu(), right after the Night Mode toggle, calls
+  Mod::StreamerMode::AddMainMenuToggle(_menu).
+- Purpose: expose the experimental Streamer Mode capture toggle directly in
+  the left sidebar as a quick "Hider" row (temporary test label,
+  menuIconStealth) like AyuGram Ghost Mode, kept in sync with the Settings
+  toggle through Mod::StreamerMode::CaptureBlurValue()/SetCaptureBlurEnabled.
+- Verification: open the left main menu; below "Night mode" there is a
+  "Hider" row with an icon and switch; toggling it persists
+  tdata/vibegram_streamer_capture and matches the "Hide windows in screen
+  capture" switch in VibeGram Settings -> Streamer Mode.
+- Introduced in commit: 283cd4b189
+
+## Custom code location
+
+All custom implementation is outside the upstream source paths above:
+- mod/accounts/ (account-limit logic, pure C++)
+- mod/vibegram/ (VibeGram Settings UI module, SVG logo, qrc)
+- mod/lastseen/ (RAM approximate last-seen tracker + Qt/tdesktop adapter)
+- mod/phonespoiler/ (phone number spoiler state, decorators, settings UI)
+- mod/usernamespoiler/ (username spoiler state, decorators, settings UI)
+- mod/ttlmedia/ (self-destructing media viewing without server read, localized notes, save-menu enabling, Burn action)
+- mod/updates/ (always-on blocking of the official Telegram Desktop updater)
+- mod/ads/ (always-on hiding of ads in channels and bots, sponsored search channels, top-promoted/proxy sponsor channel and the News feed via Mod::Ads::Hidden())
+- mod/buttoncopy/ (copy name/callback/link context actions for inline, URL/WebApp and rich message buttons; pure logic plus Qt adapter)
+- mod/profileid/ (profile ID row with Hide / Telegram API / Bot API mode selector, spoiler and join-date calendar button; pure logic plus Qt adapter/UI)
+- mod/localization/ (shared Russian/English string table for all custom modules; Russian for ru locales, English otherwise)
+- mod/streamermode/ (experimental Windows-only Streamer Mode capture hiding toggle excluding all top-level Telegram process windows via display affinity, with no backdrop, plus the sidebar "Hider" quick toggle; isolated for easy rollback)
+- mod/messagedetails/ (message context-menu info action and details box with IDs, dates, sender/forward/reply data, flags, media metadata, text summary and copy-all; pure logic plus Qt/tdesktop adapter)
+- mod/tests/ (standalone account, lastseen, phone-spoiler, username-spoiler, ttlmedia, button-copy, profile-id and message-details tests)
+- mod/CMakeLists.txt, mod/README.md
+
+Re-check this file whenever an official file is touched or a hook is removed.

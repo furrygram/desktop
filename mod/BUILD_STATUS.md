@@ -1,0 +1,136 @@
+# BUILD STATUS — VibeGram (2026-12-20)
+
+Новая корневая папка проекта: `D:\VibeGram` (без пробелов в пути).
+Старые `D:\tdbuild`, `D:\tabuild` и наши файлы в
+`C:\Users\towux\Documents\Default Project` удалены. Оба репозитория
+чистые по `git status`; в исходниках только точечные хуки мода и папка
+`mod/` (desktop), build-каталоги desktop вынесены за пределы репозитория.
+
+## 1. Telegram Desktop 7.5.3 + мод `mod/accounts`
+
+- **Исходник:** `D:\VibeGram\desktop\tdesktop` (ветка `mod`, коммит
+  `33435dce94`, база — официальный `v7.5.3` `2ace1e8945`).
+- **Мод:** `mod/accounts` + тонкие хуки в `main_domain.cpp`,
+  `storage_domain.cpp`, `settings_information.cpp`,
+  `premium_preview_box.cpp`, `tgw_storage.cpp`; документация —
+  `mod/README.md`.
+- **Зависимости:** `D:\VibeGram\desktop\Libraries` и
+  `D:\VibeGram\desktop\ThirdParty` (уже собраны Debug+Release, скачивать
+  ничего не нужно).
+- **Сборочное дерево:** `D:\VibeGram\desktop\out` (физически здесь, не
+  внутри исходника). Логи: `desktop\logs`.
+- **Скрипты:**
+  - `D:\VibeGram\desktop\scripts\build_release.cmd` — incremental
+    Release-сборка. Перед сборкой запускает
+    `scripts\disable_release_pdb.ps1`: официальный Release PDB превышает
+    лимит MSVC (LNK1140), поэтому в сгенерированном `Telegram.vcxproj`
+    выключается debug info только для Release. Исходники не правятся.
+  - `scripts\build_debug.cmd` — Debug-сборка.
+  - `scripts\configure.cmd` — повторная конфигурация CMake с `QT=6.12.1`
+    и оригинальными ключами (после неё `build_release.cmd` сам применит
+    PDB-патч к сгенерированному проекту).
+- **Ключи API (оригинальные Telegram Desktop):**
+  `TDESKTOP_API_ID=2040`, `TDESKTOP_API_HASH=b18441a1ff607e10a989891a5462e627`;
+  `TDESKTOP_API_TEST=OFF`. Проверено в `out\Release\Telegram.exe`:
+  строка `b18441a1ff607e10a989891a5462e627` присутствует, тестовой
+  `344583e45741c457fe1862106095a5eb` нет; в `Telegram.vcxproj` —
+  `TDESKTOP_API_ID=2040` и официальный hash.
+- **Release exe:** `D:\VibeGram\desktop\out\Release\Telegram.exe` —
+  278 233 600 байт, 2026-12-20 13:05:57, SHA-256
+  `5AEA420AACB0A5ED221F8F27EAF1B12757A8EAB101D7FE70F2F755D5E8805B6C`
+  (включает `mod/vibegram` — «VibeGram Settings» с официальным SVG-логотипом
+  `https://telegram.org/img/t_logo.svg` через `QSvgRenderer`, пустым `title()` и
+  исключением из верхней тени; preview-режим списка аккаунтов удалён).
+  `Release\Telegram.pdb` не создаётся (GenerateDebugInformation=false в
+  сгенерированном проекте).
+- **Portable:** `D:\VibeGram\artifacts\desktop\td-portable-win-x64-7.5.3-mod.zip`
+  — 93 698 916 байт (89,4 МиБ), SHA-256
+  `07980AD0C330F2DAAD13AC450AAC5E6B486D4B25EA3451BE40B374C543FB7519`,
+  `7z t` — `Everything is Ok`. Состав: `Telegram\Telegram.exe`,
+  `Telegram\modules\x64\TelegramWidgetHelper.exe`,
+  `Telegram\modules\x64\d3d\d3dcompiler_47.dll` (распакованная копия —
+  `D:\VibeGram\desktop\portable\Telegram`).
+- **Smoke-тест нового portable:** запуск с `-workdir` в изолированный
+  `D:\VibeGram\desktop\smoke-profile-orig`: процесс жив, `responding=True`,
+  окно `Telegram`, ~285 МБ RAM, создан `tdata`; процесс остановлен по PID.
+- **Тест модуля:** `D:\VibeGram\desktop\mod-test-out\mod-test\mod\Debug\test_mod_accounts.exe`
+  → `mod_accounts: all checks passed`.
+- **Dev-режим:** `scripts\dev_run.cmd` / `scripts\dev_build.cmd` —
+  инкрементальная сборка `out\Release\TelegramDev.exe` поверх готовых
+  Release-объектов (`/DEBUG:FASTLINK` + `/INCREMENTAL`,
+  `scripts\dev_link_profile.ps1`): правка `mod_vibegram.cpp` + линковка ≈ 11–15 сек
+  после разового полного dev-link (~90 сек). Обычный `Telegram.exe` не
+  затрагивается; `build_release.cmd` возвращает обычный Release-профиль.
+  Подробности и ограничения:
+  `D:\VibeGram\desktop\tdesktop\mod\DEV_WORKFLOW.md`. Debug-конфигурация
+  не используется (первая сборка Debug упала с C1090 на compiler PDB > 2.5 ГБ).
+
+## 2. Telegram Android 13.4.6 (7421)
+
+- **Исходник:** `D:\VibeGram\android\Telegram-Android-13.4.6`
+  (`master`, HEAD `4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7`,
+  «update to 13.4.6 (7421)»), `git status` чистый.
+- **Ключи API (оригинальные Telegram Android):** в
+  `TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java`:
+  `APP_ID = 4`, `APP_HASH = "014b35b6184100b085b0d0572f9b5103"`.
+  Именно с ними уже собран APK; для собственного публичного форка этот
+  репозиторий требует заменить ключи/подпись/Firebase на свои.
+  `AyuGram4A` (`rewrite`): в публичном репозитории `API_KEYS` отсутствует
+  (в `.gitignore`), README для форков приводит пример
+  `APP_ID=6, APP_HASH=eb06d4abfb49dc3eeb1aeb98ae0f581e`; это не официальные
+  ключи TelegramMessenger.
+- **Окружение:** JDK 21 Temurin, SDK
+  `C:\Users\towux\AppData\Local\Android\Sdk`
+  (`platforms;android-36`, `build-tools;36.0.0`,
+  `ndk;27.2.12479018`, `ndk;28.2.13676358`, `cmake;3.22.1`),
+  Gradle 9.9.2 wrapper, кэш в `C:\Users\towux\.gradle`.
+- **Сборка и результат:** `D:\VibeGram\android\scripts\build_android.cmd`
+  → `:TMessagesProj_App:assembleAfatDebug`. После переезда нативный CMake
+  пересобран с нуля: `BUILD SUCCESSFUL in 19m 25s` (59 executed,
+  264 up-to-date); кэш `.cxx` снова готов, последующие Java/Kotlin-правки
+  должны идти быстро (ранее incremental был 24 с).
+- **APK:** `D:\VibeGram\android\Telegram-Android-13.4.6\TMessagesProj_App\build\outputs\apk\afat\debug\app.apk`
+  и копия
+  `D:\VibeGram\artifacts\android\Telegram-Android-13.4.6-afatDebug.apk`
+  — 150 435 266 байт, SHA-256
+  `163D431886A3B178B292DF23D2AC863089CFA63CE7D2F2E80100E40963401112`.
+  `aapt2`: `org.telegram.messenger.beta`, versionName `13.4.6`,
+  versionCode `74219`, minSdk 23, targetSdk 36; `7z t` — OK.
+- **Важные детали переноса/окружения:**
+  - Сабмодуль `TMessagesProj/jni/tinyasr` (~2 ГБ) пропущен
+    (`submodule...update=none`): сборка использует готовые
+    `jni/prebuild/include/tinyasr` и `libtgrust.a`.
+    Для пересборки Rust-бандла инициализируй его отдельно.
+  - Восстановлены 6 пустых после переноса сабмодулей и 108 файлов,
+    отслеживаемых суперпроектом (`pffft`, `rnnoise`, `crc32c`, `jni_zero`).
+  - `TMessagesProj/jni/voip/CMakeLists.txt` создаёт symlink’и в
+    `.cxx/.../webrtc_shims`. Они требуют прав администратора/Developer Mode:
+    текущий `.cxx` собран успешно (права админа выданы). Если удалить
+    `.cxx` и пересобирать без админа — CMake упадёт на
+    `file failed to create symbolic link`; запускай `build_android.cmd`
+    от администратора (Developer Mode сейчас выключен) либо заранее создай
+    directory junction’ы в этих 10 путях для нужных ABI.
+  - `local.properties` внутри исходника (в `.gitignore`) указывает на SDK.
+  - `TMessagesProj_Modules/media`: sparse-checkout без
+    `libraries/test_data/src/test/assets` (ограничение длины путей Windows).
+
+## 3. Документы
+
+- `D:\VibeGram\desktop\tdesktop\mod\PLAN.md` — план исследований и функций мода.
+- `D:\VibeGram\desktop\tdesktop\mod\research\headless-linux-readonly.md` — разбор headless
+  Linux read-only клиента, ToS Telegram API (ghost/read tampering запрещены
+  п. 1.4), архитектуры TDLib vs форк tdesktop, архивирование удалений.
+- `D:\VibeGram\desktop\tdesktop\mod\research\tdata-encryption-audit.md` — предварительный аудит
+  passcode/tdata: app-lock в современном tdesktop шифрует данные (Argon2id/
+  scrypt, open wrap удаляется); остаются реальные темы для мода (wallet-only
+  пароль, вспомогательные файлы, защита только при выключенном клиенте).
+
+## 4. Быстрый старт утром
+
+- Desktop: редактировать `D:\VibeGram\desktop\tdesktop\mod\...` (или
+  точечные хуки), затем `D:\VibeGram\desktop\scripts\build_release.cmd`.
+- Android: редактировать `D:\VibeGram\android\Telegram-Android-13.4.6\...`,
+  затем `D:\VibeGram\android\scripts\build_android.cmd` (при пересоздании
+  `.cxx` — от администратора).
+- Готовые артефакты: `D:\VibeGram\artifacts\desktop` и
+  `D:\VibeGram\artifacts\android`.

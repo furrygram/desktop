@@ -4,6 +4,15 @@ Custom functionality lives in this directory, outside `Telegram/SourceFiles`.
 Official files only contain thin calls into a module; feature logic, policy
 constants and tests stay here.
 
+## Project docs
+
+- `ORIGINAL_CHANGES.md` - audit log of official-file hooks.
+- `DEV_WORKFLOW.md` - local dev/release command reference.
+- `BUILD_STATUS.md` - current known-good build/artifact state and verification notes.
+- `PLAN.md` - roadmap and research plan.
+- `research/` - research notes (Linux headless client, passcode/tdata audit, PoC).
+- `AGENTS.md` - copy of the workspace rules for AI agents.
+
 ## Layout
 
 - `accounts/` - connected-accounts limit removal.
