@@ -6,8 +6,11 @@ constants and tests stay here.
 
 ## Layout
 
-- `accounts/` — connected-accounts limit removal.
-- `tests/` — standalone module tests.
+- `accounts/` - connected-accounts limit removal.
+- `vibegram/` - VibeGram Settings page and SVG logo.
+- `lastseen/` - RAM-only approximate last seen for hidden statuses
+  (`mod_lastseen_logic` is pure C++, `mod_lastseen` is the Qt/tdesktop adapter).
+- `tests/` - standalone module tests.
 - `CMakeLists.txt` — builds the modules, links them into `Telegram` and
   registers the tests.
 
@@ -68,19 +71,67 @@ The source and qrc are compiled as part of the `Telegram` target from
   is added to the top-shadow exception list, and the section returns an empty
   `title()`, so the page has no header text or separator line (like AyuGram).
 
+## Approximate last seen module
+
+`lastseen/mod_lastseen.{h,cpp}` keeps a small RAM-only tracker per session for
+users whose exact last seen is hidden from this account. It is intentionally
+not persisted: after a restart only statuses observed online -> offline in the
+new process have an approximation, and unknown hidden users keep the official
+"last seen recently / within a week / within a month" text.
+
+How it works:
+
+- `UserData::updateLastseen()` reports every status transition to the module
+  (`Mod::LastSeen::OnStatusUpdated`). Only non-bot, non-service, non-self users
+  are tracked. While a user is online, the tracker remembers when they were last
+  observed online (including tdesktop's 30-second local pseudo-online after
+  recent activity). When a hidden status goes offline, it records that moment.
+- `Data::OnlineText()` and `Data::OnlineTextFull()` ask the module first through
+  `Mod::LastSeen::OnlineText()` / `OnlineTextFull()`. The module answers only
+  when the current `LastseenStatus` is hidden and offline and a RAM record
+  exists. Exact visible last seen timestamps are returned unchanged (official
+  wording without `~`), and online users still show "online". If the account
+  hides its own last seen without Premium, the server hides every peer's exact
+  time, so the same rule naturally applies to all observed peers.
+- Chat headers use the official relative wording with `~` inserted before
+  the number/time/date, e.g. `last seen ~57 minutes ago` /
+  `был(а) ~57 минут назад`. The profile full-text path uses
+  `last seen today at ~12:14` / `был(а) сегодня в ~12:14` (and `~` before
+  date/time for older records). No new localization keys are added.
+- `Data::OnlineChangeTimeout()` asks `Mod::LastSeen::OnlineChangeTimeout()` so
+  the header refresh timer ticks at the next minute/hour boundary or local
+  midnight while an approximate time is displayed.
+- The pure tracker and timeout rules live in
+  `lastseen/mod_lastseen_logic.{h,cpp}` and are tested without Qt in
+  `tests/test_lastseen.cpp`.
+
+Official hooks are thin:
+
+- `data/data_user.cpp`: include module header; call
+  `Mod::LastSeen::OnStatusUpdated(this, _lastseen, value);` in
+  `UserData::updateLastseen()` before assigning `_lastseen`.
+- `data/data_peer_values.cpp`: include module header; try the module in
+  `OnlineChangeTimeout(user, now)`, `OnlineText(user, now)` and
+  `OnlineTextFull(user, now)` before falling back to official formatting.
+
 ## Tests
 
-The module tests are standalone and only require a C++20 compiler:
+The module tests are standalone and only require a C++20 compiler (keep the
+build output outside the source tree):
 
 ```powershell
-cmake -S mod -B out/mod-test -G "Visual Studio 17 2022" -A x64
-cmake --build out/mod-test --config Debug
-ctest --test-dir out/mod-test -C Debug --output-on-failure
+cmake -S mod -B D:\VibeGram\desktop\mod-test-out -G "Visual Studio 17 2022" -A x64
+cmake --build D:\VibeGram\desktop\mod-test-out --config Debug
+ctest --test-dir D:\VibeGram\desktop\mod-test-out -C Debug --output-on-failure
 ```
 
-The tests cover independence from the Premium count, adding past the old 3/6
-limits, stored counts and indices above 5, and hiding the Premium account-limit
-row. They do not replace an application-level smoke test with real accounts.
+`mod_accounts` covers independence from the Premium count, adding past the old
+3/6 limits, stored counts and indices above 5, and hiding the Premium
+account-limit row. `mod_lastseen` covers online->hidden-offline recording,
+hidden status variants keeping the recorded time, exact visible statuses
+clearing it, local pseudo-online activity/expiry, new online cycles, unknown
+users falling back, and the next-change timeout boundaries. They do not replace
+an application-level smoke test with real accounts.
 
 ## Updating upstream
 

@@ -14,9 +14,18 @@ add_library(tdesktop::mod_accounts ALIAS mod_accounts)
 target_compile_features(mod_accounts PUBLIC cxx_std_20)
 target_include_directories(mod_accounts PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
+add_library(mod_lastseen_logic STATIC
+    lastseen/mod_lastseen_logic.cpp
+    lastseen/mod_lastseen_logic.h
+)
+target_compile_features(mod_lastseen_logic PUBLIC cxx_std_20)
+target_include_directories(mod_lastseen_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
+
 if (TARGET Telegram)
-    target_link_libraries(Telegram PRIVATE tdesktop::mod_accounts)
+    target_link_libraries(Telegram PRIVATE tdesktop::mod_accounts mod_lastseen_logic)
     target_sources(Telegram PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/lastseen/mod_lastseen.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/lastseen/mod_lastseen.h
         ${CMAKE_CURRENT_SOURCE_DIR}/vibegram/mod_vibegram.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/vibegram/mod_vibegram.h
         ${CMAKE_CURRENT_SOURCE_DIR}/vibegram/mod_vibegram.qrc
@@ -31,3 +40,10 @@ set_target_properties(test_mod_accounts PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/mod
 )
 add_test(NAME mod_accounts COMMAND test_mod_accounts)
+
+add_executable(test_mod_lastseen tests/test_lastseen.cpp)
+target_link_libraries(test_mod_lastseen PRIVATE mod_lastseen_logic)
+set_target_properties(test_mod_lastseen PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/mod
+)
+add_test(NAME mod_lastseen COMMAND test_mod_lastseen)

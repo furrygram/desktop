@@ -37,6 +37,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_app_config.h"
 #include "main/main_session.h"
+#include "mod/lastseen/mod_lastseen.h"
 #include "storage/localstorage.h"
 #include "storage/storage_account.h"
 #include "storage/storage_user_photos.h"
@@ -199,6 +200,7 @@ bool UserData::updateLastseen(Data::LastseenStatus value) {
 	if (_lastseen == value) {
 		return false;
 	}
+	Mod::LastSeen::OnStatusUpdated(this, _lastseen, value);
 	_lastseen = value;
 	owner().maybeStopWatchForOffline(this);
 	return true;

@@ -17,6 +17,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_app_config.h"
 #include "main/main_session.h"
+#include "mod/lastseen/mod_lastseen.h"
 
 namespace Data {
 namespace {
@@ -480,6 +481,9 @@ crl::time OnlineChangeTimeout(not_null<UserData*> user, TimeId now) {
 	if (user->isServiceUser() || user->isBot()) {
 		return kMaxOnlineChangeTimeout;
 	}
+	if (const auto approximate = Mod::LastSeen::OnlineChangeTimeout(user, now)) {
+		return *approximate;
+	}
 	return OnlineChangeTimeout(user->lastseen(), now);
 }
 
@@ -517,12 +521,17 @@ QString OnlineText(not_null<UserData*> user, TimeId now) {
 	if (const auto special = OnlineTextSpecial(user)) {
 		return *special;
 	}
+	if (const auto approximate = Mod::LastSeen::OnlineText(user, now)) {
+		return *approximate;
+	}
 	return OnlineText(user->lastseen(), now);
 }
 
 QString OnlineTextFull(not_null<UserData*> user, TimeId now) {
 	if (const auto special = OnlineTextSpecial(user)) {
 		return *special;
+	} else if (const auto approximate = Mod::LastSeen::OnlineTextFull(user, now)) {
+		return *approximate;
 	} else if (const auto common = OnlineTextCommon(user->lastseen(), now)) {
 		return *common;
 	}
