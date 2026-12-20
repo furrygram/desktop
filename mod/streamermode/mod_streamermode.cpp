@@ -7,8 +7,10 @@ It is kept outside the official Telegram source tree.
 #include "mod/localization/mod_localization.h"
 #include "settings.h"
 #include "settings/settings_builder.h"
+#include "ui/widgets/rp_window.h"
 
 #include "styles/style_settings.h"
+#include "styles/style_widgets.h"
 
 #include <QtCore/QDir>
 #include <QtCore/QFile>
@@ -16,7 +18,9 @@ It is kept outside the official Telegram source tree.
 #include <QtCore/QTimer>
 #include <QtGui/QImage>
 #include <QtGui/QPainter>
+#include <QtGui/QPainterPath>
 #include <QtGui/QPixmap>
+#include <QtGui/QRegion>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QWidget>
 
@@ -97,7 +101,20 @@ public:
 		update();
 	}
 
+	void setCornerRadius(int radius) {
+		if (_radius == radius) {
+			return;
+		}
+		_radius = radius;
+		updateMask();
+	}
+
 protected:
+	void resizeEvent(QResizeEvent *e) override {
+		QWidget::resizeEvent(e);
+		updateMask();
+	}
+
 	void paintEvent(QPaintEvent *) override {
 		auto p = QPainter(this);
 		if (_image.isNull()) {
@@ -109,7 +126,18 @@ protected:
 	}
 
 private:
+	void updateMask() {
+		if (_radius <= 0) {
+			clearMask();
+			return;
+		}
+		auto path = QPainterPath();
+		path.addRoundedRect(QRectF(rect()), _radius, _radius);
+		setMask(QRegion(path.toFillPolygon().toPolygon()));
+	}
+
 	QImage _image;
+	int _radius = 0;
 };
 
 struct Tracker {
@@ -186,6 +214,28 @@ void EnsureProtection(Tracker &tracker, QWidget *window) {
 	tracker.protectedWindow = true;
 }
 
+[[nodiscard]] QRect VisibleFrame(QWidget *window) {
+	if (const auto rp = dynamic_cast<Ui::RpWindow*>(window)) {
+		auto result = QRect();
+		if (const auto title = rp->titleWidget();
+			title && title->isVisible()) {
+			result |= QRect(
+				title->mapTo(window, QPoint(0, 0)),
+				title->size());
+		}
+		const auto body = rp->body().get();
+		if (body && body->isVisible()) {
+			result |= QRect(
+				body->mapTo(window, QPoint(0, 0)),
+				body->size());
+		}
+		if (!result.isEmpty()) {
+			return result.intersected(window->rect());
+		}
+	}
+	return window->rect();
+}
+
 void HideBackdrop(Tracker &tracker) {
 	if (tracker.backdrop && tracker.backdrop->isVisible()) {
 		tracker.backdrop->hide();
@@ -197,17 +247,24 @@ void UpdateBackdrop(Tracker &tracker, QWidget *window) {
 	if (!tracker.backdrop) {
 		tracker.backdrop = std::make_unique<BlurBackdrop>();
 	}
-	const auto geometry = window->frameGeometry();
-	if (!geometry.isValid() || geometry.width() <= 0) {
+	const auto frame = VisibleFrame(window);
+	if (frame.isEmpty()) {
 		return;
 	}
+	const auto geometry = QRect(
+		window->mapToGlobal(frame.topLeft()),
+		frame.size());
+	tracker.backdrop->setCornerRadius(
+		(window->isMaximized() || window->isFullScreen())
+			? 0
+			: st::callRadius);
 	if (tracker.backdrop->geometry() != geometry) {
 		tracker.backdrop->setGeometry(geometry);
 	}
 	if (!tracker.backdrop->isVisible()) {
 		tracker.backdrop->show();
 	}
-	const auto snapshot = window->grab();
+	const auto snapshot = window->grab(frame);
 	if (!snapshot.isNull()) {
 		tracker.backdrop->setBlurred(BlurImage(snapshot.toImage()));
 	}
