@@ -12,6 +12,10 @@ It is kept outside the official Telegram source tree.
 
 class PeerData;
 
+namespace Ui {
+class FlatLabel;
+} // namespace Ui
+
 namespace Settings::Builder {
 class SectionBuilder;
 } // namespace Settings::Builder
@@ -34,6 +38,10 @@ void SetSelection(Logic::Selection selection);
 [[nodiscard]] rpl::producer<TextWithEntities> DecorateUsernamesSubtextValue(
 	not_null<PeerData*> peer,
 	rpl::producer<TextWithEntities> subtext);
+
+void OverrideLinkClickHandlerPreservingSpoilers(
+	not_null<Ui::FlatLabel*> label,
+	Fn<void(QString)> handler);
 
 void AddSettings(Settings::Builder::SectionBuilder &builder);
 

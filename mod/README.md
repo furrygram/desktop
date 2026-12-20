@@ -206,11 +206,23 @@ Official hooks (thin, all delegate to `Mod::UsernameSpoiler`):
   consumers without double-spoiling.
 - `info/profile/info_profile_actions.cpp`: `UsernamesSubtext` wraps its
   result through `DecorateUsernamesSubtextValue(peer, result)` so secondary
-  usernames shown under the profile username are covered too.
+  usernames shown under the profile username are covered too. Both
+  `usernameLine.text` and `usernameLine.subtext` install their copy/link
+  callback through
+  `OverrideLinkClickHandlerPreservingSpoilers(label, callback)`, which lets
+  an unrevealed `SpoilerClickHandler` click reveal the spoiler first and only
+  forwards the next click to the original copy/open callback.
 - `settings/sections/settings_main.cpp`: the settings cover username now
   passes `value` as `TextWithEntities` to `tr::link` (with
   `tr::marked` for the empty "add username" branch), preserving its spoiler
-  entities instead of rebuilding from plain `value.text`.
+  entities instead of rebuilding from plain `value.text`. Its cover click
+  handler is installed through the same spoiler-preserving helper, so the
+  first click on the hidden username reveals it and the next click copies the
+  link/opens usernames as before.
+- `settings/sections/settings_information.cpp`: the Edit Profile username
+  `AddRow` call passes `markedValue = true`, so the right label renders the
+  marked spoiler text instead of converting to a plain string, and the
+  right-click copy menu receives the username text.
 - `boxes/peers/peer_short_info_box.cpp`: the short-info username row uses
   `DecorateSelectedUsernameValue(_type == PeerShortInfoType::Self, usernameValue())`.
 - `boxes/peers/edit_peer_usernames_list.cpp`: `UsernamesList::Row` takes a

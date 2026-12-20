@@ -672,7 +672,8 @@ void SetupRows(
 				session->api().usernames().requestToCache(session->user());
 			}, box->lifetime());
 		},
-		{ &st::menuIconUsername });
+		{ &st::menuIconUsername },
+		true);
 	if (targets) {
 		targets->username = usernameButton;
 	}

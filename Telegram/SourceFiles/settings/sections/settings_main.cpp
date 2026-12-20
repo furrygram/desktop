@@ -45,6 +45,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session_settings.h"
 #include "menu/menu_checked_action.h"
 #include "mod/phonespoiler/mod_phone_spoiler.h"
+#include "mod/usernamespoiler/mod_username_spoiler.h"
 #include "mod/vibegram/mod_vibegram.h"
 #include "settings/cloud_password/settings_cloud_password_input.h"
 #include "settings/sections/settings_advanced.h"
@@ -283,23 +284,25 @@ void Cover::initViewers() {
 		refreshUsernameGeometry(width());
 	}, lifetime());
 
-	_username->overrideLinkClickHandler([=] {
-		if (_controller->showFrozenError()) {
-			return;
-		}
-		const auto username = _user->username();
-		if (username.isEmpty()) {
-			_controller->show(Box(UsernamesBox, _user));
-		} else {
-			QGuiApplication::clipboard()->setText(
-				_user->session().createInternalLinkFull(username));
-			_controller->showToast({
-				.text = { tr::lng_username_copied(tr::now) },
-				.iconLottie = u"toast/voip_invite"_q,
-				.iconLottieSize = st::toastLottieIconSize,
-			});
-		}
-	});
+	Mod::UsernameSpoiler::OverrideLinkClickHandlerPreservingSpoilers(
+		_username,
+		[=](QString) {
+			if (_controller->showFrozenError()) {
+				return;
+			}
+			const auto username = _user->username();
+			if (username.isEmpty()) {
+				_controller->show(Box(UsernamesBox, _user));
+			} else {
+				QGuiApplication::clipboard()->setText(
+					_user->session().createInternalLinkFull(username));
+				_controller->showToast({
+					.text = { tr::lng_username_copied(tr::now) },
+					.iconLottie = u"toast/voip_invite"_q,
+					.iconLottieSize = st::toastLottieIconSize,
+				});
+			}
+		});
 }
 
 void Cover::refreshNameGeometry(int newWidth) {

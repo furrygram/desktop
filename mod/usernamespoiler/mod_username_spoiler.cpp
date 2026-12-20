@@ -6,6 +6,8 @@ It is kept outside the official Telegram source tree.
 
 #include "data/data_peer.h"
 #include "settings.h"
+#include "ui/text/text_extended_data.h"
+#include "ui/widgets/labels.h"
 
 #include <QtCore/QDir>
 #include <QtCore/QSettings>
@@ -161,6 +163,23 @@ rpl::producer<TextWithEntities> DecorateUsernamesSubtextValue(
 			int(text.text.size() - at),
 		});
 		return text;
+	});
+}
+
+void OverrideLinkClickHandlerPreservingSpoilers(
+		not_null<Ui::FlatLabel*> label,
+		Fn<void(QString)> handler) {
+	label->setClickHandlerFilter([handler = std::move(handler)](
+			const ClickHandlerPtr &link,
+			Qt::MouseButton button) {
+		if (button != Qt::LeftButton) {
+			return true;
+		}
+		if (dynamic_cast<Ui::Text::SpoilerClickHandler*>(link.get())) {
+			return true;
+		}
+		handler(link->url());
+		return false;
 	});
 }
 

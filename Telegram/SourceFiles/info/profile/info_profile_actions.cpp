@@ -1741,8 +1741,12 @@ BlockPart DetailsFiller::makeInfo() {
 			_peer,
 			controller,
 			QString());
-		usernameLine.text->overrideLinkClickHandler(callback);
-		usernameLine.subtext->overrideLinkClickHandler(callback);
+		Mod::UsernameSpoiler::OverrideLinkClickHandlerPreservingSpoilers(
+			usernameLine.text,
+			callback);
+		Mod::UsernameSpoiler::OverrideLinkClickHandlerPreservingSpoilers(
+			usernameLine.subtext,
+			callback);
 		usernameLine.text->setContextMenuHook(lnkHook);
 		usernameLine.subtext->setContextMenuHook(lnkHook);
 		UsernameValue(
