@@ -28,6 +28,10 @@ constants and tests stay here.
   button, copy callback data for callback buttons, copy link for URL/WebApp
   buttons; rich callback buttons get a standalone two-item menu
   (`mod_button_copy_logic` is pure C++, `mod_button_copy` is the Qt adapter).
+- `profileid/` - optional profile ID row in user/bot/channel/group profiles
+  with the VibeGram Settings `Show profile ID` toggle and Telegram API /
+  Bot API mode choice (`mod_profile_id_logic` is pure C++,
+  `mod_profile_id` and `mod_profile_id_settings` are the Qt adapter and UI).
 - `tests/` - standalone module tests.
 - `CMakeLists.txt` — builds the modules, links them into `Telegram` and
   registers the tests.
@@ -326,6 +330,44 @@ Pure decision logic (language resolution, button kind predicates, action
 ordering) lives in `buttoncopy/mod_button_copy_logic.{h,cpp}` and is tested
 in `tests/test_button_copy.cpp`.
 
+## Profile ID module
+
+`profileid/` shows a profile's ID below the bio/description for users, bots,
+channels, groups and other peers. The `Show profile ID` row in VibeGram
+Settings has a toggle and a collapsible choice list with `Telegram API` and
+`Bot API` modes (mutually exclusive checkboxes, shifted right like the other
+spoiler lists). Settings are stored in `tdata/vibegram_profile_id.ini`
+(`enabled`, `mode`); default is off with `Bot API` selected. The list is
+collapsed initially and never opens on toggling — only clicking the header
+expands it.
+
+- `Telegram API`: bare positive ID for users, chats and channels
+  (`peer->id.value & PeerId::kChatTypeMask`).
+- `Bot API`: users stay positive, basic groups get a `-` prefix, channels and
+  supergroups get the `-(10^12 + channelId)` (visible `-100...`) form.
+
+The row label is `ID`; the value is code-styled and clickable, copying the
+currently selected ID through the existing internal `~peer_id~:copy:` handler
+with its toast. The row is reactive: toggling the setting or switching the
+mode updates an open profile and hides/shows the row via the standard
+`SlideWrap` empty-text behaviour.
+
+The old upstream experimental toggle `Show Peer IDs in Profile`
+(`Info::Profile::kOptionShowPeerIdBelowAbout`) is removed from the
+Experimental Settings list, and its below-about ID text and drag hook are
+gated off through `Mod::ProfileId::LegacyBelowAboutEnabled()` (always false),
+so it cannot duplicate the new row even if the old option was persisted.
+`export/export_api_wrap.cpp` is unchanged (no module include path needed in
+`td_export`).
+
+The phone-number and username spoiler lists in the same settings page use the
+same right-shifted checkbox padding (`settingsCheckboxPadding.left +
+settingsCheckboxesSkip`) and no longer auto-expand when their toggle is
+switched on.
+
+Pure logic lives in `profileid/mod_profile_id_logic.{h,cpp}` and is tested in
+`tests/test_profile_id.cpp`.
+
 ## Self-destructing media module
 
 `ttlmedia/` lets the user view incoming self-destructing media without
@@ -420,8 +462,10 @@ individual toggles and master select-all/clear-all behavior. `mod_ttlmedia`
 covers Russian/English language resolution with English fallback for other
 languages, skip-mark-read rules for incoming TTL media, and Burn action
 eligibility. `mod_buttoncopy` covers language resolution, callback/link
-classification, rich callback menu detection, and action ordering. They do not
-replace an application-level smoke test with real accounts.
+classification, rich callback menu detection, and action ordering.
+`mod_profileid` covers language resolution, Telegram API vs Bot API ID
+formatting for users/chats/channels, hidden/visible state and defaults. They
+do not replace an application-level smoke test with real accounts.
 
 ## Updating upstream
 
