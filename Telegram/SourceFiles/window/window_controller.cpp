@@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
 #include "media/view/media_view_open_common.h"
+#include "mod/streamermode/mod_streamermode.h"
 #include "mtproto/mtproto_config.h"
 #include "platform/platform_window_title.h"
 #include "settings/settings_common.h"
@@ -119,9 +120,11 @@ Controller::Controller(CreateArgs &&args)
 , _adaptive(std::make_unique<Adaptive>())
 , _columns(std::make_unique<Columns>(this)) {
 	_widget.init();
+	Mod::StreamerMode::RegisterWindow(&_widget);
 }
 
 Controller::~Controller() {
+	Mod::StreamerMode::UnregisterWindow(&_widget);
 	// We want to delete all widgets before the _sessionController.
 	_widget.ui_hideSettingsAndLayer(anim::type::instant);
 	_widget.clearWidgets();

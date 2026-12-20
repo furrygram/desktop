@@ -28,6 +28,8 @@ enum class String {
 	Categories,
 	CategoryNotSorted,
 	CategoryStreamerMode,
+	StreamerCaptureTitle,
+	StreamerCaptureAbout,
 	MaskingTitle,
 	ApproximateLastSeen,
 	Links,

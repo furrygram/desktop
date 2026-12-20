@@ -8,6 +8,7 @@ It is kept outside the official Telegram source tree.
 #include "mod/localization/mod_localization.h"
 #include "mod/phonespoiler/mod_phone_spoiler.h"
 #include "mod/profileid/mod_profile_id.h"
+#include "mod/streamermode/mod_streamermode.h"
 #include "mod/usernamespoiler/mod_username_spoiler.h"
 
 #include "core/version.h"
@@ -183,6 +184,7 @@ void BuildNotSortedContent(SectionBuilder &builder) {
 
 void BuildStreamerModeContent(SectionBuilder &builder) {
 	builder.addSkip();
+	Mod::StreamerMode::AddSettings(builder);
 	builder.addSubsectionTitle(rpl::single(
 		Localization::Tr(Localization::String::MaskingTitle)));
 	Mod::PhoneSpoiler::AddSettings(builder);

@@ -12,6 +12,8 @@ extern const Translation kTranslations[] = {
 	{ u"Категории", u"Categories" },
 	{ u"Без сортировки", u"Not Sorted" },
 	{ u"Режим стримера", u"Streamer Mode" },
+	{ u"Размывать окно в захвате экрана", u"Blur window in screen capture" },
+	{ u"Экспериментально: окно Telegram исключается из захвата экрана, а на его месте в трансляции показывается размытая копия. Для Discord нужно демонстрировать весь экран.", u"Experimental: Telegram is excluded from screen capture and a blurred copy is shown in its place. Share your entire screen in Discord." },
 	{ u"Маскировка", u"Masking" },
 	{ u"Приблизительный последний онлайн", u"Approximate last seen" },
 	{ u"Ссылки", u"Links" },

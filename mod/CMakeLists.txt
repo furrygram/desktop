@@ -79,6 +79,8 @@ if (TARGET Telegram)
         ${CMAKE_CURRENT_SOURCE_DIR}/localization/mod_localization.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/localization/mod_localization.h
         ${CMAKE_CURRENT_SOURCE_DIR}/localization/mod_localization_strings.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/streamermode/mod_streamermode.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/streamermode/mod_streamermode.h
         ${CMAKE_CURRENT_SOURCE_DIR}/phonespoiler/mod_phone_spoiler.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/phonespoiler/mod_phone_spoiler.h
         ${CMAKE_CURRENT_SOURCE_DIR}/phonespoiler/mod_phone_spoiler_logic.cpp
