@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "iv/markdown/iv_markdown_prepare_links.h"
 #include "iv/markdown/iv_markdown_prepare_serialize.h"
 #include "lang/lang_keys.h"
+#include "mod/buttoncopy/mod_button_copy.h"
 #include "styles/palette.h"
 #include "ui/effects/animation_value.h"
 #include "ui/style/style_core.h"
@@ -752,13 +753,15 @@ void ActivateInlineButton(QStringView data, ClickContext context) {
 	Api::ActivateRichPageBotButton(my, record);
 }
 
-class InlineButtonClickHandler final : public ClickHandler {
+class InlineButtonClickHandler final : public ClickHandler,
+	public Mod::ButtonCopy::Provider {
 public:
 	explicit InlineButtonClickHandler(QString data);
 
 	void onClick(ClickContext context) const override;
 
 	QString tooltip() const override;
+	Mod::ButtonCopy::ButtonInfo buttonInfo() const override;
 
 private:
 	const QString _data;
@@ -775,6 +778,10 @@ void InlineButtonClickHandler::onClick(ClickContext context) const {
 
 QString InlineButtonClickHandler::tooltip() const {
 	return InlineButtonTooltip(_data);
+}
+
+Mod::ButtonCopy::ButtonInfo InlineButtonClickHandler::buttonInfo() const {
+	return Mod::ButtonCopy::FromInlineButtonData(_data);
 }
 
 [[nodiscard]] Ui::Text::CustomEmojiLinkTexts InlineButtonLinkTexts(

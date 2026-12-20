@@ -99,6 +99,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mod/ttlmedia/mod_ttlmedia.h"
 #include "main/main_session_settings.h"
 #include "mainwidget.h"
+#include "mod/buttoncopy/mod_button_copy.h"
 #include "media/player/media_player_instance.h"
 #include "menu/menu_item_download_files.h"
 #include "menu/menu_item_rate_transcribe.h"
@@ -2875,6 +2876,13 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 	const auto link = ClickHandler::getActive();
 	if (_controller->showFrozenError()) {
 		return;
+	} else if (Mod::ButtonCopy::ShowRichCallbackMenu(
+			this,
+			_menu,
+			link,
+			e->globalPos())) {
+		e->accept();
+		return;
 	} else if (link
 		&& !link->property(
 			kSendReactionEmojiProperty).value<Data::ReactionId>().empty()
@@ -3640,7 +3648,8 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 		const auto canReport = item && item->suggestReport();
 		const auto canBlockSender = item && item->history()->peer->isRepliesChat();
 		const auto view = viewByItem(item);
-		const auto actionText = link
+		const auto buttonLink = Mod::ButtonCopy::IsButtonLink(link);
+		const auto actionText = (link && !buttonLink)
 			? link->copyToClipboardContextItemText()
 			: QString();
 
@@ -3768,7 +3777,10 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 							Ui::Menu::CreateAddActionCallback(_menu));
 					}
 				}
-				if (!item->isService() && view && actionText.isEmpty()) {
+				if (!item->isService()
+					&& view
+					&& actionText.isEmpty()
+					&& !buttonLink) {
 					const auto hasRestriction = hasCopyRestriction(item);
 					if (!hasRestriction
 						&& (view->hasVisibleText() || mediaHasTextForCopy)) {
@@ -3804,7 +3816,8 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 				}
 			}
 		}
-		if (!actionText.isEmpty()) {
+		if (Mod::ButtonCopy::AddContextActions(_menu.get(), link)) {
+		} else if (!actionText.isEmpty()) {
 			_menu->addAction(
 				actionText,
 				[text = link->copyToClipboardText()] {

@@ -42,9 +42,22 @@ add_library(mod_ttlmedia_logic STATIC
 target_compile_features(mod_ttlmedia_logic PUBLIC cxx_std_20)
 target_include_directories(mod_ttlmedia_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
+add_library(mod_button_copy_logic STATIC
+    buttoncopy/mod_button_copy_logic.cpp
+    buttoncopy/mod_button_copy_logic.h
+)
+target_compile_features(mod_button_copy_logic PUBLIC cxx_std_20)
+target_include_directories(mod_button_copy_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
+
+if (TARGET td_iv)
+    target_include_directories(td_iv PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
+endif()
+
 if (TARGET Telegram)
-    target_link_libraries(Telegram PRIVATE tdesktop::mod_accounts mod_lastseen_logic mod_phone_spoiler_logic mod_username_spoiler_logic mod_ttlmedia_logic)
+    target_link_libraries(Telegram PRIVATE tdesktop::mod_accounts mod_lastseen_logic mod_phone_spoiler_logic mod_username_spoiler_logic mod_ttlmedia_logic mod_button_copy_logic)
     target_sources(Telegram PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/buttoncopy/mod_button_copy.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/buttoncopy/mod_button_copy.h
         ${CMAKE_CURRENT_SOURCE_DIR}/lastseen/mod_lastseen.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/lastseen/mod_lastseen.h
         ${CMAKE_CURRENT_SOURCE_DIR}/phonespoiler/mod_phone_spoiler.cpp
@@ -105,3 +118,10 @@ set_target_properties(test_mod_ttlmedia PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/mod
 )
 add_test(NAME mod_ttlmedia COMMAND test_mod_ttlmedia)
+
+add_executable(test_mod_button_copy tests/test_button_copy.cpp)
+target_link_libraries(test_mod_button_copy PRIVATE mod_button_copy_logic)
+set_target_properties(test_mod_button_copy PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/mod
+)
+add_test(NAME mod_buttoncopy COMMAND test_mod_button_copy)

@@ -78,6 +78,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "layout/layout_selection.h"
 #include "main/main_session.h"
 #include "mainwidget.h"
+#include "mod/buttoncopy/mod_button_copy.h"
 #include "mainwindow.h"
 #include "media/player/media_player_instance.h"
 #include "payments/payments_reaction_process.h"
@@ -4620,6 +4621,13 @@ void ListWidget::showContextMenu(
 
 	const auto link = highlighted ? nullptr : ClickHandler::getActive();
 	if (controller()->showFrozenError()) {
+		return;
+	} else if (Mod::ButtonCopy::ShowRichCallbackMenu(
+			this,
+			_menu,
+			link,
+			e->globalPos())) {
+		e->accept();
 		return;
 	} else if (link
 		&& !link->property(

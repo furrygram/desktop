@@ -75,6 +75,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_app_config.h"
 #include "main/main_session.h"
+#include "mod/buttoncopy/mod_button_copy.h"
 #include "mod/ttlmedia/mod_ttlmedia.h"
 #include "main/main_session_settings.h"
 #include "media/audio/media_audio.h"
@@ -532,7 +533,8 @@ void AddPostLinkAction(
 		|| request.pointState == PointState::Outside) {
 		return;
 	} else if (request.link
-		&& !request.link->copyToClipboardContextItemText().isEmpty()) {
+		&& (Mod::ButtonCopy::IsButtonLink(request.link)
+			|| !request.link->copyToClipboardContextItemText().isEmpty())) {
 		return;
 	}
 	const auto itemId = item->fullId();
@@ -1427,6 +1429,9 @@ void AddCopyLinkAction(
 		not_null<Ui::PopupMenu*> menu,
 		const ClickHandlerPtr &link) {
 	if (!link) {
+		return;
+	}
+	if (Mod::ButtonCopy::AddContextActions(menu, link)) {
 		return;
 	}
 	const auto action = link->copyToClipboardContextItemText();

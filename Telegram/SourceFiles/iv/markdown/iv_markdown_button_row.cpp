@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "iv/markdown/iv_markdown_article.h"
 #include "iv/markdown/iv_markdown_article_layout_blocks.h"
 #include "lang/lang_keys.h"
+#include "mod/buttoncopy/mod_button_copy.h"
 #include "ui/effects/animation_value.h"
 #include "ui/style/style_core_scale.h"
 #include "ui/color_contrast.h"
@@ -59,7 +60,8 @@ constexpr auto kLoadingDisabledPollInterval = crl::time(300);
 		: QString();
 }
 
-class RichPageButtonClickHandler final : public ClickHandler {
+class RichPageButtonClickHandler final : public ClickHandler,
+	public Mod::ButtonCopy::Provider {
 public:
 	RichPageButtonClickHandler(
 		std::weak_ptr<ButtonRowRuntime> runtime,
@@ -70,6 +72,7 @@ public:
 	QString tooltip() const override;
 	QString copyToClipboardText() const override;
 	QString copyToClipboardContextItemText() const override;
+	Mod::ButtonCopy::ButtonInfo buttonInfo() const override;
 
 private:
 	[[nodiscard]] const HistoryMessageMarkupButton *lookup() const;
@@ -136,6 +139,13 @@ QString RichPageButtonClickHandler::copyToClipboardContextItemText() const {
 
 const HistoryMessageMarkupButton *RichPageButtonClickHandler::lookup() const {
 	return LookupRuntimeButton(_runtime, _index);
+}
+
+Mod::ButtonCopy::ButtonInfo RichPageButtonClickHandler::buttonInfo() const {
+	const auto button = lookup();
+	return button
+		? Mod::ButtonCopy::FromButton(*button, true)
+		: Mod::ButtonCopy::ButtonInfo();
 }
 
 [[nodiscard]] int NaturalButtonWidth(
