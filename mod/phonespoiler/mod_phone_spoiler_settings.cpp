@@ -168,7 +168,7 @@ void AddSettings(SectionBuilder &builder) {
 		auto arrow = Ui::CreateChild<ExpandArrow>(headerRaw);
 		auto checkView = headerRaw->lifetime().make_state<Ui::ToggleView>(
 			st::powerSavingButtonNoIcon.toggle,
-			false,
+			Logic::Any(CurrentSelection()),
 			Fn<void()>());
 		auto toggleArea = Ui::CreateChild<ToggleArea>(headerRaw, checkView);
 		checkView->setUpdateCallback([=] { toggleArea->update(); });
