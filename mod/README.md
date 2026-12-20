@@ -42,9 +42,9 @@ constants and tests stay here.
   forwarding, flags, media metadata and text stats
   (`mod_message_details_logic` is pure C++, `mod_message_details` is the
   Qt/tdesktop adapter; strings come from the shared localization module).
-- `streamermode/` - experimental Streamer Mode capture blur: optional
+- `streamermode/` - experimental Streamer Mode capture hiding: optional
   Windows-only toggle excluding Telegram main windows from screen capture and
-  drawing a blurred snapshot backdrop behind them (off by default; state in
+  drawing a black fill frame behind them (off by default; state in
   `tdata/vibegram_streamer_capture`).
 - `localization/` - shared ru/en string table (`Mod::Localization::Tr`):
   Russian for any `ru`/`ru-*`/`ru_*` language id, English for every other
@@ -103,7 +103,7 @@ settings menu and its own settings section:
   `Approximate last seen` toggle (no leading icon) and the `Show dialog ID` /
   `Показывать ID диалога` selector (Hide / Telegram API / Bot API);
   `Streamer Mode` / `Режим стримера` opens a page with the experimental
-  `Blur window in screen capture` / `Размывать окно в захвате экрана` toggle,
+  `Black fill in screen capture` / `Чёрная заливка в захвате экрана` toggle,
   then the common `Masking` / `Маскировка` heading and the toggles
   `Phone numbers` / `Номера телефонов`, `Usernames` / `Юзернеймы` and
   `Dialog ID` / `ID диалога`;
@@ -555,8 +555,8 @@ from this table; no official language resources are modified.
 ## Streamer Mode capture module
 
 `streamermode/` is an experimental, off-by-default feature shown on the
-`Streamer Mode` category page. Its toggle `Blur window in screen capture` /
-`Размывать окно в захвате экрана` persists in
+`Streamer Mode` category page. Its toggle `Black fill in screen capture` /
+`Чёрная заливка в захвате экрана` persists in
 `tdata/vibegram_streamer_capture`. While enabled:
 
 - each visible Telegram main window gets
@@ -564,15 +564,16 @@ from this table; no official language resources are modified.
   `WDA_MONITOR`), so real pixels are excluded from screen capture;
 - a click-through `Qt::Tool` backdrop window is placed directly below in
   z-order, sized to the visible window frame inside the shadow margins (title
-  + body) and rounded to `st::callRadius`; it is refreshed every 200 ms with
-  a downscaled/upscaled blurred snapshot of that inner frame;
+  + body), rounded to `st::callRadius` and filled with solid black; its
+  geometry and z-order are updated synchronously from a window event filter on
+  move/resize/show/hide/state changes, with a 200 ms geometry safety tick;
 - when disabled, hidden, minimized or closed, the backdrop is hidden/removed
   and the previous display affinity is restored.
 
 For Discord this is intended for full-screen sharing: locally Telegram looks
-normal, while the stream sees the blurred backdrop instead of the real window.
-Window-specific capture or capture APIs that do not reveal windows underneath
-may show the excluded area as empty/black instead of the backdrop. The module
+normal, while the stream sees a black fill inside the frame instead of the
+real window. Window-specific capture or capture APIs that do not reveal
+windows underneath may show the excluded area as empty/black too. The module
 is Windows-only (`Supported()` is false elsewhere). It is deliberately
 isolated: to revert, remove `mod/streamermode/`, its entries in
 `mod/CMakeLists.txt` and `mod/localization/`, and the
