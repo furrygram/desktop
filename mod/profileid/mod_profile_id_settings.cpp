@@ -87,9 +87,7 @@ void AddMaskingSettings(SectionBuilder &builder) {
 		.title = rpl::single(
 			Localization::Tr(Localization::String::DialogIdLabel)),
 		.st = &st::settingsButtonNoIcon,
-		.toggled = StateValue() | rpl::map([](const Logic::State &state) {
-			return state.spoiler;
-		}),
+		.toggled = rpl::single(CurrentState().spoiler),
 		.onClick = [] {
 			auto state = CurrentState();
 			state.spoiler = !state.spoiler;

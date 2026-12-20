@@ -415,7 +415,7 @@ void AddSettings(Settings::Builder::SectionBuilder &builder) {
 		.title = rpl::single(Localization::Tr(
 			Localization::String::StreamerCaptureTitle)),
 		.st = &st::settingsButtonNoIcon,
-		.toggled = CaptureBlurValue(),
+		.toggled = rpl::single(CaptureBlurEnabled()),
 		.onClick = [] {
 			SetCaptureBlurEnabled(!CaptureBlurEnabled());
 		},
