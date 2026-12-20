@@ -98,7 +98,7 @@ public:
 		const style::PopupMenu &st,
 		not_null<Window::SessionController*> controller);
 
-	void setPeer(not_null<UserData*> user, const QString &registered);
+	void setPeer(not_null<UserData*> user);
 	void setStatus(String status);
 
 	void handleKeyPress(not_null<QKeyEvent*> e) override;
@@ -117,7 +117,6 @@ private:
 	Window::SessionController *_controller = nullptr;
 	UserData *_peer = nullptr;
 	QString _name;
-	QString _registered;
 	QString _status;
 	Ui::Text::String _above;
 	Ui::Text::String _below;
@@ -142,11 +141,6 @@ IdPreviewAction::IdPreviewAction(
 			return;
 		}
 		_controller->showPeerInfo(_peer);
-		if (!_registered.isEmpty()) {
-			_controller->showToast(
-				Localization::Tr(String::IdLookupRegistered)
-					.arg(_registered));
-		}
 	});
 	paintRequest() | rpl::on_next([=] {
 		auto p = QPainter(this);
@@ -156,11 +150,8 @@ IdPreviewAction::IdPreviewAction(
 	refresh();
 }
 
-void IdPreviewAction::setPeer(
-		not_null<UserData*> user,
-		const QString &registered) {
+void IdPreviewAction::setPeer(not_null<UserData*> user) {
 	_peer = user;
-	_registered = registered;
 	_name = user->name();
 	Info::Profile::NameValue(user) | rpl::on_next([=](const QString &name) {
 		_name = name;
@@ -171,7 +162,6 @@ void IdPreviewAction::setPeer(
 
 void IdPreviewAction::setStatus(String status) {
 	_peer = nullptr;
-	_registered.clear();
 	_name.clear();
 	_status = Localization::Tr(status);
 	refresh();
@@ -320,7 +310,6 @@ void IdPreviewAction::handleKeyPress(not_null<QKeyEvent*> e) {
 		const QByteArray &data,
 		std::uint64_t expectedId,
 		QString &username,
-		QString &registered,
 		bool &userFound) {
 	userFound = false;
 	const auto document = QJsonDocument::fromJson(data);
@@ -337,10 +326,6 @@ void IdPreviewAction::handleKeyPress(not_null<QKeyEvent*> e) {
 	if (username.startsWith('@')) {
 		username.remove(0, 1);
 	}
-	registered = object.value(u"registered"_q).toString().trimmed();
-	if (registered.isEmpty()) {
-		registered = object.value(u"registered_at"_q).toString().trimmed();
-	}
 	userFound = !username.isEmpty();
 	return true;
 }
@@ -349,8 +334,7 @@ void ResolveUsernameForLookup(
 		base::weak_ptr<Main::Session> weak,
 		std::uint64_t id,
 		const QString &username,
-		const QString &registered,
-		Fn<void(LookupResult, UserData *, QString)> done) {
+		Fn<void(LookupResult, UserData *)> done) {
 	const auto strong = weak.get();
 	if (!strong) {
 		return;
@@ -373,15 +357,15 @@ void ResolveUsernameForLookup(
 				|| !Logic::ResolvedUserMatches(
 					id,
 					peerToUser(peerId).bare)) {
-				done(LookupResult::NotFound, nullptr, QString());
+				done(LookupResult::NotFound, nullptr);
 				return;
 			}
 			const auto user = owner.userLoaded(peerToUser(peerId));
 			if (!user) {
-				done(LookupResult::NotFound, nullptr, QString());
+				done(LookupResult::NotFound, nullptr);
 				return;
 			}
-			done(LookupResult::Found, user, registered);
+			done(LookupResult::Found, user);
 		});
 	}).fail([=](const MTP::Error &error) {
 		if (!weak.get()) {
@@ -390,8 +374,7 @@ void ResolveUsernameForLookup(
 		done(error.type().startsWith(u"USERNAME_"_q)
 			? LookupResult::NotFound
 			: LookupResult::Failed,
-			nullptr,
-			QString());
+			nullptr);
 	}).send();
 }
 
@@ -407,12 +390,12 @@ void ResolveIdForPreview(
 	ResolveUserById(
 		&strong->session(),
 		id,
-		[=](LookupResult result, UserData *user, QString registered) {
+		[=](LookupResult result, UserData *user) {
 			if (!preview || !menu || !menu->isVisible()) {
 				return;
 			}
 			if (result == LookupResult::Found && user) {
-				preview->setPeer(user, registered);
+				preview->setPeer(user);
 			} else if (result == LookupResult::NotFound) {
 				preview->setStatus(String::IdLookupNotFound);
 			} else {
@@ -445,16 +428,16 @@ bool OpenById(not_null<Window::SessionController*> controller, std::uint64_t id)
 void ResolveUserById(
 		Main::Session *session,
 		std::uint64_t id,
-		Fn<void(LookupResult, UserData *, QString)> done) {
+		Fn<void(LookupResult, UserData *)> done) {
 	if (!done) {
 		return;
 	}
 	if (!session || id == 0) {
-		done(LookupResult::NotFound, nullptr, QString());
+		done(LookupResult::NotFound, nullptr);
 		return;
 	}
 	if (const auto user = session->data().userLoaded(UserId(id))) {
-		done(LookupResult::Found, user, QString());
+		done(LookupResult::Found, user);
 		return;
 	}
 	const auto weak = base::make_weak(session);
@@ -477,25 +460,23 @@ void ResolveUserById(
 			return;
 		}
 		if (error != QNetworkReply::NoError || status != 200) {
-			done(LookupResult::Failed, nullptr, QString());
+			done(LookupResult::Failed, nullptr);
 			return;
 		}
 		auto username = QString();
-		auto registered = QString();
 		auto userFound = false;
-		if (!ParseApiUser(data, id, username, registered, userFound)) {
-			done(LookupResult::Failed, nullptr, QString());
+		if (!ParseApiUser(data, id, username, userFound)) {
+			done(LookupResult::Failed, nullptr);
 			return;
 		}
 		if (!userFound) {
-			done(LookupResult::NotFound, nullptr, QString());
+			done(LookupResult::NotFound, nullptr);
 			return;
 		}
 		ResolveUsernameForLookup(
 			weak,
 			id,
 			username,
-			registered,
 			done);
 	});
 }

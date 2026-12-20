@@ -68,8 +68,7 @@ void AddMenuActions(
 					strong,
 					ownerId,
 					[=](IdLookup::LookupResult result,
-						UserData *user,
-						QString) {
+						UserData *user) {
 						const auto strongNow = weak.get();
 						if (!strongNow) {
 							return;

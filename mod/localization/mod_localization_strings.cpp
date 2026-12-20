@@ -144,7 +144,6 @@ extern const Translation kTranslations[] = {
 	{ u"Загрузка...", u"Loading..." },
 	{ u"Профиль не найден", u"Profile not found" },
 	{ u"Не удалось загрузить профиль", u"Failed to load profile" },
-	{ u"Дата регистрации: %1", u"Registered: %1" },
 	{ u"Владелец", u"Pack Owner" },
 };
 

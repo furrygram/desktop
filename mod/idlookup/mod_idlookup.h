@@ -37,7 +37,7 @@ void EnhanceTextEntities(TextWithEntities &text);
 void ResolveUserById(
 	Main::Session *session,
 	std::uint64_t id,
-	Fn<void(LookupResult, UserData *, QString)> done);
+	Fn<void(LookupResult, UserData *)> done);
 bool OpenByLocalUrl(
 	Window::SessionController *controller,
 	const qthelp::RegularExpressionMatch &match,

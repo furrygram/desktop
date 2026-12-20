@@ -161,7 +161,6 @@ enum class String {
 	IdLookupLoading,
 	IdLookupNotFound,
 	IdLookupFailed,
-	IdLookupRegistered,
 	PackOwner,
 
 	Count,
