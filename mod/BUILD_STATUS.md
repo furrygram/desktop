@@ -134,3 +134,19 @@
   `.cxx` — от администратора).
 - Готовые артефакты: `D:\VibeGram\artifacts\desktop` и
   `D:\VibeGram\artifacts\android`.
+
+## 5. Очистка и единая папка для новых сборок (2026-12-20)
+
+- Удалён мусор из `D:\VibeGram\desktop`: все `out\**\Debug` (недособранный
+  Debug, ~29.6 ГБ), сборочное дерево Qt `Libraries\win64\qt_6.12.1`
+  (~32.2 ГБ; используется установленная `Qt-6.12.1`), старые `logs`,
+  `mod-test-out` и кэш pacman — освобождено ~62.9 ГБ. Сборка проверена:
+  `configure` + `dev_build` успешны, `TelegramDev.exe` на месте.
+- `out\Release\tdata` — рабочий профиль, не удалять. `TelegramDev.pdb`/`.ilk`
+  и `portable\` — не мусор (ускоряют dev-линк / распакованный артефакт).
+- Текущая рабочая сборка остаётся в старой раскладке `D:\VibeGram\desktop`
+  (перенос 60-ГБ `out` без полной пересборки невозможен).
+- Для первой сборки с нуля все зависимости, кэши и результат лежат в одной
+  папке `D:\VibeGram\desktop\deps`: `tdesktop`, `Libraries`, `ThirdParty`,
+  `out`, `logs`, `mod-test-out`. Запуск: `scripts\first_build.cmd <git-url>`;
+  остальные скрипты понимают `BUILD_ROOT` (подробности — `DEV_WORKFLOW.md`).

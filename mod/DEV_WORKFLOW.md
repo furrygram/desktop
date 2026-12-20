@@ -37,6 +37,43 @@
 - Debug-конфигурация не используется: первая сборка Debug упала с `C1090: PDB
   API call failed` на compiler PDB > 2.5 ГБ; dev-профиль поверх Release-объектов
   быстрее и стабильнее.
-- `TelegramDev.pdb` (~5.8 ГБ) и `TelegramDev.ilk` (~4 ГБ) занимают место в
+- `TelegramDev.pdb` (~5.8 ГБ) и `TelegramDev.ilk` (~3-4 ГБ) занимают место в
   `out\Release` и `out\Telegram\Telegram.dir\Release`. Если их удалить,
   следующий dev-линк снова будет полным (~90 сек).
+
+## Чистая сборка с нуля в одном каталоге (`deps`)
+
+Для новой машины или чистого клона все зависимости, кэши и результаты сборки
+складываются в один каталог `D:\VibeGram\desktop\deps`:
+
+- `deps\tdesktop` — исходники (клон репозитория, ветка `mod`);
+- `deps\Libraries` и `deps\ThirdParty` — зависимости и инструменты
+  (`Telegram\build\prepare\win.bat` кладёт их рядом с исходником, поэтому
+  исходник живёт внутри `deps`);
+- `deps\out` — CMake-дерево сборки;
+- `deps\logs` — логи сборок;
+- `deps\mod-test-out` — сборочный каталог тестов;
+- `deps\portable` — при необходимости распакованная portable-копия.
+
+Первый билд:
+
+```powershell
+D:\VibeGram\desktop\scripts\first_build.cmd <git-url>
+```
+
+Если `deps\tdesktop` уже существует, URL можно не указывать. Скрипт при
+необходимости клонирует репозиторий с сабмодулями, вызывает upstream prepare,
+конфигурирует CMake и собирает Release `Telegram.exe`.
+
+Все скрипты (`configure.cmd`, `dev_build.cmd`, `dev_run.cmd`,
+`build_release.cmd`, `test_mod.cmd`) понимают переменную `BUILD_ROOT`:
+
+```powershell
+$env:BUILD_ROOT = 'D:\VibeGram\desktop\deps'
+D:\VibeGram\desktop\scripts\test_mod.cmd
+```
+
+Без `BUILD_ROOT` скрипты работают со старой раскладкой в
+`D:\VibeGram\desktop` (текущая рабочая сборка). Перенести уже собранное
+дерево `out` в `deps` без полной пересборки нельзя: старые абсолютные пути
+зашиты в CMake-кэш и объектные файлы.
