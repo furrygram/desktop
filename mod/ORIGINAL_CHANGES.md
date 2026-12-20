@@ -691,7 +691,7 @@ Audit log of changes made to official Telegram Desktop source files.
   module skip new saves when its toggle is off.
 - Verification: edit and delete messages with Settings toggles on/off; inspect
   tdata/vibedata.db and tdata/vibedata_files, toggle off/on and reopen history.
-- Introduced in commit: pending message history module
+- Introduced in commit: 68d64c3de1
 
 ### 49. Telegram/SourceFiles/history/view/history_view_bottom_info.h, history_view_bottom_info.cpp
 - Change: added BottomInfo::Data::Flag::CustomDeleted; included
@@ -705,7 +705,7 @@ Audit log of changes made to official Telegram Desktop source files.
   styling in HistoryView's normal bottom-info layout.
 - Verification: edit/delete a message in chat; check the bottom-right marker;
   switch Replace with Icons and the mark rows in VibeGram Settings.
-- Introduced in commit: pending message history module
+- Introduced in commit: 68d64c3de1
 
 ### 50. Telegram/SourceFiles/history/view/history_view_message.cpp, history_view_service_message.cpp
 - Change: included "mod/msghistory/mod_msg_history.h"; at the start of
@@ -715,7 +715,7 @@ Audit log of changes made to official Telegram Desktop source files.
   apply the optional translucent style to deleted regular/service messages.
 - Verification: delete a message with Save Deleted on/off and Translucent
   Deleted on/off in chat.
-- Introduced in commit: pending message history module
+- Introduced in commit: 68d64c3de1
 
 ### 51. Telegram/SourceFiles/history/view/history_view_element.cpp
 - Change: included "mod/msghistory/mod_msg_history.h"; Element::isHidden()
@@ -723,7 +723,7 @@ Audit log of changes made to official Telegram Desktop source files.
 - Purpose: keep layout/date/attachment code aware of hidden deleted items.
 - Verification: toggle Save Deleted Messages off and on while a deleted message
   is in the open chat.
-- Introduced in commit: pending message history module
+- Introduced in commit: 68d64c3de1
 
 ### 52. Telegram/SourceFiles/history/view/history_view_context_menu.cpp
 - Change: included "mod/msghistory/mod_msg_history.h" and
@@ -748,7 +748,7 @@ Audit log of changes made to official Telegram Desktop source files.
   appears at the bottom (also in mod/msghistory/history_inner.cpp's
   showContextMenu(), which calls HistoryView::AddSelectRestrictionAction()
   after AddEmojiPacksAction()).
-- Introduced in commit: pending message history module
+- Introduced in commit: 68d64c3de1
 
 ### 53. Telegram/SourceFiles/window/window_peer_menu.cpp
 - Change: included "mod/msghistory/mod_msg_history.h"; FillDialogsEntryMenu()
@@ -760,7 +760,7 @@ Audit log of changes made to official Telegram Desktop source files.
 - Verification: open the chat three-dot menu with deleted saving on; both
   actions appear; Deleted opens the saved deleted list, Clear Deleted asks for
   confirmation and clears the list.
-- Introduced in commit: pending message history module
+- Introduced in commit: 68d64c3de1
 
 ## Custom code location
 
