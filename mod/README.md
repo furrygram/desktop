@@ -59,14 +59,6 @@ settings menu and its own settings section:
 - `Links` section with placeholder rows for Channel, Chats, Translate and
   Documentation; clicks show a toast until real links are configured.
 
-For layout testing with many accounts, `accounts/mod_accounts_preview.{h,cpp}`
-adds demo rows to the real account list when the environment variable
-`VIBEGRAM_PREVIEW_ACCOUNTS` is set (1..500), see
-`D:\VibeGram\desktop\scripts\run_preview_accounts.cmd [count]`. It is a UI-only
-preview and does not read or modify `tdata`. Thin hook:
-`settings/sections/settings_information.cpp` calls
-`Mod::Accounts::AppendPreviewAccounts(inner)` in `AccountsList::rebuild()`.
-
 The source and qrc are compiled as part of the `Telegram` target from
 `mod/CMakeLists.txt`. Upstream hooks are thin:
 
