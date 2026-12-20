@@ -51,10 +51,10 @@ box trigger, account-list lock) use the module result automatically.
 `vibegram/mod_vibegram.{h,cpp}` adds the `VibeGram Settings` entry to the main
 settings menu and its own settings section:
 
-- official Telegram logo from `Telegram/Resources/art/icon512@2x.png`
-  (1024x1024, embedded through `vibegram/mod_vibegram.qrc`), pre-scaled with
-  `Qt::SmoothTransformation` to the device-pixel size and clipped to a circle;
-  version title and short description;
+- official Telegram vector logo `https://telegram.org/img/t_logo.svg`
+  (stored as `vibegram/logo.svg`, embedded through `vibegram/mod_vibegram.qrc`),
+  rendered with `QSvgRenderer` at the device-pixel size with antialiasing and
+  clipped to a circle; version title and short description;
 - `Categories` section with a placeholder row (`No categories yet`, `soon`);
 - `Links` section with placeholder rows for Channel, Chats, Translate and
   Documentation; clicks show a toast until real links are configured.

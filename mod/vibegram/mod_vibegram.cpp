@@ -25,6 +25,7 @@ It is kept outside the official Telegram source tree.
 #include <QtGui/QImage>
 #include <QtGui/QPainter>
 #include <QtGui/QPainterPath>
+#include <QtSvg/QSvgRenderer>
 
 #include <cmath>
 
@@ -38,43 +39,28 @@ using namespace Settings::Builder;
 	return u"VibeGram Desktop v"_q + QString::fromLatin1(AppVersionStr);
 }
 
-[[nodiscard]] const QImage &TelegramLogoImage() {
-	static const auto result = [] {
-		auto source = QImage(u":/mod/vibegram/logo.png"_q)
-			.convertToFormat(QImage::Format_ARGB32_Premultiplied);
-		if (source.isNull()) {
-			return source;
-		}
-		auto left = source.width();
-		auto top = source.height();
-		auto right = -1;
-		auto bottom = -1;
-		// Ignore the soft outer glow: the opaque circle bounds are exact.
-		for (auto y = 0; y != source.height(); ++y) {
-			const auto row = reinterpret_cast<const QRgb*>(
-				source.constScanLine(y));
-			for (auto x = 0; x != source.width(); ++x) {
-				if (qAlpha(row[x]) > 128) {
-					left = std::min(left, x);
-					top = std::min(top, y);
-					right = std::max(right, x);
-					bottom = std::max(bottom, y);
-				}
-			}
-		}
-		if (right < left || bottom < top) {
-			return source;
-		}
-		const auto centerX = (left + right + 1) / 2;
-		const auto centerY = (top + bottom + 1) / 2;
-		const auto side = std::max(right - left + 1, bottom - top + 1);
-		const auto crop = QRect(
-			centerX - side / 2,
-			centerY - side / 2,
-			side,
-			side).intersected(source.rect());
-		return source.copy(crop);
-	}();
+[[nodiscard]] QImage RenderTelegramLogo(int pixelSide) {
+	if (pixelSide <= 0) {
+		return {};
+	}
+	auto renderer = QSvgRenderer(u":/mod/vibegram/logo.svg"_q);
+	if (!renderer.isValid()) {
+		return {};
+	}
+	auto result = QImage(
+		pixelSide,
+		pixelSide,
+		QImage::Format_ARGB32_Premultiplied);
+	if (result.isNull()) {
+		return result;
+	}
+	result.fill(Qt::transparent);
+	auto p = QPainter(&result);
+	p.setRenderHint(QPainter::Antialiasing);
+	auto circle = QPainterPath();
+	circle.addEllipse(QRectF(0, 0, pixelSide, pixelSide));
+	p.setClipPath(circle);
+	renderer.render(&p, QRectF(0, 0, pixelSide, pixelSide));
 	return result;
 }
 
@@ -98,22 +84,14 @@ protected:
 		const auto diameter = std::max(1, side - 2 * padding);
 		const auto scaledSide = diameter * ratio;
 		if (_scaled.isNull() || _scaledSide != scaledSide) {
-			const auto &source = TelegramLogoImage();
-			if (source.isNull()) {
-				return;
-			}
-			_scaled = source.scaled(
-				scaledSide,
-				scaledSide,
-				Qt::IgnoreAspectRatio,
-				Qt::SmoothTransformation);
+			_scaled = RenderTelegramLogo(scaledSide);
 			_scaledSide = scaledSide;
 		}
+		if (_scaled.isNull()) {
+			return;
+		}
 		auto p = QPainter(this);
-		p.setRenderHint(QPainter::Antialiasing);
-		auto circle = QPainterPath();
-		circle.addEllipse(QRectF(padding, padding, diameter, diameter));
-		p.setClipPath(circle);
+		p.setRenderHint(QPainter::SmoothPixmapTransform);
 		p.drawImage(
 			QRectF(padding, padding, diameter, diameter),
 			_scaled);
