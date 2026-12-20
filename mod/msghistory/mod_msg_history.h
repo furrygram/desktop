@@ -73,6 +73,7 @@ void AddSettings(::Settings::Builder::SectionBuilder &builder);
 
 // Official-file hooks.
 void BeforeEdit(not_null<HistoryItem*> item, const MTPDmessage &data);
+void BeforeLocalEdit(not_null<HistoryItem*> item);
 bool KeepDeletedMessage(not_null<HistoryItem*> item);
 [[nodiscard]] bool IsDeleted(not_null<const HistoryItem*> item);
 [[nodiscard]] bool HasRevisions(not_null<const HistoryItem*> item);

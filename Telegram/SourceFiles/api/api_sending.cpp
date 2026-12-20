@@ -31,6 +31,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history_item_helpers.h" // NewMessageFlags.
 #include "main/main_app_config.h"
 #include "main/main_session.h"
+#include "mod/msghistory/mod_msg_history.h"
 #include "mainwidget.h"
 #include "storage/file_upload.h"
 #include "storage/localimageloader.h"
@@ -1254,6 +1255,7 @@ void AddConfirmedLocalPlaceholder(const ConfirmedLocalFile &local) {
 		edition.useSameReactions = true;
 		edition.useSameSuggest = true;
 		edition.savePreviousMedia = true;
+		Mod::MessageHistory::BeforeLocalEdit(local.itemToEdit);
 		local.itemToEdit->applyEdition(std::move(edition));
 		return;
 	}

@@ -824,16 +824,10 @@ void InnerWidget::preloadMore(Direction direction) {
 	const auto peerRaw = _peer->id.value;
 	auto display = std::vector<Logic::Record>();
 	if (_itemId) {
-		const auto revisions = Store::Revisions(
+		display = Store::Revisions(
 			account,
 			peerRaw,
 			_itemId.msg.bare);
-		display.insert(display.end(), revisions.begin(), revisions.end());
-		if (const auto deleted = StoredDeletedById(&session(), _itemId)) {
-			display.push_back(*deleted);
-		} else if (const auto item = session().data().message(_itemId)) {
-			display.push_back(SnapshotItem(item, Logic::Kind::Revision));
-		}
 	} else {
 		const auto deleted = Store::Deleted(
 			account,
@@ -1300,7 +1294,7 @@ void InnerWidget::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 	}();
 	const auto actionItem = actionView ? actionView->data().get() : nullptr;
 	const auto actionItemId = actionItem ? actionItem->fullId() : FullMsgId();
-	if (actionItem && canReply()) {
+	if (actionItem && canReply() && !_itemId) {
 		const auto phrase = selectedQuote(actionItem)
 			? tr::lng_context_quote_and_reply
 			: tr::lng_context_reply_msg;
@@ -1418,7 +1412,7 @@ void InnerWidget::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 				copySelectedText();
 			}, &st::menuIconCopy);
 			const auto selected = getSelectedText().rich;
-			if (!Ui::SkipTranslate(selected)) {
+			if (!_itemId && !Ui::SkipTranslate(selected)) {
 				_menu->addAction(tr::lng_context_translate_selected(tr::now), [=] {
 					_controller->show(Box(
 						Ui::TranslateBox,
@@ -1452,7 +1446,7 @@ void InnerWidget::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 						copyContextText(itemId);
 					}, &st::menuIconCopy);
 					const auto text = item->originalText();
-					if (!text.empty() && !Ui::SkipTranslate(text)) {
+					if (!_itemId && !text.empty() && !Ui::SkipTranslate(text)) {
 						_menu->addAction(tr::lng_context_translate(tr::now), [=] {
 							_controller->show(Box(
 								Ui::TranslateBox,
@@ -1476,7 +1470,7 @@ void InnerWidget::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 		}
 	}
 
-	if (actionItem) {
+	if (actionItem && !_itemId) {
 		if (_selected.contains(actionItemId)) {
 			_menu->addAction(tr::lng_context_forward_selected(tr::now), [=] {
 				forwardSelected();

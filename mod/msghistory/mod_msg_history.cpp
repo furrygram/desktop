@@ -159,6 +159,7 @@ struct Caches {
 	std::unordered_set<Key, KeyHash> revisions;
 	std::unordered_set<Key, KeyHash> forcedDeleted;
 	std::unordered_set<Key, KeyHash> forcedEdited;
+	std::unordered_set<Key, KeyHash> pendingLocalEdits;
 	bool loaded = false;
 };
 
@@ -575,6 +576,12 @@ void BeforeEdit(not_null<HistoryItem*> item, const MTPDmessage &data) {
 	if (!SavablePeer(item->history()->peer)) {
 		return;
 	}
+	EnsureCaches();
+	auto &cache = Cache();
+	const auto key = KeyFor(item);
+	if (cache.pendingLocalEdits.erase(key) > 0) {
+		return;
+	}
 	const auto edition = HistoryMessageEdition(
 		&item->history()->session(),
 		data);
@@ -582,13 +589,38 @@ void BeforeEdit(not_null<HistoryItem*> item, const MTPDmessage &data) {
 			!= item->originalText().text)
 		|| (edition.textWithEntities.entities
 			!= item->originalText().entities);
-	if (!textChanged && !edition.mtpMedia && !edition.richPage) {
+	const auto currentEdited = item->Get<HistoryMessageEdited>();
+	const auto currentEditDate = currentEdited ? currentEdited->date : TimeId(0);
+	const auto editDateChanged = (edition.editDate > 0)
+		&& (edition.editDate != currentEditDate);
+	const auto unknownEditDate = (edition.editDate <= 0);
+	if (!textChanged
+		&& !editDateChanged
+		&& (!unknownEditDate || (!edition.mtpMedia && !edition.richPage))) {
 		return;
 	}
 	auto record = SnapshotItem(item, Logic::Kind::Revision);
-	EnsureCaches();
 	Store::Append(Logic::AddRevisionOp(record));
-	Cache().revisions.insert(KeyFor(record));
+	cache.revisions.insert(KeyFor(record));
+}
+
+void BeforeLocalEdit(not_null<HistoryItem*> item) {
+	if (!GetSettings().saveEdits) {
+		return;
+	}
+	if (item->isLocal() || item->isService()) {
+		return;
+	}
+	if (!SavablePeer(item->history()->peer)) {
+		return;
+	}
+	EnsureCaches();
+	auto &cache = Cache();
+	auto record = SnapshotItem(item, Logic::Kind::Revision);
+	const auto key = KeyFor(record);
+	Store::Append(Logic::AddRevisionOp(record));
+	cache.revisions.insert(key);
+	cache.pendingLocalEdits.insert(key);
 }
 
 bool KeepDeletedMessage(not_null<HistoryItem*> item) {
