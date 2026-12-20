@@ -56,12 +56,16 @@ constants and tests stay here.
   forwarding, flags, media metadata and text stats
   (`mod_message_details_logic` is pure C++, `mod_message_details` is the
   Qt/tdesktop adapter; strings come from the shared localization module).
-- `streamermode/` - Streamer Mode capture hiding: optional Windows-only
-  toggle excluding every visible top-level Telegram window (main and separate
-  windows, media viewer, mini apps, dialogs, menus and popups) from screen
-  capture with no overlay/backdrop (off by default; state in
-  `tdata/vibegram_streamer_capture`), plus the nested masking submodules
-  `streamermode/phonespoiler/` and `streamermode/usernamespoiler/`.
+- `idlookup/` - clickable numeric Telegram IDs in messages and media captions
+  with a single-item preview popup (`mod_idlookup_logic` is the pure digit
+  scanner, `mod_idlookup_text` does entity enrichment, `mod_idlookup` is the
+  preview UI; details below).
+- `userlookup/` - shared user resolver (local cache -> VibeGram API ->
+  `ResolveUsername` + peer-ID check) used by `idlookup` and `packowner`
+  (`mod_user_lookup_logic` is pure C++ for URL/matching helpers,
+  `mod_user_lookup` is the Qt/network adapter).
+- `packowner/` - sticker/emoji pack context-menu Owner and Copy ID actions
+  (`mod_pack_owner_logic` is pure C++, `mod_pack_owner` is the Qt adapter).
 - `localization/` - shared ru/en string table (`Mod::Localization::Tr`):
   Russian for any `ru`/`ru-*`/`ru_*` language id, English for every other
   language. All user-facing module strings live in
@@ -536,8 +540,10 @@ Official integration points (thin hooks):
 ## Numeric ID lookup module
 
 `idlookup/` makes bare numeric Telegram user IDs (5-11 digits, as in AyuGram)
-clickable in message text and media captions. Pure rules live in
-`idlookup/mod_idlookup_logic.{h,cpp}` and are tested in `tests/test_idlookup.cpp`.
+clickable in message text and media captions. Pure scanner rules live in
+`idlookup/mod_idlookup_logic.{h,cpp}` (tested in `tests/test_idlookup.cpp`),
+entity enrichment lives in `idlookup/mod_idlookup_text.cpp`, and the popup
+preview with the userpic cache lives in `idlookup/mod_idlookup.cpp`.
 
 - `history/view/history_view_element.cpp`: `Element::validateText()` enriches
   the display copy with `Mod::IdLookup::EnhanceTextEntities(text)` before
@@ -561,13 +567,24 @@ Clicking an ID opens a single-item popup preview (no copy/add-contact buttons):
 profile) or `Профиль не найден` / `Profile not found` when no user matched or
 `Не удалось загрузить профиль` / `Failed to load profile` on request errors.
 
-Resolution order (`Mod::IdLookup::ResolveUserById`) is local cache
+Resolution uses the shared `Mod::UserLookup::ResolveUserById` described below.
+Preview avatars are kept in a 64-entry LRU cache of `PeerUserpicView` so
+userpics are not re-fetched between popup openings.
+
+## User lookup module
+
+`userlookup/` is the shared numeric user-ID resolver used by both `idlookup`
+(ID preview) and `packowner` (pack owner menu).
+`Mod::UserLookup::ResolveUserById(session, id, callback)` checks local cache
 (`session.data().userLoaded(UserId)`), then `GET /api/v1/user/{id}` (default
 base `https://vibegram.tsf.sh/api/v1`, override with `VIBEGRAM_API_BASE`), then
-`contacts.ResolveUsername` with a strict peer-ID match. The API `registered`
-field is currently ignored by the client. Preview avatars are kept in a
-64-entry LRU cache of `PeerUserpicView` so userpics are not re-fetched between
-popup openings.
+`contacts.ResolveUsername` with a strict peer-ID match. The callback receives
+`LookupResult::Found` with `UserData*`, `NotFound` for a missing username,
+`USERNAME_*` error, mismatched peer or missing cached user, or `Failed` for
+network/HTTP/API/other MTP errors. The API `registered` field is currently
+ignored by the client. Pure helpers `ApiUserUrl` / `ResolvedUserMatches` live
+in `userlookup/mod_user_lookup_logic.{h,cpp}` and are tested in
+`tests/test_user_lookup.cpp`.
 
 ## Sticker/emoji pack owner module
 
@@ -584,10 +601,10 @@ hook: `boxes/sticker_set_box.cpp` calls
   `packowner/mod_pack_owner_logic.{h,cpp}`, tested in
   `tests/test_pack_owner.cpp`). AyuGram's pack menu still used the naive
   `setId >> 32`; we use its corrected helper.
-- `Владелец` / `Pack Owner` (`st::menuIconProfile`) resolves the owner via the
-  shared `ResolveUserById` (local cache -> API -> `ResolveUsername` + peer-ID
-  check). On success it opens the profile (`showPeerInfo`); a cached user
-  without a username still opens from cache. On any failure it copies the
+- `Владелец` / `Pack Owner` (`st::menuIconProfile`) resolves the owner via
+  `Mod::UserLookup::ResolveUserById` (local cache -> API -> `ResolveUsername`
+  + peer-ID check). On success it opens the profile (`showPeerInfo`); a cached
+  user without a username still opens from cache. On any failure it copies the
   owner ID to the clipboard and shows `ID скопирован в буфер обмена.` / `ID
   copied to clipboard.`.
 - `Копировать ID` / `Copy ID` (`st::menuIconCopy`) copies the pack set ID and
@@ -657,7 +674,10 @@ category page. Its toggle `Hide windows from streams` / `Скрывать окн
 
 The masking submodules `streamermode/phonespoiler/` and
 `streamermode/usernamespoiler/` live inside the same module directory and are
-shown in Streamer Mode under the `Masking` / `Маскировка` section.
+shown in Streamer Mode under the `Masking` / `Маскировка` section. Their
+expandable header, arrow animation, toggle area, counter text, checkbox
+padding and ripple row click are shared in
+`streamermode/masking_settings_ui.{h,cpp}`.
 
 In a full-screen capture (for example Discord screen share) the Telegram
 windows disappear completely, and the captured area shows whatever is behind
@@ -698,10 +718,11 @@ classification, rich callback menu detection, and action ordering.
 mode formatting for users/chats/channels, combined ID rules and the spoiler
 flag. `mod_messagedetails` covers Russian/English language resolution and
 English fallback, byte/duration formatting and text truncation. `mod_idlookup`
-covers digit span scanning, length bounds, phone filtering, API URL building
-and resolved-ID matching. `mod_packowner` covers owner ID decoding from pack
-IDs including the high-bit marker corrections. They do not replace an
-application-level smoke test with real accounts.
+covers digit span scanning, length bounds and phone filtering;
+`mod_userlookup` covers API URL building and resolved-ID matching;
+`mod_packowner` covers owner ID decoding from pack IDs including the high-bit
+marker corrections. They do not replace an application-level smoke test with
+real accounts.
 
 ## Updating upstream
 

@@ -4,7 +4,7 @@ Audit log of changes made to official Telegram Desktop source files.
 
 - Upstream source: tdesktop, tag v7.5.3 (2ace1e8945), branch mod
 - Baseline for comparison: v7.5.3
-- Current HEAD when verified: 08e5f3b048 (2026-12-20)
+- Current HEAD when verified: bf43633795 (2026-12-20)
 - Rule: official files are upstream; every change below is a thin hook that
   delegates to D:\VibeGram\desktop\tdesktop\mod. All implementation,
   resources and tests live in mod/.
@@ -691,11 +691,12 @@ All custom implementation is outside the upstream source paths above:
 - mod/buttoncopy/ (copy name/callback/link context actions for inline, URL/WebApp and rich message buttons; pure logic plus Qt adapter)
 - mod/profileid/ (profile ID row with Hide / Telegram API / Bot API mode selector, spoiler and join-date calendar button; pure logic plus Qt adapter/UI)
 - mod/localization/ (shared Russian/English string table for all custom modules; Russian for ru locales, English otherwise)
-- mod/streamermode/ (Streamer Mode module: Windows-only capture hiding toggle excluding visible top-level Telegram process windows via display affinity, with no backdrop, localized sidebar "Capture Guard" / "Защита от захвата" toggle, plus nested phonespoiler and usernamespoiler masking submodules; isolated for easy rollback)
+- mod/streamermode/ (Streamer Mode module: Windows-only capture hiding toggle excluding visible top-level Telegram process windows via display affinity, with no backdrop, localized sidebar "Capture Guard" / "Защита от захвата" toggle, plus nested phonespoiler and usernamespoiler masking submodules sharing masking_settings_ui for their settings panels; isolated for easy rollback)
 - mod/messagedetails/ (message context-menu info action and details box with IDs, dates, sender/forward/reply data, flags, media metadata, text summary and copy-all; pure logic plus Qt/tdesktop adapter)
-- mod/idlookup/ (clickable numeric Telegram IDs in message text and media captions: digit scanner with phone/length filtering, CustomUrl internal links, preview popup with cached userpics, and shared resolver cache -> API -> ResolveUsername with peer-ID verification; pure logic plus Qt adapter)
-- mod/packowner/ (sticker/emoji pack menu Owner and Copy ID actions; corrected owner-ID decoding from pack ID, cache/API/ResolveUsername lookup with copy-ID fallback and toast, gated Copy ID; pure logic plus Qt adapter)
-- mod/tests/ (standalone account, lastseen, phone-spoiler, username-spoiler, ttlmedia, button-copy, profile-id, message-details, id-lookup and pack-owner tests)
+- mod/idlookup/ (clickable numeric Telegram IDs in message text and media captions: pure digit scanner with phone/length filtering, entity enrichment in mod_idlookup_text.cpp, CustomUrl internal links, and preview popup with cached userpics)
+- mod/userlookup/ (shared numeric user-ID resolver used by idlookup and packowner: local cache -> VibeGram API -> contacts.ResolveUsername with strict peer-ID verification; pure URL/matching helpers plus Qt/network adapter; API registered date currently ignored)
+- mod/packowner/ (sticker/emoji pack menu Owner and Copy ID actions; corrected owner-ID decoding from pack ID, shared userlookup resolution with copy-ID fallback and toast, gated Copy ID; pure logic plus Qt adapter)
+- mod/tests/ (standalone account, lastseen, phone-spoiler, username-spoiler, ttlmedia, button-copy, profile-id, message-details, id-lookup, user-lookup and pack-owner tests)
 - mod/CMakeLists.txt, mod/README.md
 
 Re-check this file whenever an official file is touched or a hook is removed.
