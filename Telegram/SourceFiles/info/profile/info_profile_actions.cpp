@@ -1637,7 +1637,8 @@ BlockPart DetailsFiller::makeInfo() {
 		const auto bot = Ui::CreateChild<Ui::IconButton>(
 			idLine.text->parentWidget(),
 			st::infoProfileLabeledButtonQr);
-		bot->setIconOverride(&st::menuIconBot);
+		bot->setIconOverride(&st::menuIconBot, &st::menuIconBot);
+		bot->setIconColorOverride(st::windowActiveTextFg->c);
 		bot->setAccessibleName(Mod::ProfileId::BotCopyLabel());
 		bot->setToolTip(Mod::ProfileId::BotCopyLabel());
 		bot->show();
