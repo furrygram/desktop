@@ -4,29 +4,21 @@ It is kept outside the official Telegram source tree.
 */
 #include "mod/streamermode/mod_streamermode.h"
 
-#include "base/event_filter.h"
 #include "mod/localization/mod_localization.h"
 #include "settings.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_common.h"
 #include "ui/widgets/buttons.h"
-#include "ui/widgets/rp_window.h"
 #include "ui/wrap/vertical_layout.h"
 
 #include "styles/style_menu_icons.h"
 #include "styles/style_settings.h"
-#include "styles/style_widgets.h"
 #include "styles/style_window.h"
 
-#include <QtCore/QAbstractNativeEventFilter>
-#include <QtCore/QByteArray>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QPointer>
 #include <QtCore/QTimer>
-#include <QtGui/QPainter>
-#include <QtGui/QPainterPath>
-#include <QtGui/QRegion>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QWidget>
 
@@ -48,7 +40,6 @@ It is kept outside the official Telegram source tree.
 #endif // Q_OS_WIN
 
 #include <algorithm>
-#include <memory>
 #include <vector>
 
 namespace Mod::StreamerMode {
@@ -64,7 +55,7 @@ bool Supported() {
 #ifdef Q_OS_WIN
 namespace {
 
-constexpr auto kTickInterval = 200;
+constexpr auto kScanInterval = 250;
 
 [[nodiscard]] QString SettingsPath() {
 	return cWorkingDir() + u"tdata/vibegram_streamer_capture"_q;
@@ -86,81 +77,10 @@ void SaveEnabled(bool enabled) {
 	}
 }
 
-class BlurBackdrop final : public QWidget {
-public:
-	BlurBackdrop()
-	: QWidget(
-		nullptr,
-		Qt::Tool
-			| Qt::FramelessWindowHint
-			| Qt::WindowTransparentForInput
-			| Qt::WindowDoesNotAcceptFocus
-			| Qt::NoDropShadowWindowHint) {
-		setAttribute(Qt::WA_ShowWithoutActivating);
-		setAttribute(Qt::WA_TransparentForMouseEvents);
-		setAttribute(Qt::WA_QuitOnClose, false);
-		setFocusPolicy(Qt::NoFocus);
-	}
-
-	void setCornerRadius(int radius) {
-		if (_radius == radius) {
-			return;
-		}
-		_radius = radius;
-		updateMask();
-	}
-
-protected:
-	void resizeEvent(QResizeEvent *e) override {
-		QWidget::resizeEvent(e);
-		updateMask();
-	}
-
-	void paintEvent(QPaintEvent *) override {
-		auto p = QPainter(this);
-		p.fillRect(rect(), Qt::black);
-	}
-
-private:
-	void updateMask() {
-		if (_radius <= 0) {
-			clearMask();
-			return;
-		}
-		auto path = QPainterPath();
-		path.addRoundedRect(QRectF(rect()), _radius, _radius);
-		setMask(QRegion(path.toFillPolygon().toPolygon()));
-	}
-
-	int _radius = 0;
-};
-
-struct FrameInsets {
-	int left = 0;
-	int top = 0;
-	int right = 0;
-	int bottom = 0;
-	bool valid = false;
-};
-
-struct Tracker {
-	QPointer<QWidget> window;
+struct Entry {
 	HWND hwnd = nullptr;
 	DWORD previousAffinity = WDA_NONE;
-	bool protectedWindow = false;
-	std::unique_ptr<BlurBackdrop> backdrop;
-	rpl::lifetime filterLifetime;
-	FrameInsets insets;
-	bool inSizeMove = false;
-	bool positioning = false;
-};
-
-class NativeFilter final : public QAbstractNativeEventFilter {
-public:
-	bool nativeEventFilter(
-		const QByteArray &eventType,
-		void *message,
-		qintptr *) override;
+	DWORD appliedAffinity = WDA_NONE;
 };
 
 struct State {
@@ -169,9 +89,9 @@ struct State {
 	}
 	rpl::variable<bool> enabled;
 	std::vector<QPointer<QWidget>> windows;
-	std::vector<std::unique_ptr<Tracker>> trackers;
+	std::vector<Entry> entries;
 	QTimer *timer = nullptr;
-	std::unique_ptr<NativeFilter> nativeFilter;
+	HWINEVENTHOOK hook = nullptr;
 };
 
 [[nodiscard]] State &TrackerState() {
@@ -179,417 +99,162 @@ struct State {
 	return *result;
 }
 
-void EnsureNativeFilter(State &state) {
-	if (!state.nativeFilter) {
-		state.nativeFilter = std::make_unique<NativeFilter>();
-		qApp->installNativeEventFilter(state.nativeFilter.get());
+[[nodiscard]] bool IsTopLevelWindow(HWND hwnd) {
+	if (!hwnd || !IsWindow(hwnd)) {
+		return false;
 	}
+	auto processId = DWORD(0);
+	GetWindowThreadProcessId(hwnd, &processId);
+	return processId == GetCurrentProcessId()
+		&& GetAncestor(hwnd, GA_ROOT) == hwnd;
 }
 
-void RemoveNativeFilter(State &state) {
-	if (state.nativeFilter) {
-		qApp->removeNativeEventFilter(state.nativeFilter.get());
-		state.nativeFilter.reset();
+void ApplyWindow(State &state, HWND hwnd) {
+	if (!state.enabled.current() || !IsTopLevelWindow(hwnd)) {
+		return;
 	}
-}
-
-void RestoreProtection(Tracker &tracker) {
-	if (tracker.hwnd && tracker.protectedWindow) {
+	const auto tracked = std::find_if(
+		state.entries.begin(),
+		state.entries.end(),
+		[&](const Entry &entry) { return entry.hwnd == hwnd; });
+	if (tracked != state.entries.end()) {
 		auto current = DWORD(WDA_NONE);
-		if (GetWindowDisplayAffinity(tracker.hwnd, &current)
-			&& (current == WDA_EXCLUDEFROMCAPTURE
-				|| current == WDA_MONITOR)) {
-			SetWindowDisplayAffinity(tracker.hwnd, tracker.previousAffinity);
+		if (GetWindowDisplayAffinity(hwnd, &current)
+			&& current != tracked->appliedAffinity) {
+			auto applied = DWORD(WDA_EXCLUDEFROMCAPTURE);
+			if (!SetWindowDisplayAffinity(hwnd, applied)) {
+				applied = WDA_MONITOR;
+				if (!SetWindowDisplayAffinity(hwnd, applied)) {
+					return;
+				}
+			}
+			tracked->appliedAffinity = applied;
 		}
-	}
-	tracker.protectedWindow = false;
-	tracker.hwnd = nullptr;
-}
-
-void EnsureProtection(Tracker &tracker, QWidget *window) {
-	const auto hwnd = reinterpret_cast<HWND>(window->winId());
-	if (!hwnd) {
 		return;
 	}
-	if (tracker.hwnd == hwnd && tracker.protectedWindow) {
-		return;
+	auto previous = DWORD(WDA_NONE);
+	if (!GetWindowDisplayAffinity(hwnd, &previous)) {
+		previous = WDA_NONE;
 	}
-	RestoreProtection(tracker);
-	auto affinity = DWORD(WDA_NONE);
-	if (!GetWindowDisplayAffinity(hwnd, &affinity)) {
-		affinity = WDA_NONE;
-	}
-	tracker.hwnd = hwnd;
-	tracker.previousAffinity = affinity;
-	if (!SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE)) {
-		SetWindowDisplayAffinity(hwnd, WDA_MONITOR);
-	}
-	tracker.protectedWindow = true;
-}
-
-[[nodiscard]] QRect VisibleFrame(QWidget *window) {
-	if (const auto rp = dynamic_cast<Ui::RpWindow*>(window)) {
-		auto result = QRect();
-		if (const auto title = rp->titleWidget();
-			title && title->isVisible()) {
-			result |= QRect(
-				title->mapTo(window, QPoint(0, 0)),
-				title->size());
-		}
-		const auto body = rp->body().get();
-		if (body && body->isVisible()) {
-			result |= QRect(
-				body->mapTo(window, QPoint(0, 0)),
-				body->size());
-		}
-		if (!result.isEmpty()) {
-			return result.intersected(window->rect());
-		}
-	}
-	return window->rect();
-}
-
-void HideBackdrop(Tracker &tracker) {
-	if (tracker.backdrop && tracker.backdrop->isVisible()) {
-		tracker.backdrop->hide();
-	}
-}
-
-[[nodiscard]] HWND BackdropHandle(const Tracker &tracker) {
-	return tracker.backdrop
-		? reinterpret_cast<HWND>(tracker.backdrop->winId())
-		: nullptr;
-}
-
-void ApplyBackdropRect(
-		Tracker &tracker,
-		HWND windowHandle,
-		HWND backdropHandle,
-		const RECT &windowRect) {
-	if (!tracker.insets.valid) {
-		return;
-	}
-	const auto width = (windowRect.right - windowRect.left)
-		- tracker.insets.left
-		- tracker.insets.right;
-	const auto height = (windowRect.bottom - windowRect.top)
-		- tracker.insets.top
-		- tracker.insets.bottom;
-	if (width <= 0 || height <= 0) {
-		return;
-	}
-	const auto x = windowRect.left + tracker.insets.left;
-	const auto y = windowRect.top + tracker.insets.top;
-	auto current = RECT();
-	if (GetWindowRect(backdropHandle, &current)
-		&& current.left == x
-		&& current.top == y
-		&& current.right == x + width
-		&& current.bottom == y + height) {
-		return;
-	}
-	tracker.positioning = true;
-	SetWindowPos(
-		backdropHandle,
-		windowHandle,
-		x,
-		y,
-		width,
-		height,
-		SWP_NOACTIVATE | SWP_NOOWNERZORDER);
-	tracker.positioning = false;
-}
-
-void SyncNativeBackdropGeometry(Tracker &tracker) {
-	if (tracker.positioning || !tracker.hwnd || !tracker.insets.valid) {
-		return;
-	}
-	const auto backdropHandle = BackdropHandle(tracker);
-	if (!backdropHandle) {
-		return;
-	}
-	auto windowRect = RECT();
-	if (!GetWindowRect(tracker.hwnd, &windowRect)) {
-		return;
-	}
-	ApplyBackdropRect(
-		tracker,
-		tracker.hwnd,
-		backdropHandle,
-		windowRect);
-}
-
-void HandleNativeMessage(const MSG &msg) {
-	auto &state = TrackerState();
-	if (!state.enabled.current() || !msg.hwnd) {
-		return;
-	}
-	for (auto &tracker : state.trackers) {
-		if (!tracker || tracker->hwnd != msg.hwnd) {
-			continue;
-		}
-		if (msg.message == WM_ENTERSIZEMOVE) {
-			tracker->inSizeMove = true;
-			return;
-		} else if (msg.message == WM_EXITSIZEMOVE) {
-			tracker->inSizeMove = false;
+	auto applied = DWORD(WDA_EXCLUDEFROMCAPTURE);
+	if (!SetWindowDisplayAffinity(hwnd, applied)) {
+		applied = WDA_MONITOR;
+		if (!SetWindowDisplayAffinity(hwnd, applied)) {
 			return;
 		}
-		if (tracker->positioning
-			|| !tracker->backdrop
-			|| !tracker->insets.valid
-			|| IsIconic(msg.hwnd)) {
-			return;
-		}
-		const auto backdropHandle = BackdropHandle(*tracker);
-		if (!backdropHandle) {
-			return;
-		}
-		if (msg.message == WM_WINDOWPOSCHANGING
-			|| msg.message == WM_WINDOWPOSCHANGED) {
-			const auto pos = reinterpret_cast<const WINDOWPOS*>(msg.lParam);
-			if (!pos) {
-				return;
-			}
-			auto rect = RECT();
-			if (!GetWindowRect(msg.hwnd, &rect)) {
-				return;
-			}
-			auto width = rect.right - rect.left;
-			auto height = rect.bottom - rect.top;
-			if (!(pos->flags & SWP_NOSIZE)) {
-				width = pos->cx;
-				height = pos->cy;
-			}
-			if (!(pos->flags & SWP_NOMOVE)) {
-				rect.left = pos->x;
-				rect.top = pos->y;
-			}
-			rect.right = rect.left + width;
-			rect.bottom = rect.top + height;
-			ApplyBackdropRect(
-				*tracker,
-				msg.hwnd,
-				backdropHandle,
-				rect);
-		} else if (msg.message == WM_MOVE || msg.message == WM_SIZE) {
-			SyncNativeBackdropGeometry(*tracker);
-		}
+	}
+	state.entries.push_back({ hwnd, previous, applied });
+}
+
+void RestoreWindow(const Entry &entry) {
+	if (!IsWindow(entry.hwnd)) {
 		return;
 	}
-}
-
-bool NativeFilter::nativeEventFilter(
-		const QByteArray &eventType,
-		void *message,
-		qintptr *) {
-	if (eventType == "windows_generic_MSG") {
-		const auto msg = static_cast<const MSG*>(message);
-		if (msg) {
-			HandleNativeMessage(*msg);
-		}
-	}
-	return false;
-}
-
-void SyncBackdropGeometry(Tracker &tracker, QWidget *window) {
-	EnsureProtection(tracker, window);
-	if (!tracker.backdrop) {
-		tracker.backdrop = std::make_unique<BlurBackdrop>();
-	}
-	const auto frame = VisibleFrame(window);
-	if (frame.isEmpty()) {
-		return;
-	}
-	const auto geometry = QRect(
-		window->mapToGlobal(frame.topLeft()),
-		frame.size());
-	tracker.backdrop->setCornerRadius(
-		(window->isMaximized() || window->isFullScreen())
-			? 0
-			: st::callRadius);
-	if (tracker.backdrop->geometry() != geometry) {
-		tracker.backdrop->setGeometry(geometry);
-	}
-	if (!tracker.backdrop->isVisible()) {
-		tracker.backdrop->show();
-	}
-	const auto windowHandle = reinterpret_cast<HWND>(window->winId());
-	const auto backdropHandle = reinterpret_cast<HWND>(
-		tracker.backdrop->winId());
-	if (windowHandle && backdropHandle) {
-		SetWindowPos(
-			backdropHandle,
-			windowHandle,
-			0,
-			0,
-			0,
-			0,
-			SWP_NOMOVE
-				| SWP_NOSIZE
-				| SWP_NOACTIVATE
-				| SWP_NOOWNERZORDER
-				| SWP_SHOWWINDOW);
-		auto windowRect = RECT();
-		auto backdropRect = RECT();
-		if (GetWindowRect(windowHandle, &windowRect)
-			&& GetWindowRect(backdropHandle, &backdropRect)) {
-			tracker.insets.left = backdropRect.left - windowRect.left;
-			tracker.insets.top = backdropRect.top - windowRect.top;
-			tracker.insets.right = windowRect.right - backdropRect.right;
-			tracker.insets.bottom = windowRect.bottom - backdropRect.bottom;
-			tracker.insets.valid = true;
-		}
+	auto current = DWORD(WDA_NONE);
+	if (GetWindowDisplayAffinity(entry.hwnd, &current)
+		&& current == entry.appliedAffinity) {
+		SetWindowDisplayAffinity(entry.hwnd, entry.previousAffinity);
 	}
 }
 
-
-
-void DestroyTracker(std::unique_ptr<Tracker> &tracker) {
-	if (!tracker) {
-		return;
-	}
-	RestoreProtection(*tracker);
-	if (tracker->backdrop) {
-		tracker->backdrop->hide();
-		tracker->backdrop.reset();
-	}
-	tracker.reset();
+BOOL CALLBACK EnumWindowsProc(HWND hwnd, LPARAM lParam) {
+	ApplyWindow(*reinterpret_cast<State*>(lParam), hwnd);
+	return TRUE;
 }
 
-void Tick() {
-	auto &state = TrackerState();
+void Refresh(State &state) {
 	if (!state.enabled.current()) {
 		return;
 	}
-	for (auto &tracker : state.trackers) {
-		if (!tracker) {
-			continue;
-		}
-		auto window = tracker->window.data();
-		if (!window) {
-			DestroyTracker(tracker);
-			continue;
-		}
-		if (!window->isVisible() || window->isMinimized()) {
-			HideBackdrop(*tracker);
-			continue;
-		}
-		EnsureProtection(*tracker, window);
-		if (tracker->inSizeMove && tracker->insets.valid) {
-			SyncNativeBackdropGeometry(*tracker);
-		} else {
-			SyncBackdropGeometry(*tracker, window);
-		}
-	}
-	state.trackers.erase(
+	state.entries.erase(
 		std::remove_if(
-			state.trackers.begin(),
-			state.trackers.end(),
-			[](const auto &tracker) { return !tracker; }),
-		state.trackers.end());
+			state.entries.begin(),
+			state.entries.end(),
+			[](const Entry &entry) { return !IsWindow(entry.hwnd); }),
+		state.entries.end());
+	EnumWindows(&EnumWindowsProc, reinterpret_cast<LPARAM>(&state));
 }
 
-void AddTracker(not_null<QWidget*> window) {
+void CALLBACK WinEventProc(
+		HWINEVENTHOOK,
+		DWORD event,
+		HWND hwnd,
+		LONG idObject,
+		LONG idChild,
+		DWORD,
+		DWORD) {
 	auto &state = TrackerState();
-	const auto already = std::any_of(
-		state.trackers.begin(),
-		state.trackers.end(),
-		[&](const auto &tracker) {
-			return tracker && tracker->window.data() == window.get();
-		});
-	if (already) {
+	if (!state.enabled.current()
+		|| !hwnd
+		|| idObject != OBJID_WINDOW
+		|| idChild != CHILDID_SELF) {
 		return;
 	}
-	auto tracker = std::make_unique<Tracker>();
-	tracker->window = window.get();
-	const auto raw = tracker.get();
-	base::install_event_filter(
-		window,
-		[raw](not_null<QEvent*> event) {
-			const auto type = event->type();
-			if (type == QEvent::Hide) {
-				HideBackdrop(*raw);
-			} else if (type == QEvent::Move || type == QEvent::Resize) {
-				const auto window = raw->window.data();
-				if (window
-					&& window->isVisible()
-					&& !window->isMinimized()) {
-					if (raw->insets.valid) {
-						SyncNativeBackdropGeometry(*raw);
-					} else {
-						SyncBackdropGeometry(*raw, window);
-					}
-				} else {
-					HideBackdrop(*raw);
-				}
-			} else if (type == QEvent::Show
-				|| type == QEvent::WindowStateChange
-				|| type == QEvent::ZOrderChange
-				|| type == QEvent::ActivationChange) {
-				const auto window = raw->window.data();
-				if (window
-					&& window->isVisible()
-					&& !window->isMinimized()) {
-					if (raw->inSizeMove
-						&& raw->insets.valid
-						&& type != QEvent::WindowStateChange) {
-						SyncNativeBackdropGeometry(*raw);
-					} else {
-						SyncBackdropGeometry(*raw, window);
-					}
-				} else {
-					HideBackdrop(*raw);
-				}
-			}
-			return base::EventFilterResult::Continue;
-		},
-		tracker->filterLifetime);
-	EnsureNativeFilter(state);
-	state.trackers.push_back(std::move(tracker));
-	const auto added = state.trackers.back().get();
-	const auto addedWindow = added->window.data();
-	if (addedWindow
-		&& addedWindow->isVisible()
-		&& !addedWindow->isMinimized()) {
-		SyncBackdropGeometry(*added, addedWindow);
+	if (event == EVENT_OBJECT_DESTROY) {
+		state.entries.erase(
+			std::remove_if(
+				state.entries.begin(),
+				state.entries.end(),
+				[&](const Entry &entry) { return entry.hwnd == hwnd; }),
+			state.entries.end());
+		return;
 	}
+	ApplyWindow(state, hwnd);
 }
 
-void EnsureTimer() {
-	auto &state = TrackerState();
+void EnsureTimer(State &state) {
 	if (!state.timer) {
 		state.timer = new QTimer(qApp);
-		state.timer->setInterval(kTickInterval);
+		state.timer->setInterval(kScanInterval);
 		QObject::connect(
 			state.timer,
 			&QTimer::timeout,
 			qApp,
-			[] { Tick(); });
+			[] { Refresh(TrackerState()); });
 	}
 	if (!state.timer->isActive()) {
 		state.timer->start();
 	}
 }
 
+void StartTracking(State &state) {
+	if (!state.enabled.current()) {
+		return;
+	}
+	if (!state.hook) {
+		state.hook = SetWinEventHook(
+			EVENT_OBJECT_CREATE,
+			EVENT_OBJECT_SHOW,
+			nullptr,
+			&WinEventProc,
+			GetCurrentProcessId(),
+			0,
+			WINEVENT_OUTOFCONTEXT);
+	}
+	EnsureTimer(state);
+	Refresh(state);
+}
+
+void StopTracking(State &state) {
+	if (state.hook) {
+		UnhookWinEvent(state.hook);
+		state.hook = nullptr;
+	}
+	if (state.timer) {
+		state.timer->stop();
+	}
+	for (const auto &entry : state.entries) {
+		RestoreWindow(entry);
+	}
+	state.entries.clear();
+}
+
 void ApplyEnabledState(bool enabled) {
 	auto &state = TrackerState();
 	if (enabled) {
-		EnsureTimer();
-		for (const auto &window : state.windows) {
-			if (window) {
-				AddTracker(window);
-			}
-		}
+		StartTracking(state);
 	} else {
-		for (auto &tracker : state.trackers) {
-			DestroyTracker(tracker);
-		}
-		state.trackers.clear();
-		if (state.timer) {
-			state.timer->stop();
-		}
-		RemoveNativeFilter(state);
+		StopTracking(state);
 	}
 }
 
@@ -659,8 +324,7 @@ void RegisterWindow(QWidget *window) {
 		state.windows.emplace_back(window);
 	}
 	if (state.enabled.current()) {
-		EnsureTimer();
-		AddTracker(window);
+		StartTracking(state);
 	}
 #else
 	(void)window;
@@ -678,19 +342,8 @@ void UnregisterWindow(QWidget *window) {
 				return !entry || entry.data() == window;
 			}),
 		state.windows.end());
-	for (auto &tracker : state.trackers) {
-		if (tracker && tracker->window.data() == window) {
-			DestroyTracker(tracker);
-		}
-	}
-	state.trackers.erase(
-		std::remove_if(
-			state.trackers.begin(),
-			state.trackers.end(),
-			[](const auto &tracker) { return !tracker; }),
-		state.trackers.end());
-	if (state.windows.empty()) {
-		RemoveNativeFilter(state);
+	if (state.windows.empty() && state.enabled.current()) {
+		StopTracking(state);
 	}
 #else
 	(void)window;
@@ -715,11 +368,11 @@ void AddSettings(Settings::Builder::SectionBuilder &builder) {
 			u"stream"_q,
 			u"discord"_q,
 			u"capture"_q,
-			u"blur"_q,
+			u"hide"_q,
 			u"screen"_q,
 			u"vibegram"_q,
 			u"стрим"_q,
-			u"размытие"_q,
+			u"скрыть"_q,
 		},
 	});
 	builder.addDividerText(rpl::single(Localization::Tr(
