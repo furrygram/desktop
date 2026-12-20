@@ -147,9 +147,12 @@ categories:
 - **Other users' phone numbers** - other users' numbers in their profile,
   contact edit cover, short-info popup, etc., wherever Telegram actually
   displays their phone (contacts or publicly visible profile phone).
-- **Shared contacts** - phone numbers are omitted completely from shared-contact
-  message cards and their vCard details box, and the card does not expose the
-  phone through drag text; this is deliberately independent from other users.
+- **Shared contacts** - phone numbers are omitted from the shared-contact
+  message card (and the name is vertically centered), while clicking the card
+  still opens the contact details menu with each phone item covered by a
+  TG-spoiler; drag text omits the phone while hidden. The card updates live on
+  selection changes without reopening the chat. This category is deliberately
+  independent from other users.
 
 The header row shows the selected count (`Hide phone numbers  0/3`), the master
 toggle selects all three categories when turned on and clears them when turned
@@ -171,17 +174,19 @@ Official hooks (thin, all delegate to `Mod::PhoneSpoiler`):
   `DecoratePhoneNow` for the other user.
 - `boxes/peers/peer_short_info_box.cpp`: short-info phone row uses
   `DecorateSelectedPhoneValue(_type == Self, phoneValue())`.
-- `history/view/media/history_view_contact.cpp`: when
-  `SharedContactPhonesHidden()` is true, `AddContactClickHandler` skips the
-  phone drag text, `VcardBoxFactory` filters out phone vCard items from the
-  displayed rows but still returns a box factory whenever the original vCard
-  has any items (so clicking the contact card still opens the contact menu even
-  if all rows were phones), and `Contact::Contact`'s `addPhone` returns
-  before adding any `_phoneLines`. `Contact::draw()` vertically centers the
-  name line when `_phoneLines` is empty by offsetting it with
-  `(inner.height() - lineHeight) / 2`. When the category is off, the original
-  plain FlatLabel/`Text::String::setText` rendering is unchanged; no
-  shared-contact spoilers are created anymore.
+- `history/view/media/history_view_contact.cpp` + `history_view_contact.h`:
+  when `SharedContactPhonesHidden()` is true, `AddContactClickHandler` skips
+  the phone drag text, the card's `_phoneLines` are ignored by
+  `countOptimalSize()`/`draw()` (and the name line is vertically centered by
+  `(inner.height() - lineHeight) / 2`), while `VcardBoxFactory` still opens
+  the contact details menu for any non-empty vCard and renders phone rows via
+  `label->setMarkedText(DecorateSharedContactPhone(tr::marked(Ui::FormatPhone(value))))`
+  (FlatLabel supplies its own spoiler repaint context). When the category is
+  off, the card layout/phone lines and the contact details menu remain the
+  original plain rendering. `Contact` owns the `SelectionValue()` subscription
+  in `_selectionLifetime` and calls `history()->owner().requestViewResize(_parent)`
+  on shared-contacts visibility changes, so the card updates live without
+  reopening the chat.
 - `history/view/history_view_contact_status.cpp`: own-phone sharing confirmation
   uses `DecoratePhoneNow`.
 

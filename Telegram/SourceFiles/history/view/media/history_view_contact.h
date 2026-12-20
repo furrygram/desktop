@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #pragma once
 
 #include "history/view/media/history_view_media.h"
+#include "rpl/rpl.h"
 #include "ui/userpic_view.h"
 
 class QPainter;
@@ -81,6 +82,7 @@ private:
 
 	Ui::Text::String _nameLine;
 	std::vector<Ui::Text::String> _phoneLines;
+	rpl::lifetime _selectionLifetime;
 
 	Fn<void(not_null<Ui::GenericBox*>)> _vcardBoxFactory;
 

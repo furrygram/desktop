@@ -124,19 +124,10 @@ ClickHandlerPtr AddContactClickHandler(not_null<HistoryItem*> item) {
 
 [[nodiscard]] Fn<void(not_null<Ui::GenericBox*>)> VcardBoxFactory(
 		const Data::SharedContact::VcardItems &vcardItems) {
-	auto visible = vcardItems;
-	const auto hidePhones = Mod::PhoneSpoiler::SharedContactPhonesHidden();
-	if (hidePhones) {
-		visible.erase(
-			ranges::remove_if(visible, [](const auto &item) {
-				return IsPhone(item.type);
-			}),
-			end(visible));
-	}
 	if (vcardItems.empty()) {
 		return nullptr;
 	}
-	return [visible = std::move(visible)](not_null<Ui::GenericBox*> box) {
+	return [=](not_null<Ui::GenericBox*> box) {
 		box->setTitle(tr::lng_contact_details_title());
 		const auto &stL = st::proxyApplyBoxLabel;
 		const auto &stSubL = st::boxDividerLabel;
@@ -151,7 +142,7 @@ ClickHandlerPtr AddContactClickHandler(not_null<HistoryItem*> item) {
 			}
 			return (Ui::FlatLabel*)(nullptr);
 		};
-		for (const auto &item : visible) {
+		for (const auto &item : vcardItems) {
 			const auto type = item.type;
 			const auto &value = item.value;
 			using Type = Data::SharedContact::VcardItemType;
@@ -208,6 +199,11 @@ ClickHandlerPtr AddContactClickHandler(not_null<HistoryItem*> item) {
 				} else if (type == Type::Url) {
 					label->setMarkedText(
 						Ui::Text::Wrapped({ value }, EntityType::Url));
+				} else if (isPhoneType
+						&& Mod::PhoneSpoiler::SharedContactPhonesHidden()) {
+					label->setMarkedText(
+						Mod::PhoneSpoiler::DecorateSharedContactPhone(
+							tr::marked(Ui::FormatPhone(value))));
 				}
 				label->setSelectable(true);
 				using Request = Ui::FlatLabel::ContextMenuRequest;
@@ -283,9 +279,6 @@ Contact::Contact(
 
 	auto seen = base::flat_set<QString>();
 	const auto addPhone = [&](const QString &value) {
-		if (Mod::PhoneSpoiler::SharedContactPhonesHidden()) {
-			return;
-		}
 		const auto number = value.trimmed();
 		auto digits = QString();
 		for (const auto ch : number) {
@@ -307,6 +300,14 @@ Contact::Contact(
 		}
 	}
 	addPhone(data.phoneNumber);
+
+	Mod::PhoneSpoiler::SelectionValue(
+	) | rpl::map([](const Mod::PhoneSpoiler::Logic::Selection &selection) {
+		return selection.sharedContacts;
+	}) | rpl::distinct_until_changed(
+	) | rpl::skip(1) | rpl::on_next([=](bool) {
+		history()->owner().requestViewResize(_parent);
+	}, _selectionLifetime);
 }
 
 Contact::~Contact() {
@@ -401,17 +402,23 @@ QSize Contact::countOptimalSize() {
 	auto maxWidth = _parent->skipBlockWidth();
 	auto minHeight = 0;
 
+	const auto showPhones = !Mod::PhoneSpoiler::SharedContactPhonesHidden();
 	auto textMinHeight = 0;
 	if (!_nameLine.isEmpty()) {
 		accumulate_max(maxWidth, lineLeft + _nameLine.maxWidth());
 		textMinHeight += 1 * lineHeight;
 	}
-	for (const auto &phone : _phoneLines) {
-		accumulate_max(maxWidth, lineLeft + phone.maxWidth());
-		textMinHeight += 1 * lineHeight;
+	if (showPhones) {
+		for (const auto &phone : _phoneLines) {
+			accumulate_max(maxWidth, lineLeft + phone.maxWidth());
+			textMinHeight += 1 * lineHeight;
+		}
 	}
 	minHeight = std::max(
-		textMinHeight + (_phoneLines.empty() ? 0 : 3 * st::lineWidth),
+		textMinHeight
+			+ ((showPhones && !_phoneLines.empty())
+				? 3 * st::lineWidth
+				: 0),
 		st::contactsPhotoSize);
 
 	if (!_buttons.empty()) {
@@ -536,7 +543,8 @@ void Contact::draw(QPainter &p, const PaintContext &context) const {
 	const auto lineHeight = UnitedLineHeight();
 	const auto lineLeft = inner.left() + _pixh + inner.left() - outer.left();
 	const auto lineWidth = rect::right(inner) - lineLeft;
-	if (_phoneLines.empty() && !_nameLine.isEmpty()) {
+	const auto showPhones = !Mod::PhoneSpoiler::SharedContactPhonesHidden();
+	if (!showPhones && !_nameLine.isEmpty()) {
 		tshift += std::max(0, (inner.height() - lineHeight) / 2);
 	}
 
@@ -569,27 +577,29 @@ void Contact::draw(QPainter &p, const PaintContext &context) const {
 	}
 	p.setPen(stm->historyTextFg);
 	tshift += st::lineWidth * 3; // Additional skip.
-	auto selection = toTitleSelection(context.selection);
-	for (const auto &phone : _phoneLines) {
-		const auto endskip = phone.hasSkipBlock()
-			? _parent->skipBlockWidth()
-			: 0;
-		phone.draw(
-			p,
-			{
-				.position = style::rtlpoint(
-					lineLeft,
-					tshift,
-					width() - lineWidth),
-				.availableWidth = lineWidth,
-				.palette = &stm->textPalette,
-				.paused = context.paused,
-				.selection = selection,
-				.elisionLines = 1,
-				.elisionRemoveFromEnd = endskip,
-			});
-		selection = UnshiftItemSelection(selection, phone);
-		tshift += 1 * lineHeight;
+	if (showPhones) {
+		auto selection = toTitleSelection(context.selection);
+		for (const auto &phone : _phoneLines) {
+			const auto endskip = phone.hasSkipBlock()
+				? _parent->skipBlockWidth()
+				: 0;
+			phone.draw(
+				p,
+				{
+					.position = style::rtlpoint(
+						lineLeft,
+						tshift,
+						width() - lineWidth),
+					.availableWidth = lineWidth,
+					.palette = &stm->textPalette,
+					.paused = context.paused,
+					.selection = selection,
+					.elisionLines = 1,
+					.elisionRemoveFromEnd = endskip,
+				});
+			selection = UnshiftItemSelection(selection, phone);
+			tshift += 1 * lineHeight;
+		}
 	}
 
 	if (!_buttons.empty()) {

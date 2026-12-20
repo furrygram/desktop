@@ -191,6 +191,12 @@ bool SharedContactPhonesHidden() {
 	return CurrentSelection().sharedContacts;
 }
 
+TextWithEntities DecorateSharedContactPhone(TextWithEntities text) {
+	return SharedContactPhonesHidden()
+		? SpoilPhoneDigits(std::move(text))
+		: text;
+}
+
 void DecoratePhoneTitle(
 		not_null<Ui::FlatLabel*> label,
 		not_null<UserData*> user,
