@@ -266,7 +266,6 @@ void AddSettings(SectionBuilder &builder) {
 			.widget = std::move(layout),
 			.margin = style::margins(),
 			.align = style::al_top,
-			.highlight = { .radius = st::boxRadius },
 		};
 	}, [] {
 		return SearchEntry{
