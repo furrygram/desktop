@@ -26,6 +26,8 @@ enum class String {
 	VibeGramSettingsEntry,
 	VibeGramDescription,
 	Categories,
+	CategoryNotSorted,
+	CategoryStreamerMode,
 	ApproximateLastSeen,
 	Links,
 	Soon,

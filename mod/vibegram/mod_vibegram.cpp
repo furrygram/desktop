@@ -158,7 +158,7 @@ void BuildCategories(SectionBuilder &builder) {
 	builder.addSkip();
 
 	builder.addSubsectionTitle(rpl::single(
-		Localization::Tr(Localization::String::Categories)));
+		Localization::Tr(Localization::String::CategoryNotSorted)));
 
 	builder.addButton({
 		.id = u"vibegram/approximate_last_seen"_q,
@@ -179,6 +179,9 @@ void BuildCategories(SectionBuilder &builder) {
 		},
 	});
 
+	builder.addSkip();
+	builder.addSubsectionTitle(rpl::single(
+		Localization::Tr(Localization::String::CategoryStreamerMode)));
 	Mod::PhoneSpoiler::AddSettings(builder);
 	Mod::UsernameSpoiler::AddSettings(builder);
 	Mod::ProfileId::AddSettings(builder);
