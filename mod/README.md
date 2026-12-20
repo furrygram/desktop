@@ -21,6 +21,9 @@ constants and tests stay here.
   messages (circles) and voice messages, plus the localized Burn/«Сжечь»
   context-menu action (`mod_ttlmedia_logic` is pure C++, `mod_ttlmedia` is
   the Qt/tdesktop adapter and embedded ru/en localization).
+- `updates/` - always-on blocking of the official Telegram Desktop updater:
+  `Mod::Updates::Disabled()` returns true, so update UI is never shown and
+  the client never downloads or installs an official update.
 - `tests/` - standalone module tests.
 - `CMakeLists.txt` — builds the modules, links them into `Telegram` and
   registers the tests.
@@ -256,6 +259,24 @@ Official hooks (thin, all delegate to `Mod::UsernameSpoiler`):
 The pure selection logic lives in
 `usernamespoiler/mod_username_spoiler_logic.{h,cpp}` and is tested without Qt
 in `tests/test_username_spoiler.cpp`.
+
+## Updates module
+
+`updates/` keeps VibeGram from being replaced by the official Telegram
+Desktop build. `Mod::Updates::Disabled()` always returns `true`, and the
+hook in `core/update_checker.cpp` makes `Core::UpdaterDisabled()` return
+`true` regardless of the compile-time option. As a result:
+
+- the left-column «Update Telegram» button in `dialogs/dialogs_widget.cpp`
+  is never created (its `checkUpdateStatus` is guarded by
+  `!Core::UpdaterDisabled()`);
+- `UpdateChecker` is not started from the main widget, sandbox, settings or
+  intro, and the Settings update section is hidden (`HasUpdate()` is false);
+- `Core::Restart()` does not set the update-restart flag, and the launcher
+  does not run the updater to install a downloaded package.
+
+The build script additionally passes `-DDESKTOP_APP_DISABLE_AUTOUPDATE=ON`,
+so the updater target is not built at all. No settings toggle exists.
 
 ## Self-destructing media module
 
