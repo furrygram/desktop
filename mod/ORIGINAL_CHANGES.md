@@ -680,8 +680,11 @@ Audit log of changes made to official Telegram Desktop source files.
 ### 48. Telegram/SourceFiles/data/data_session.cpp
 - Change: added include "mod/msghistory/mod_msg_history.h"; in
   Session::updateEditedMessage() the regular-message branch calls
-  Mod::MessageHistory::BeforeEdit(existing, data) before applyEdition(); in
-  Session::checkTTLs() expired TTL entries are erased and expired items are
+  Mod::MessageHistory::BeforeEdit(existing, data) before applyEdition();
+  BeforeEdit() snapshots the old version only when text/entities or edit date
+  actually changed or edit date is unavailable, and skips pending local
+  edits/handled edit dates so the already shown version is not stored again;
+  in Session::checkTTLs() expired TTL entries are erased and expired items are
   filtered through Mod::MessageHistory::KeepDeletedMessage() before destroy;
   Session::processMessagesDeleted() and
   Session::processNonChannelMessagesDeleted() filter toDestroy through the
@@ -691,7 +694,7 @@ Audit log of changes made to official Telegram Desktop source files.
   module skip new saves when its toggle is off.
 - Verification: edit and delete messages with Settings toggles on/off; inspect
   tdata/vibedata.db and tdata/vibedata_files, toggle off/on and reopen history.
-- Introduced in commit: 68d64c3de1
+- Introduced in commit: 68d64c3de1 (dedupe fixes: c4f4df2373)
 
 ### 49. Telegram/SourceFiles/history/view/history_view_bottom_info.h, history_view_bottom_info.cpp
 - Change: added BottomInfo::Data::Flag::CustomDeleted; included
@@ -746,9 +749,12 @@ Audit log of changes made to official Telegram Desktop source files.
   History item. Right-click a kept deleted message in chat and a deleted item
   in the "Удалённые сообщения" screen; the non-clickable restriction block
   appears at the bottom (also in mod/msghistory/history_inner.cpp's
-  showContextMenu(), which calls HistoryView::AddSelectRestrictionAction()
-  after AddEmojiPacksAction()).
-- Introduced in commit: 68d64c3de1
+  showContextMenu() for the deleted-messages view, which calls
+  HistoryView::AddSelectRestrictionAction() after AddEmojiPacksAction(); the
+  edit-history view intentionally uses AyuGram's simplified menu without the
+  extra reply/forward/delete/select/emoji/restriction actions).
+- Introduced in commit: 68d64c3de1 (edit-history menu and revision list:
+  c4f4df2373)
 
 ### 53. Telegram/SourceFiles/window/window_peer_menu.cpp
 - Change: included "mod/msghistory/mod_msg_history.h"; FillDialogsEntryMenu()
@@ -761,6 +767,18 @@ Audit log of changes made to official Telegram Desktop source files.
   actions appear; Deleted opens the saved deleted list, Clear Deleted asks for
   confirmation and clears the list.
 - Introduced in commit: 68d64c3de1
+
+### 54. Telegram/SourceFiles/api/api_sending.cpp
+- Change: included "mod/msghistory/mod_msg_history.h"; in
+  AddConfirmedLocalPlaceholder() before local.itemToEdit->applyEdition()
+  call Mod::MessageHistory::BeforeLocalEdit(local.itemToEdit).
+- Purpose: snapshot the previous version before the local media-edit
+  placeholder replaces the message, and mark that local edit so the server
+  echo does not save the already shown new version as another revision.
+- Verification: edit a media message's media/caption; open History; only the
+  previous saved version is listed (the current version shown in chat is not
+  duplicated).
+- Introduced in commit: c4f4df2373
 
 ## Custom code location
 

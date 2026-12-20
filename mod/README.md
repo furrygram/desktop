@@ -78,18 +78,22 @@ constants and tests stay here.
   Deleted Mark / Edited Mark (editable with reset), Translucent Deleted
   Messages. Saving toggles only gate new records; previously saved records
   remain and appear again after re-enabling. Deleted messages are kept inline
-  when saving is enabled; edited/deleted history opens a chat-style section
-  with date separators, reply/copy context menu, and saved deletion screen
-  from the chat three-dot menu. The history/deleted section and message items
-  are ported from AyuGram (`history_section`, `history_inner`, `history_item`)
-  and use Telegram's normal message rendering, reply/copy context menu, and
-  the AyuGram "Обычная пересылка запрещена." restriction block for deleted
-  messages. Icons use AyuGram's clipboard, pencil and trash-bin PNGs compiled
-  into `mod_msg_history_icons.cpp`; message menu History action sits after
-  Copy before Forward/Delete per AyuGram. `mod_msg_history_logic` is pure C++,
-  `mod_msg_history_store` handles `tdata/vibedata.db`, `history_section` /
-  `history_inner` / `history_item` the section, and `mod_msg_history` the
-  Qt/tdesktop adapter.
+  when saving is enabled; the edit history lists only saved previous versions
+  (the current version already shown in chat is not appended), while the
+  deleted screen opens from the chat three-dot menu. The history/deleted
+  section and message items are ported from AyuGram (`history_section`,
+  `history_inner`, `history_item`) and use Telegram's normal message rendering.
+  In edit history the context menu follows AyuGram's simplified message menu
+  (Copy text for a regular message, media/link actions where applicable);
+  deleted messages keep reply/copy actions and the AyuGram
+  "Обычная пересылка запрещена." restriction block in the chat/saved deletion
+  view. Local media edits snapshot the previous version and the server echo
+  skips duplicate saving. Icons use AyuGram's clipboard, pencil and trash-bin
+  PNGs compiled into `mod_msg_history_icons.cpp`; message menu History action
+  sits after Copy before Forward/Delete per AyuGram. `mod_msg_history_logic`
+  is pure C++, `mod_msg_history_store` handles `tdata/vibedata.db`,
+  `history_section` / `history_inner` / `history_item` the section, and
+  `mod_msg_history` the Qt/tdesktop adapter.
 - `tests/` - standalone module tests.
 - `CMakeLists.txt` — builds the modules, links them into `Telegram` and
   registers the tests.
