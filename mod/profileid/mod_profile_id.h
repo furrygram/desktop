@@ -31,6 +31,7 @@ void SetState(Logic::State state);
 [[nodiscard]] QString SettingsControlId();
 [[nodiscard]] bool LegacyBelowAboutEnabled();
 
-void AddSettings(Settings::Builder::SectionBuilder &builder);
+void AddDisplaySettings(Settings::Builder::SectionBuilder &builder);
+void AddMaskingSettings(Settings::Builder::SectionBuilder &builder);
 
 } // namespace Mod::ProfileId

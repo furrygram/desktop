@@ -8,7 +8,6 @@ It is kept outside the official Telegram source tree.
 #include "settings/settings_builder.h"
 #include "ui/boxes/single_choice_box.h"
 #include "ui/layers/generic_box.h"
-#include "ui/widgets/checkbox.h"
 #include "window/window_session_controller.h"
 
 #include "styles/style_settings.h"
@@ -21,10 +20,6 @@ namespace Mod::ProfileId {
 namespace {
 
 using namespace Settings::Builder;
-
-[[nodiscard]] QString Title() {
-	return Localization::Tr(Localization::String::ShowDialogId);
-}
 
 [[nodiscard]] QString ModeLabel(Logic::Mode mode) {
 	using Localization::String;
@@ -41,11 +36,12 @@ using namespace Settings::Builder;
 
 } // namespace
 
-void AddSettings(SectionBuilder &builder) {
+void AddDisplaySettings(SectionBuilder &builder) {
 	const auto controller = builder.controller();
+	const auto title = Localization::Tr(Localization::String::ShowDialogId);
 	builder.addButton({
 		.id = SettingsControlId(),
-		.title = rpl::single(Title()),
+		.title = rpl::single(title),
 		.st = &st::settingsButtonNoIcon,
 		.label = StateValue() | rpl::map([](const Logic::State &state) {
 			return ModeLabel(state.mode);
@@ -61,7 +57,7 @@ void AddSettings(SectionBuilder &builder) {
 			};
 			controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 				SingleChoiceBox(box, {
-					.title = rpl::single(Title()),
+					.title = rpl::single(title),
 					.options = options,
 					.initialSelection = int(CurrentState().mode),
 					.callback = [](int index) {
@@ -79,44 +75,37 @@ void AddSettings(SectionBuilder &builder) {
 			u"peer"_q,
 			u"bot"_q,
 			u"telegram"_q,
-			u"spoiler"_q,
 			u"vibegram"_q,
 			u"диалог"_q,
-			u"спойлер"_q,
 		},
 	});
+}
 
-	const auto spoiler = builder.addCheckbox({
-		.id = u"vibegram/show_profile_id_spoiler"_q,
+void AddMaskingSettings(SectionBuilder &builder) {
+	builder.addButton({
+		.id = u"vibegram/mask_profile_id"_q,
 		.title = rpl::single(
-			Localization::Tr(Localization::String::Spoiler)),
-		.checked = CurrentState().spoiler,
+			Localization::Tr(Localization::String::DialogIdLabel)),
+		.st = &st::settingsButtonNoIcon,
+		.toggled = StateValue() | rpl::map([](const Logic::State &state) {
+			return state.spoiler;
+		}),
+		.onClick = [] {
+			auto state = CurrentState();
+			state.spoiler = !state.spoiler;
+			SetState(state);
+		},
 		.keywords = {
-			u"spoiler"_q,
-			u"profile"_q,
 			u"id"_q,
+			u"dialog"_q,
+			u"spoiler"_q,
+			u"mask"_q,
+			u"hide"_q,
 			u"vibegram"_q,
+			u"маскировка"_q,
 			u"спойлер"_q,
 		},
-		.shown = StateValue() | rpl::map([](const Logic::State &state) {
-			return state.mode != Logic::Mode::Hidden;
-		}),
 	});
-	if (spoiler) {
-		spoiler->checkedChanges() | rpl::on_next([=](bool checked) {
-			auto state = CurrentState();
-			if (state.spoiler == checked) {
-				return;
-			}
-			state.spoiler = checked;
-			SetState(state);
-		}, spoiler->lifetime());
-		StateValue() | rpl::on_next([=](const Logic::State &state) {
-			spoiler->setChecked(
-				state.spoiler,
-				Ui::Checkbox::NotifyAboutChange::DontNotify);
-		}, spoiler->lifetime());
-	}
 }
 
 } // namespace Mod::ProfileId

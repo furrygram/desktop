@@ -177,6 +177,7 @@ void BuildApproximateLastSeen(SectionBuilder &builder) {
 void BuildNotSortedContent(SectionBuilder &builder) {
 	builder.addSkip();
 	BuildApproximateLastSeen(builder);
+	Mod::ProfileId::AddDisplaySettings(builder);
 	builder.addSkip();
 }
 
@@ -186,7 +187,7 @@ void BuildStreamerModeContent(SectionBuilder &builder) {
 		Localization::Tr(Localization::String::MaskingTitle)));
 	Mod::PhoneSpoiler::AddSettings(builder);
 	Mod::UsernameSpoiler::AddSettings(builder);
-	Mod::ProfileId::AddSettings(builder);
+	Mod::ProfileId::AddMaskingSettings(builder);
 	builder.addSkip();
 }
 
@@ -405,6 +406,10 @@ Settings::Type StreamerModeSettingsId() {
 
 Settings::Type SettingsSectionId() {
 	return VibeGramSection::Id();
+}
+
+Settings::Type NotSortedSectionId() {
+	return NotSortedSettingsId();
 }
 
 bool IsOwnSettingsSection(const Settings::Type &type) {

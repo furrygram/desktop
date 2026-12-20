@@ -298,7 +298,7 @@ OptionRow AddOption(
 		button->addClickHandler([=] {
 			controller->setHighlightControlId(
 				Mod::ProfileId::SettingsControlId());
-			controller->showSettings(Mod::VibeGram::SettingsSectionId());
+			controller->showSettings(Mod::VibeGram::NotSortedSectionId());
 			window->activate();
 		});
 	} else {
