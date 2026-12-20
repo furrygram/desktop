@@ -17,10 +17,8 @@ It is kept outside the official Telegram source tree.
 #include <QtCore/QFile>
 #include <QtCore/QPointer>
 #include <QtCore/QTimer>
-#include <QtGui/QImage>
 #include <QtGui/QPainter>
 #include <QtGui/QPainterPath>
-#include <QtGui/QPixmap>
 #include <QtGui/QRegion>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QWidget>
@@ -97,11 +95,6 @@ public:
 		setFocusPolicy(Qt::NoFocus);
 	}
 
-	void setBlurred(QImage image) {
-		_image = std::move(image);
-		update();
-	}
-
 	void setCornerRadius(int radius) {
 		if (_radius == radius) {
 			return;
@@ -118,12 +111,7 @@ protected:
 
 	void paintEvent(QPaintEvent *) override {
 		auto p = QPainter(this);
-		if (_image.isNull()) {
-			p.fillRect(rect(), QColor(24, 26, 30));
-			return;
-		}
-		p.setRenderHint(QPainter::SmoothPixmapTransform, true);
-		p.drawImage(rect(), _image);
+		p.fillRect(rect(), Qt::black);
 	}
 
 private:
@@ -137,7 +125,6 @@ private:
 		setMask(QRegion(path.toFillPolygon().toPolygon()));
 	}
 
-	QImage _image;
 	int _radius = 0;
 };
 
@@ -163,23 +150,6 @@ struct State {
 [[nodiscard]] State &TrackerState() {
 	static auto result = new State();
 	return *result;
-}
-
-[[nodiscard]] QImage BlurImage(const QImage &source) {
-	if (source.isNull() || source.width() < 8 || source.height() < 8) {
-		return source;
-	}
-	const auto smallWidth = std::max(8, source.width() / 24);
-	const auto smallHeight = std::max(8, source.height() / 24);
-	const auto small = source.scaled(
-		smallWidth,
-		smallHeight,
-		Qt::IgnoreAspectRatio,
-		Qt::SmoothTransformation);
-	return small.scaled(
-		source.size(),
-		Qt::IgnoreAspectRatio,
-		Qt::SmoothTransformation);
 }
 
 void RestoreProtection(Tracker &tracker) {
@@ -285,24 +255,7 @@ void SyncBackdropGeometry(Tracker &tracker, QWidget *window) {
 	}
 }
 
-void RefreshBackdropImage(Tracker &tracker, QWidget *window) {
-	if (!tracker.backdrop) {
-		return;
-	}
-	const auto frame = VisibleFrame(window);
-	if (frame.isEmpty()) {
-		return;
-	}
-	const auto snapshot = window->grab(frame);
-	if (!snapshot.isNull()) {
-		tracker.backdrop->setBlurred(BlurImage(snapshot.toImage()));
-	}
-}
 
-void UpdateBackdrop(Tracker &tracker, QWidget *window) {
-	SyncBackdropGeometry(tracker, window);
-	RefreshBackdropImage(tracker, window);
-}
 
 void DestroyTracker(std::unique_ptr<Tracker> &tracker) {
 	if (!tracker) {
@@ -334,7 +287,7 @@ void Tick() {
 			HideBackdrop(*tracker);
 			continue;
 		}
-		UpdateBackdrop(*tracker, window);
+		SyncBackdropGeometry(*tracker, window);
 	}
 	state.trackers.erase(
 		std::remove_if(
