@@ -10,10 +10,8 @@ It is kept outside the official Telegram source tree.
 
 namespace {
 
-using Mod::IdLookup::Logic::ApiUserUrl;
 using Mod::IdLookup::Logic::FindUserIdSpans;
 using Mod::IdLookup::Logic::IdSpan;
-using Mod::IdLookup::Logic::ResolvedUserMatches;
 
 int Failures = 0;
 
@@ -62,13 +60,6 @@ int main() {
 		{ 23, 5, 55555ULL },
 	}, "two ids in punctuation");
 	ExpectSpans(u"date 20.12.2026 and 12345", { { 20, 5, 12345ULL } }, "date ignored, short id allowed");
-
-	Expect(ApiUserUrl("https://vibegram.tsf.sh/api/v1", 42) == "https://vibegram.tsf.sh/api/v1/user/42", "api url");
-	Expect(ApiUserUrl("https://vibegram.tsf.sh/api/v1/", 42) == "https://vibegram.tsf.sh/api/v1/user/42", "api url trailing slash");
-	Expect(ApiUserUrl("", 42).empty(), "api url empty base");
-	Expect(ResolvedUserMatches(42, 42), "resolved id matches");
-	Expect(!ResolvedUserMatches(42, 43), "resolved id mismatch");
-	Expect(!ResolvedUserMatches(0, 0), "zero id never matches");
 
 	if (Failures) {
 		std::cerr << Failures << " failure(s)\n";

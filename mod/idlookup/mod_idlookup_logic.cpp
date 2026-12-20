@@ -129,21 +129,4 @@ std::vector<IdSpan> FindUserIdSpans(std::u16string_view text) {
 	return result;
 }
 
-std::string ApiUserUrl(std::string_view baseUrl, std::uint64_t id) {
-	auto base = std::string(baseUrl);
-	while (!base.empty() && base.back() == '/') {
-		base.pop_back();
-	}
-	if (base.empty()) {
-		return {};
-	}
-	return base + "/user/" + std::to_string(id);
-}
-
-bool ResolvedUserMatches(
-		std::uint64_t requestedId,
-		std::uint64_t resolvedId) {
-	return requestedId != 0 && resolvedId == requestedId;
-}
-
 } // namespace Mod::IdLookup::Logic

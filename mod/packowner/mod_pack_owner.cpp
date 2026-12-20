@@ -4,10 +4,10 @@ It is kept outside the official Telegram source tree.
 */
 #include "mod/packowner/mod_pack_owner.h"
 
-#include "mod/idlookup/mod_idlookup.h"
 #include "mod/localization/mod_localization.h"
 #include "mod/packowner/mod_pack_owner_logic.h"
 #include "mod/profileid/mod_profile_id.h"
+#include "mod/userlookup/mod_user_lookup.h"
 
 #include "base/weak_ptr.h"
 #include "chat_helpers/compose/compose_show.h"
@@ -64,16 +64,16 @@ void AddMenuActions(
 				if (!strong) {
 					return;
 				}
-				IdLookup::ResolveUserById(
+				UserLookup::ResolveUserById(
 					strong,
 					ownerId,
-					[=](IdLookup::LookupResult result,
+					[=](UserLookup::LookupResult result,
 						UserData *user) {
 						const auto strongNow = weak.get();
 						if (!strongNow) {
 							return;
 						}
-						if (result == IdLookup::LookupResult::Found && user) {
+						if (result == UserLookup::LookupResult::Found && user) {
 							ShowOwnerProfile(strongNow, show, user);
 						} else {
 							CopyId(show, ownerId);

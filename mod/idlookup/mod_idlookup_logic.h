@@ -5,7 +5,6 @@ It is kept outside the official Telegram source tree.
 #pragma once
 
 #include <cstdint>
-#include <string>
 #include <string_view>
 #include <vector>
 
@@ -23,9 +22,5 @@ struct IdSpan {
 };
 
 [[nodiscard]] std::vector<IdSpan> FindUserIdSpans(std::u16string_view text);
-[[nodiscard]] std::string ApiUserUrl(std::string_view baseUrl, std::uint64_t id);
-[[nodiscard]] bool ResolvedUserMatches(
-	std::uint64_t requestedId,
-	std::uint64_t resolvedId);
 
 } // namespace Mod::IdLookup::Logic
