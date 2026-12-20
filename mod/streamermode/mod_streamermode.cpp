@@ -18,6 +18,8 @@ It is kept outside the official Telegram source tree.
 #include "styles/style_widgets.h"
 #include "styles/style_window.h"
 
+#include <QtCore/QAbstractNativeEventFilter>
+#include <QtCore/QByteArray>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
 #include <QtCore/QPointer>
@@ -133,6 +135,14 @@ private:
 	int _radius = 0;
 };
 
+struct FrameInsets {
+	int left = 0;
+	int top = 0;
+	int right = 0;
+	int bottom = 0;
+	bool valid = false;
+};
+
 struct Tracker {
 	QPointer<QWidget> window;
 	HWND hwnd = nullptr;
@@ -140,6 +150,17 @@ struct Tracker {
 	bool protectedWindow = false;
 	std::unique_ptr<BlurBackdrop> backdrop;
 	rpl::lifetime filterLifetime;
+	FrameInsets insets;
+	bool inSizeMove = false;
+	bool positioning = false;
+};
+
+class NativeFilter final : public QAbstractNativeEventFilter {
+public:
+	bool nativeEventFilter(
+		const QByteArray &eventType,
+		void *message,
+		qintptr *) override;
 };
 
 struct State {
@@ -150,11 +171,26 @@ struct State {
 	std::vector<QPointer<QWidget>> windows;
 	std::vector<std::unique_ptr<Tracker>> trackers;
 	QTimer *timer = nullptr;
+	std::unique_ptr<NativeFilter> nativeFilter;
 };
 
 [[nodiscard]] State &TrackerState() {
 	static auto result = new State();
 	return *result;
+}
+
+void EnsureNativeFilter(State &state) {
+	if (!state.nativeFilter) {
+		state.nativeFilter = std::make_unique<NativeFilter>();
+		qApp->installNativeEventFilter(state.nativeFilter.get());
+	}
+}
+
+void RemoveNativeFilter(State &state) {
+	if (state.nativeFilter) {
+		qApp->removeNativeEventFilter(state.nativeFilter.get());
+		state.nativeFilter.reset();
+	}
 }
 
 void RestoreProtection(Tracker &tracker) {
@@ -219,6 +255,143 @@ void HideBackdrop(Tracker &tracker) {
 	}
 }
 
+[[nodiscard]] HWND BackdropHandle(const Tracker &tracker) {
+	return tracker.backdrop
+		? reinterpret_cast<HWND>(tracker.backdrop->winId())
+		: nullptr;
+}
+
+void ApplyBackdropRect(
+		Tracker &tracker,
+		HWND windowHandle,
+		HWND backdropHandle,
+		const RECT &windowRect) {
+	if (!tracker.insets.valid) {
+		return;
+	}
+	const auto width = (windowRect.right - windowRect.left)
+		- tracker.insets.left
+		- tracker.insets.right;
+	const auto height = (windowRect.bottom - windowRect.top)
+		- tracker.insets.top
+		- tracker.insets.bottom;
+	if (width <= 0 || height <= 0) {
+		return;
+	}
+	const auto x = windowRect.left + tracker.insets.left;
+	const auto y = windowRect.top + tracker.insets.top;
+	auto current = RECT();
+	if (GetWindowRect(backdropHandle, &current)
+		&& current.left == x
+		&& current.top == y
+		&& current.right == x + width
+		&& current.bottom == y + height) {
+		return;
+	}
+	tracker.positioning = true;
+	SetWindowPos(
+		backdropHandle,
+		windowHandle,
+		x,
+		y,
+		width,
+		height,
+		SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+	tracker.positioning = false;
+}
+
+void SyncNativeBackdropGeometry(Tracker &tracker) {
+	if (tracker.positioning || !tracker.hwnd || !tracker.insets.valid) {
+		return;
+	}
+	const auto backdropHandle = BackdropHandle(tracker);
+	if (!backdropHandle) {
+		return;
+	}
+	auto windowRect = RECT();
+	if (!GetWindowRect(tracker.hwnd, &windowRect)) {
+		return;
+	}
+	ApplyBackdropRect(
+		tracker,
+		tracker.hwnd,
+		backdropHandle,
+		windowRect);
+}
+
+void HandleNativeMessage(const MSG &msg) {
+	auto &state = TrackerState();
+	if (!state.enabled.current() || !msg.hwnd) {
+		return;
+	}
+	for (auto &tracker : state.trackers) {
+		if (!tracker || tracker->hwnd != msg.hwnd) {
+			continue;
+		}
+		if (msg.message == WM_ENTERSIZEMOVE) {
+			tracker->inSizeMove = true;
+			return;
+		} else if (msg.message == WM_EXITSIZEMOVE) {
+			tracker->inSizeMove = false;
+			return;
+		}
+		if (tracker->positioning
+			|| !tracker->backdrop
+			|| !tracker->insets.valid
+			|| IsIconic(msg.hwnd)) {
+			return;
+		}
+		const auto backdropHandle = BackdropHandle(*tracker);
+		if (!backdropHandle) {
+			return;
+		}
+		if (msg.message == WM_WINDOWPOSCHANGING
+			|| msg.message == WM_WINDOWPOSCHANGED) {
+			const auto pos = reinterpret_cast<const WINDOWPOS*>(msg.lParam);
+			if (!pos) {
+				return;
+			}
+			auto rect = RECT();
+			if (!GetWindowRect(msg.hwnd, &rect)) {
+				return;
+			}
+			auto width = rect.right - rect.left;
+			auto height = rect.bottom - rect.top;
+			if (!(pos->flags & SWP_NOSIZE)) {
+				width = pos->cx;
+				height = pos->cy;
+			}
+			if (!(pos->flags & SWP_NOMOVE)) {
+				rect.left = pos->x;
+				rect.top = pos->y;
+			}
+			rect.right = rect.left + width;
+			rect.bottom = rect.top + height;
+			ApplyBackdropRect(
+				*tracker,
+				msg.hwnd,
+				backdropHandle,
+				rect);
+		} else if (msg.message == WM_MOVE || msg.message == WM_SIZE) {
+			SyncNativeBackdropGeometry(*tracker);
+		}
+		return;
+	}
+}
+
+bool NativeFilter::nativeEventFilter(
+		const QByteArray &eventType,
+		void *message,
+		qintptr *) {
+	if (eventType == "windows_generic_MSG") {
+		const auto msg = static_cast<const MSG*>(message);
+		if (msg) {
+			HandleNativeMessage(*msg);
+		}
+	}
+	return false;
+}
+
 void SyncBackdropGeometry(Tracker &tracker, QWidget *window) {
 	EnsureProtection(tracker, window);
 	if (!tracker.backdrop) {
@@ -257,6 +430,16 @@ void SyncBackdropGeometry(Tracker &tracker, QWidget *window) {
 				| SWP_NOACTIVATE
 				| SWP_NOOWNERZORDER
 				| SWP_SHOWWINDOW);
+		auto windowRect = RECT();
+		auto backdropRect = RECT();
+		if (GetWindowRect(windowHandle, &windowRect)
+			&& GetWindowRect(backdropHandle, &backdropRect)) {
+			tracker.insets.left = backdropRect.left - windowRect.left;
+			tracker.insets.top = backdropRect.top - windowRect.top;
+			tracker.insets.right = windowRect.right - backdropRect.right;
+			tracker.insets.bottom = windowRect.bottom - backdropRect.bottom;
+			tracker.insets.valid = true;
+		}
 	}
 }
 
@@ -292,7 +475,12 @@ void Tick() {
 			HideBackdrop(*tracker);
 			continue;
 		}
-		SyncBackdropGeometry(*tracker, window);
+		EnsureProtection(*tracker, window);
+		if (tracker->inSizeMove && tracker->insets.valid) {
+			SyncNativeBackdropGeometry(*tracker);
+		} else {
+			SyncBackdropGeometry(*tracker, window);
+		}
 	}
 	state.trackers.erase(
 		std::remove_if(
@@ -322,9 +510,20 @@ void AddTracker(not_null<QWidget*> window) {
 			const auto type = event->type();
 			if (type == QEvent::Hide) {
 				HideBackdrop(*raw);
-			} else if (type == QEvent::Move
-				|| type == QEvent::Resize
-				|| type == QEvent::Show
+			} else if (type == QEvent::Move || type == QEvent::Resize) {
+				const auto window = raw->window.data();
+				if (window
+					&& window->isVisible()
+					&& !window->isMinimized()) {
+					if (raw->insets.valid) {
+						SyncNativeBackdropGeometry(*raw);
+					} else {
+						SyncBackdropGeometry(*raw, window);
+					}
+				} else {
+					HideBackdrop(*raw);
+				}
+			} else if (type == QEvent::Show
 				|| type == QEvent::WindowStateChange
 				|| type == QEvent::ZOrderChange
 				|| type == QEvent::ActivationChange) {
@@ -332,7 +531,13 @@ void AddTracker(not_null<QWidget*> window) {
 				if (window
 					&& window->isVisible()
 					&& !window->isMinimized()) {
-					SyncBackdropGeometry(*raw, window);
+					if (raw->inSizeMove
+						&& raw->insets.valid
+						&& type != QEvent::WindowStateChange) {
+						SyncNativeBackdropGeometry(*raw);
+					} else {
+						SyncBackdropGeometry(*raw, window);
+					}
 				} else {
 					HideBackdrop(*raw);
 				}
@@ -340,7 +545,15 @@ void AddTracker(not_null<QWidget*> window) {
 			return base::EventFilterResult::Continue;
 		},
 		tracker->filterLifetime);
+	EnsureNativeFilter(state);
 	state.trackers.push_back(std::move(tracker));
+	const auto added = state.trackers.back().get();
+	const auto addedWindow = added->window.data();
+	if (addedWindow
+		&& addedWindow->isVisible()
+		&& !addedWindow->isMinimized()) {
+		SyncBackdropGeometry(*added, addedWindow);
+	}
 }
 
 void EnsureTimer() {
@@ -376,6 +589,7 @@ void ApplyEnabledState(bool enabled) {
 		if (state.timer) {
 			state.timer->stop();
 		}
+		RemoveNativeFilter(state);
 	}
 }
 
@@ -475,6 +689,9 @@ void UnregisterWindow(QWidget *window) {
 			state.trackers.end(),
 			[](const auto &tracker) { return !tracker; }),
 		state.trackers.end());
+	if (state.windows.empty()) {
+		RemoveNativeFilter(state);
+	}
 #else
 	(void)window;
 #endif
