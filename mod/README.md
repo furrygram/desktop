@@ -173,10 +173,14 @@ Official hooks (thin, all delegate to `Mod::PhoneSpoiler`):
   `DecorateSelectedPhoneValue(_type == Self, phoneValue())`.
 - `history/view/media/history_view_contact.cpp`: when
   `SharedContactPhonesHidden()` is true, `AddContactClickHandler` skips the
-  phone drag text, `VcardBoxFactory` filters out phone vCard items (returning
-  `nullptr` if nothing else remains), and `Contact::Contact`'s `addPhone`
-  returns before adding any `_phoneLines`. When the category is off, the
-  original plain FlatLabel/`Text::String::setText` rendering is unchanged; no
+  phone drag text, `VcardBoxFactory` filters out phone vCard items from the
+  displayed rows but still returns a box factory whenever the original vCard
+  has any items (so clicking the contact card still opens the contact menu even
+  if all rows were phones), and `Contact::Contact`'s `addPhone` returns
+  before adding any `_phoneLines`. `Contact::draw()` vertically centers the
+  name line when `_phoneLines` is empty by offsetting it with
+  `(inner.height() - lineHeight) / 2`. When the category is off, the original
+  plain FlatLabel/`Text::String::setText` rendering is unchanged; no
   shared-contact spoilers are created anymore.
 - `history/view/history_view_contact_status.cpp`: own-phone sharing confirmation
   uses `DecoratePhoneNow`.

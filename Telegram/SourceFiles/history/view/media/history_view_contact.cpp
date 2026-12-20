@@ -133,7 +133,7 @@ ClickHandlerPtr AddContactClickHandler(not_null<HistoryItem*> item) {
 			}),
 			end(visible));
 	}
-	if (visible.empty()) {
+	if (vcardItems.empty()) {
 		return nullptr;
 	}
 	return [visible = std::move(visible)](not_null<Ui::GenericBox*> box) {
@@ -536,6 +536,9 @@ void Contact::draw(QPainter &p, const PaintContext &context) const {
 	const auto lineHeight = UnitedLineHeight();
 	const auto lineLeft = inner.left() + _pixh + inner.left() - outer.left();
 	const auto lineWidth = rect::right(inner) - lineLeft;
+	if (_phoneLines.empty() && !_nameLine.isEmpty()) {
+		tshift += std::max(0, (inner.height() - lineHeight) / 2);
+	}
 
 	{
 		p.setPen(cache->icon);
