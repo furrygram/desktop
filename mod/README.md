@@ -568,7 +568,12 @@ from this table; no official language resources are modified.
   geometry and z-order are updated synchronously from a window event filter on
   move/resize/show/hide/state changes, with a 200 ms geometry safety tick;
 - when disabled, hidden, minimized or closed, the backdrop is hidden/removed
-  and the previous display affinity is restored.
+  and the previous display affinity is restored;
+- `AddMainMenuToggle` is hooked into the left main menu (`window_main_menu.cpp`)
+  right after the Night Mode row: a `Hider` toggle (temporary test label,
+  `st::menuIconStealth`, `st::mainMenuButton`) bound live to
+  `CaptureBlurValue()` and writing back through `SetCaptureBlurEnabled`, so the
+  sidebar and Settings switches stay in sync and share the same persisted state.
 
 For Discord this is intended for full-screen sharing: locally Telegram looks
 normal, while the stream sees a black fill inside the frame instead of the
@@ -577,8 +582,8 @@ windows underneath may show the excluded area as empty/black too. The module
 is Windows-only (`Supported()` is false elsewhere). It is deliberately
 isolated: to revert, remove `mod/streamermode/`, its entries in
 `mod/CMakeLists.txt` and `mod/localization/`, and the
-`Mod::StreamerMode::AddSettings` / `RegisterWindow` / `UnregisterWindow`
-calls.
+`Mod::StreamerMode::AddSettings` / `AddMainMenuToggle` / `RegisterWindow` /
+`UnregisterWindow` calls (plus the `window_main_menu.cpp` hook).
 
 ## Tests
 
