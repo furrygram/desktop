@@ -41,19 +41,31 @@
   `out\Release` и `out\Telegram\Telegram.dir\Release`. Если их удалить,
   следующий dev-линк снова будет полным (~90 сек).
 
-## Чистая сборка с нуля в одном каталоге (`deps`)
+## Чистая сборка: исходники отдельно, все кэши в `deps`
 
-Для новой машины или чистого клона все зависимости, кэши и результаты сборки
-складываются в один каталог `D:\VibeGram\desktop\deps`:
+Для новой машины или чистого клона исходники и всё сгенерированное лежат
+рядом, но раздельно:
 
-- `deps\tdesktop` — исходники (клон репозитория, ветка `mod`);
-- `deps\Libraries` и `deps\ThirdParty` — зависимости и инструменты
-  (`Telegram\build\prepare\win.bat` кладёт их рядом с исходником, поэтому
-  исходник живёт внутри `deps`);
-- `deps\out` — CMake-дерево сборки;
-- `deps\logs` — логи сборок;
-- `deps\mod-test-out` — сборочный каталог тестов;
-- `deps\portable` — при необходимости распакованная portable-копия.
+```text
+D:\VibeGram\desktop\
+  tdesktop\      исходники (git-репозиторий, ветка mod, модули в mod\)
+  deps\          все зависимости, кэши и сборка:
+    Libraries\     Qt и статические библиотеки
+    ThirdParty\    rust, msys64, python, NuGet и инструменты
+    out\           CMake-дерево сборки
+    logs\          логи
+    mod-test-out\  сборочный каталог тестов
+    portable\      распакованная portable-копия (опционально)
+  scripts\       локальные скрипты сборки
+```
+
+Upstream `Telegram\build\prepare\win.bat` и CMake ищут `Libraries` и
+`ThirdParty` строго как `../Libraries` и `../ThirdParty` от исходника.
+Поэтому `first_build.cmd` создаёт скрытые junction-ссылки
+`desktop\Libraries -> desktop\deps\Libraries` и
+`desktop\ThirdParty -> desktop\deps\ThirdParty` (через `mklink /J`).
+Физически все файлы лежат в `deps`, в `tdesktop` ничего лишнего не
+появляется.
 
 Первый билд:
 
@@ -61,19 +73,21 @@
 D:\VibeGram\desktop\scripts\first_build.cmd <git-url>
 ```
 
-Если `deps\tdesktop` уже существует, URL можно не указывать. Скрипт при
-необходимости клонирует репозиторий с сабмодулями, вызывает upstream prepare,
-конфигурирует CMake и собирает Release `Telegram.exe`.
+Если `tdesktop` уже склонирован, URL можно не указывать. Скрипт при
+необходимости клонирует репозиторий с сабмодулями в `desktop\tdesktop`,
+создаёт `desktop\deps` и junction-ссылки, вызывает prepare, конфигурирует
+CMake в `deps\out` и собирает Release `Telegram.exe`.
 
-Все скрипты (`configure.cmd`, `dev_build.cmd`, `dev_run.cmd`,
-`build_release.cmd`, `test_mod.cmd`) понимают переменную `BUILD_ROOT`:
+Остальные скрипты (`configure.cmd`, `dev_build.cmd`, `dev_run.cmd`,
+`build_release.cmd`, `test_mod.cmd`) сами выбирают `deps`, если там уже есть
+`out\CMakeCache.txt`; иначе работают со старой раскладкой в
+`D:\VibeGram\desktop` (текущая рабочая сборка). Явное переопределение:
 
 ```powershell
 $env:BUILD_ROOT = 'D:\VibeGram\desktop\deps'
-D:\VibeGram\desktop\scripts\test_mod.cmd
+$env:SOURCE_ROOT = 'D:\VibeGram\desktop\tdesktop'
+D:\VibeGram\desktop\scripts\dev_run.cmd
 ```
 
-Без `BUILD_ROOT` скрипты работают со старой раскладкой в
-`D:\VibeGram\desktop` (текущая рабочая сборка). Перенести уже собранное
-дерево `out` в `deps` без полной пересборки нельзя: старые абсолютные пути
-зашиты в CMake-кэш и объектные файлы.
+Перенести уже собранное дерево `out` в `deps` без полной пересборки нельзя:
+старые абсолютные пути зашиты в CMake-кэш и объектные файлы.

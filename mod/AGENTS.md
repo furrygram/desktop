@@ -24,10 +24,14 @@ keep chat updates and reports in Russian unless asked otherwise.
 - Documentation: D:\VibeGram\AGENTS.md and desktop repo docs under
   D:\VibeGram\desktop\tdesktop\mod\: README.md, ORIGINAL_CHANGES.md,
   DEV_WORKFLOW.md, BUILD_STATUS.md, PLAN.md, research\.
-- Clean single-folder build root for fresh builds: D:\VibeGram\desktop\deps
-  (tdesktop, Libraries, ThirdParty, out, logs, mod-test-out; script
-  scripts\first_build.cmd, path override via BUILD_ROOT). The current working
-  build remains in the legacy layout at D:\VibeGram\desktop.
+- Clean single-folder deps directory for fresh builds:
+  D:\VibeGram\desktop\deps (Libraries, ThirdParty, out, logs, mod-test-out)
+  sits beside the source repo D:\VibeGram\desktop\tdesktop. Script
+  scripts\first_build.cmd creates hidden junctions desktop\Libraries ->
+  deps\Libraries and desktop\ThirdParty -> deps\ThirdParty for upstream
+  CMake/prepare compatibility; path overrides via BUILD_ROOT/SOURCE_ROOT.
+  The current working build remains in the legacy layout at
+  D:\VibeGram\desktop.
 - Upstream repos have their own AGENTS.md files (for example
   tdesktop\AGENTS.md and tdesktop\Telegram\SourceFiles\AGENTS.md). Never
   edit or delete them. Respect upstream conventions when reading their code;

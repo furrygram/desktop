@@ -146,7 +146,13 @@
   и `portable\` — не мусор (ускоряют dev-линк / распакованный артефакт).
 - Текущая рабочая сборка остаётся в старой раскладке `D:\VibeGram\desktop`
   (перенос 60-ГБ `out` без полной пересборки невозможен).
-- Для первой сборки с нуля все зависимости, кэши и результат лежат в одной
-  папке `D:\VibeGram\desktop\deps`: `tdesktop`, `Libraries`, `ThirdParty`,
-  `out`, `logs`, `mod-test-out`. Запуск: `scripts\first_build.cmd <git-url>`;
-  остальные скрипты понимают `BUILD_ROOT` (подробности — `DEV_WORKFLOW.md`).
+- Для первой сборки с нуля исходники лежат в `D:\VibeGram\desktop\tdesktop`,
+  а все зависимости, кэши и результат — в отдельной папке рядом:
+  `D:\VibeGram\desktop\deps` (`Libraries`, `ThirdParty`, `out`, `logs`,
+  `mod-test-out`). Чтобы upstream CMake/prepare нашли `Libraries` и
+  `ThirdParty`, `first_build.cmd` создаёт скрытые junction-ссылки
+  `desktop\Libraries -> deps\Libraries` и
+  `desktop\ThirdParty -> deps\ThirdParty`; сами данные в `deps`.
+  Запуск: `scripts\first_build.cmd <git-url>`; остальные скрипты автоматически
+  выбирают `deps`, если там есть `out\CMakeCache.txt` (переопределение —
+  `BUILD_ROOT` / `SOURCE_ROOT`; подробности — `DEV_WORKFLOW.md`).
