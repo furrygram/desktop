@@ -149,17 +149,10 @@ void BuildVersionInfo(SectionBuilder &builder) {
 	});
 }
 
-void BuildCategories(SectionBuilder &builder) {
-	builder.addSkip();
-	builder.addSkip();
-	builder.addSkip();
-	builder.addSkip();
-	builder.addDivider();
-	builder.addSkip();
+[[nodiscard]] Settings::Type NotSortedSettingsId();
+[[nodiscard]] Settings::Type StreamerModeSettingsId();
 
-	builder.addSubsectionTitle(rpl::single(
-		Localization::Tr(Localization::String::CategoryNotSorted)));
-
+void BuildApproximateLastSeen(SectionBuilder &builder) {
 	builder.addButton({
 		.id = u"vibegram/approximate_last_seen"_q,
 		.title = rpl::single(Localization::Tr(
@@ -176,15 +169,64 @@ void BuildCategories(SectionBuilder &builder) {
 			u"online"_q,
 			u"approximate"_q,
 			u"vibegram"_q,
+			u"онлайн"_q,
 		},
 	});
+}
 
+void BuildNotSortedContent(SectionBuilder &builder) {
+	builder.addSkip();
+	BuildApproximateLastSeen(builder);
+	builder.addSkip();
+}
+
+void BuildStreamerModeContent(SectionBuilder &builder) {
 	builder.addSkip();
 	builder.addSubsectionTitle(rpl::single(
-		Localization::Tr(Localization::String::CategoryStreamerMode)));
+		Localization::Tr(Localization::String::MaskingTitle)));
 	Mod::PhoneSpoiler::AddSettings(builder);
 	Mod::UsernameSpoiler::AddSettings(builder);
 	Mod::ProfileId::AddSettings(builder);
+	builder.addSkip();
+}
+
+void BuildCategories(SectionBuilder &builder) {
+	builder.addSkip();
+	builder.addSkip();
+	builder.addSkip();
+	builder.addSkip();
+	builder.addDivider();
+	builder.addSkip();
+
+	builder.addSubsectionTitle(rpl::single(
+		Localization::Tr(Localization::String::Categories)));
+
+	builder.addSectionButton({
+		.title = rpl::single(Localization::Tr(
+			Localization::String::CategoryNotSorted)),
+		.targetSection = NotSortedSettingsId(),
+		.icon = { &st::menuIconStar },
+		.keywords = {
+			u"not sorted"_q,
+			u"misc"_q,
+			u"vibegram"_q,
+			u"без сортировки"_q,
+		},
+	});
+	builder.addSectionButton({
+		.title = rpl::single(Localization::Tr(
+			Localization::String::CategoryStreamerMode)),
+		.targetSection = StreamerModeSettingsId(),
+		.icon = { &st::menuIconUserHide },
+		.keywords = {
+			u"streamer"_q,
+			u"mask"_q,
+			u"spoiler"_q,
+			u"hide"_q,
+			u"режим стримера"_q,
+			u"маскировка"_q,
+		},
+	});
 }
 
 void BuildLinks(SectionBuilder &builder) {
@@ -271,6 +313,92 @@ void VibeGramSection::setupContent() {
 	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
 	build(content, kMeta.build);
 	Ui::ResizeFitChild(this, content);
+}
+
+class NotSortedSection final : public Section<NotSortedSection> {
+public:
+	NotSortedSection(
+		QWidget *parent,
+		not_null<Window::SessionController*> controller);
+
+	[[nodiscard]] rpl::producer<QString> title() override;
+
+private:
+	void setupContent();
+};
+
+class StreamerModeSection final : public Section<StreamerModeSection> {
+public:
+	StreamerModeSection(
+		QWidget *parent,
+		not_null<Window::SessionController*> controller);
+
+	[[nodiscard]] rpl::producer<QString> title() override;
+
+private:
+	void setupContent();
+};
+
+const auto kNotSortedMeta = BuildHelper({
+	.id = NotSortedSection::Id(),
+	.parentId = VibeGramSection::Id(),
+	.title = &tr::lng_menu_settings,
+	.icon = &st::menuIconStar,
+}, [](SectionBuilder &builder) {
+	BuildNotSortedContent(builder);
+});
+
+const auto kStreamerModeMeta = BuildHelper({
+	.id = StreamerModeSection::Id(),
+	.parentId = VibeGramSection::Id(),
+	.title = &tr::lng_menu_settings,
+	.icon = &st::menuIconUserHide,
+}, [](SectionBuilder &builder) {
+	BuildStreamerModeContent(builder);
+});
+
+NotSortedSection::NotSortedSection(
+	QWidget *parent,
+	not_null<Window::SessionController*> controller)
+: Section(parent, controller) {
+	setupContent();
+}
+
+rpl::producer<QString> NotSortedSection::title() {
+	return rpl::single(
+		Localization::Tr(Localization::String::CategoryNotSorted));
+}
+
+void NotSortedSection::setupContent() {
+	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
+	build(content, kNotSortedMeta.build);
+	Ui::ResizeFitChild(this, content);
+}
+
+StreamerModeSection::StreamerModeSection(
+	QWidget *parent,
+	not_null<Window::SessionController*> controller)
+: Section(parent, controller) {
+	setupContent();
+}
+
+rpl::producer<QString> StreamerModeSection::title() {
+	return rpl::single(
+		Localization::Tr(Localization::String::CategoryStreamerMode));
+}
+
+void StreamerModeSection::setupContent() {
+	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
+	build(content, kStreamerModeMeta.build);
+	Ui::ResizeFitChild(this, content);
+}
+
+Settings::Type NotSortedSettingsId() {
+	return NotSortedSection::Id();
+}
+
+Settings::Type StreamerModeSettingsId() {
+	return StreamerModeSection::Id();
 }
 
 } // namespace
