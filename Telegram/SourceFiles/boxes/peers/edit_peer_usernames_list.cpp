@@ -112,11 +112,16 @@ UsernamesList::Row::Row(
 	_st.photoSize - st::inviteLinkIconSkip * 2,
 	_st.photoSize - st::inviteLinkIconSkip * 2)
 , _show(show)
-, _title(
-	_st.nameStyle,
-	Mod::UsernameSpoiler::DecorateSelectedUsernameNow(
-		self,
-		tr::marked('@' + data.username))) {
+, _title() {
+	_title.setMarkedText(
+		_st.nameStyle,
+		Mod::UsernameSpoiler::DecorateSelectedUsernameNow(
+			self,
+			tr::marked('@' + data.username)),
+		kDefaultTextOptions,
+		Ui::Text::MarkedContext{
+			.repaint = [this] { update(); },
+		});
 	base::install_event_filter(this, [=](not_null<QEvent*> e) {
 		if (e->type() != QEvent::ContextMenu) {
 			return base::EventFilterResult::Continue;

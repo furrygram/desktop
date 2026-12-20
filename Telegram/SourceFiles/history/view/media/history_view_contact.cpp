@@ -289,7 +289,12 @@ Contact::Contact(
 				st::webPageDescriptionStyle,
 				Mod::PhoneSpoiler::DecorateSharedContactPhone(
 					tr::marked(Ui::FormatPhone(number))),
-				Ui::WebpageTextTitleOptions());
+				Ui::WebpageTextTitleOptions(),
+				Ui::Text::MarkedContext{
+					.repaint = [parent = _parent.get()] {
+						parent->repaint();
+					},
+				});
 		}
 	};
 	for (const auto &item : items) {

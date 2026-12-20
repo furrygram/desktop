@@ -169,7 +169,12 @@ Official hooks (thin, all delegate to `Mod::PhoneSpoiler`):
 - `boxes/peers/peer_short_info_box.cpp`: short-info phone row uses
   `DecorateSelectedPhoneValue(_type == Self, phoneValue())`.
 - `history/view/media/history_view_contact.cpp`: shared-contact message phone
-  lines and vCard detail phone labels use `DecorateSharedContactPhone`.
+  lines and vCard detail phone labels use `DecorateSharedContactPhone`. The
+  standalone `Ui::Text::String` phone lines pass a
+  `Ui::Text::MarkedContext` with `.repaint = [parent = _parent.get()] { parent->repaint(); }`
+  to `setMarkedText`, because spoiler blocks construct `Ui::SpoilerAnimation`
+  which requires a non-null repaint callback (a default empty context asserts
+  in `spoiler_mess.cpp`).
 - `history/view/history_view_contact_status.cpp`: own-phone sharing confirmation
   uses `DecoratePhoneNow`.
 
@@ -226,8 +231,11 @@ Official hooks (thin, all delegate to `Mod::UsernameSpoiler`):
 - `boxes/peers/peer_short_info_box.cpp`: the short-info username row uses
   `DecorateSelectedUsernameValue(_type == PeerShortInfoType::Self, usernameValue())`.
 - `boxes/peers/edit_peer_usernames_list.cpp`: `UsernamesList::Row` takes a
-  `self` flag from `_peer->isSelf()` and builds its drawn title through
-  `DecorateSelectedUsernameNow(self, tr::marked('@' + data.username))`.
+  `self` flag from `_peer->isSelf()` and fills its drawn title in the
+  constructor body with
+  `setMarkedText(_st.nameStyle, DecorateSelectedUsernameNow(...), kDefaultTextOptions, Ui::Text::MarkedContext{ .repaint = [this] { update(); } })`,
+  supplying the repaint callback required by the standalone `Ui::Text::String`
+  spoiler animation.
 
 The pure selection logic lives in
 `usernamespoiler/mod_username_spoiler_logic.{h,cpp}` and is tested without Qt
