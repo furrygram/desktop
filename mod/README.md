@@ -96,10 +96,11 @@ settings menu and its own settings section:
   clipped to a circle; version title and short description;
 - localized `Categories` section with two icon category rows (separate
   pages, like AyuGram): `Not Sorted` / `Без сортировки` opens a page with the
-  `Approximate last seen` toggle (no leading icon), and `Streamer Mode` /
-  `Режим стримера` opens a page with the common `Masking` / `Маскировка`
-  heading and the rows `Phone numbers` / `Номера телефонов`, `Usernames` /
-  `Юзернеймы` and `Dialog ID` / `ID диалога` (selector + Spoiler checkbox);
+  `Approximate last seen` toggle (no leading icon) and the `Show dialog ID` /
+  `Показывать ID диалога` selector (Hide / Telegram API / Bot API);
+  `Streamer Mode` / `Режим стримера` opens a page with the common `Masking` /
+  `Маскировка` heading and the toggles `Phone numbers` / `Номера телефонов`,
+  `Usernames` / `Юзернеймы` and `Dialog ID` / `ID диалога`;
 - localized `Links` section with placeholder rows for Channel, Chats,
   Translate and Documentation; clicks show a localized toast until real links
   are configured.
@@ -357,15 +358,16 @@ in `tests/test_button_copy.cpp`.
 ## Profile ID module
 
 `profileid/` shows a profile's ID below the bio/description for users, bots,
-channels, groups and other peers. The `Dialog ID` / `ID диалога` row in
-VibeGram Settings (inside `Streamer Mode` -> `Masking`) is a selector button
-with the current value on the right (Hide / Telegram API / Bot API); clicking
-it opens a `SingleChoiceBox`.
-When a non-hidden mode is selected, a localized `Spoiler` checkbox row appears
-under it and wraps the ID text in `EntityType::Spoiler` (first click reveals,
-next click copies). Settings are stored in `tdata/vibegram_profile_id.ini`
-(`display_mode`, `spoiler`); the old `enabled` key is migrated to Telegram API
-mode, and stale `mode`/`telegram_api`/`bot_api` keys are removed on save.
+channels, groups and other peers. The `Show dialog ID` / `Показывать ID диалога`
+selector row in VibeGram Settings (inside `Not Sorted` / `Без сортировки`) is
+a selector button with the current value on the right (Hide / Telegram API /
+Bot API); clicking it opens a `SingleChoiceBox`. The separate `Dialog ID` /
+`ID диалога` toggle row in `Streamer Mode` -> `Masking` enables ID masking:
+when on and an ID mode is selected, the ID text is wrapped in
+`EntityType::Spoiler` (first click reveals, next click copies). Settings are
+stored in `tdata/vibegram_profile_id.ini` (`display_mode`, `spoiler`); the old
+`enabled` key is migrated to Telegram API mode, and stale
+`mode`/`telegram_api`/`bot_api` keys are removed on save.
 
 - `Hidden`: the ID block is empty and collapsed.
 - `Telegram API`: single positive ID everywhere: users, basic groups and
@@ -389,9 +391,9 @@ dates use the matching locale). Users and bots keep no calendar button.
 
 The old upstream experimental option `Show Peer IDs in Profile`
 (`Info::Profile::kOptionShowPeerIdBelowAbout`) remains as a navigation row in
-Experimental Settings, but without a toggle: clicking the row opens
-VibeGram Settings with the `Dialog ID` block highlighted (same pattern
-as AyuGram referrer rows). Its legacy below-about ID text and drag hook are
+Experimental Settings, but without a toggle: clicking the row opens the
+`Not Sorted` category page with the `Show dialog ID` selector highlighted
+(same pattern as AyuGram referrer rows). Its legacy below-about ID text and drag hook are
 gated off through `Mod::ProfileId::LegacyBelowAboutEnabled()` (always false),
 so it cannot duplicate the new block even if the old option was persisted.
 `export/export_api_wrap.cpp` is unchanged (no module include path needed in
