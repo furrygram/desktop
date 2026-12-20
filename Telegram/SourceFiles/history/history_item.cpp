@@ -67,6 +67,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_app_config.h"
 #include "main/main_session.h"
+#include "mod/ttlmedia/mod_ttlmedia.h"
 #include "main/main_session_settings.h"
 #include "media/audio/media_audio.h"
 #include "menu/menu_ttl_validator.h"
@@ -110,6 +111,9 @@ template <typename T>
 [[nodiscard]] bool ShowTtlMediaAsExpired(
 		not_null<HistoryItem*> item,
 		const MTPMessageMedia &media) {
+	if (Mod::TtlMedia::Enabled()) {
+		return false;
+	}
 	if (item->out() || item->hasUnreadMediaFlag()) {
 		return false;
 	}
@@ -1921,6 +1925,8 @@ bool HistoryItem::isTtlCoveredMedia() const {
 	const auto media = _media.get();
 	if (!media || !media->ttlSeconds()) {
 		return false;
+	} else if (Mod::TtlMedia::ShowBurntMediaNormally(this)) {
+		return false;
 	} else if (media->photo()) {
 		return true;
 	} else if (const auto document = media->document()) {
@@ -3128,7 +3134,15 @@ void HistoryItem::clearMediaAsExpired() {
 	if (!media || !media->ttlSeconds()) {
 		return;
 	}
+	if (Mod::TtlMedia::Enabled() && isIncomingUnreadMedia()) {
+		return;
+	}
 	unarmMediaDestroy();
+	if (Mod::TtlMedia::Enabled()) {
+		RemoveComponents(HistoryServiceSelfDestruct::Bit());
+		_history->owner().requestItemViewRefresh(this);
+		return;
+	}
 	const auto wasServiceMessage = _isServiceMessage;
 	if (const auto document = media->document()) {
 		document->clearLocalCache();

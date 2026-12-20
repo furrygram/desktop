@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "mainwidget.h"
+#include "mod/ttlmedia/mod_ttlmedia.h"
 #include "media/audio/media_audio.h"
 #include "media/player/media_player_instance.h"
 #include "platform/platform_specific.h"
@@ -216,9 +217,7 @@ PreviewWrap::PreviewWrap(
 	{
 		const auto close = Ui::CreateChild<Ui::RoundButton>(
 			this,
-			item->out()
-				? tr::lng_close()
-				: tr::lng_ttl_voice_close_in(),
+			tr::lng_close(),
 			st::ttlMediaButton);
 		close->setFullRadius(true);
 		close->setClickedCallback(closeCallback);
@@ -252,8 +251,10 @@ PreviewWrap::PreviewWrap(
 					) | rpl::map(tr::rich),
 					tr::rich)
 			: (isRound
-				? tr::lng_ttl_round_tooltip_in
-				: tr::lng_ttl_voice_tooltip_in)(tr::rich);
+				? Mod::TtlMedia::RichText(
+					Mod::TtlMedia::StringId::ExpiringVideoNote)
+				: Mod::TtlMedia::RichText(
+					Mod::TtlMedia::StringId::ExpiringVoiceNote));
 		const auto tooltip = Ui::CreateChild<Ui::ImportantTooltip>(
 			this,
 			object_ptr<Ui::PaddingWrap<Ui::FlatLabel>>(
@@ -447,7 +448,8 @@ void PreviewWrap::paintElement(QPainter &p) {
 	const auto document = media ? media->document() : nullptr;
 	if (document
 		&& document->isVideoMessage()
-		&& _item->isIncomingUnreadMedia()) {
+		&& _item->isIncomingUnreadMedia()
+		&& !Mod::TtlMedia::Enabled()) {
 		context.skipDrawingParts
 			= Ui::ChatPaintContext::SkipDrawingParts::Content;
 	}

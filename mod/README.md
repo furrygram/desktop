@@ -17,6 +17,10 @@ constants and tests stay here.
   settings and menus (`mod_username_spoiler_logic` is pure C++,
   `mod_username_spoiler` and `mod_username_spoiler_settings` are the
   Qt/tdesktop adapter and toggle widget).
+- `ttlmedia/` - always-on viewing of self-destructing photos, videos, video
+  messages (circles) and voice messages, plus the localized Burn/«Сжечь»
+  context-menu action (`mod_ttlmedia_logic` is pure C++, `mod_ttlmedia` is
+  the Qt/tdesktop adapter and embedded ru/en localization).
 - `tests/` - standalone module tests.
 - `CMakeLists.txt` — builds the modules, links them into `Telegram` and
   registers the tests.
@@ -253,6 +257,46 @@ The pure selection logic lives in
 `usernamespoiler/mod_username_spoiler_logic.{h,cpp}` and is tested without Qt
 in `tests/test_username_spoiler.cpp`.
 
+## Self-destructing media module
+
+`ttlmedia/` keeps incoming self-destructing media viewable indefinitely. It is
+always enabled and has no settings toggle. TTL photos, videos, video messages
+(circles) and voice messages are not cleared or replaced with expired
+placeholders after viewing; the TTL voice/round viewer uses "Close" instead of
+"Delete and close" and shows the infinite-playback note, and the single-view
+photo/video overlay tooltip shows the infinite-viewing note. The chat context
+menu adds the localized **Burn / Сжечь** action for incoming unread TTL media,
+which sends `ReadMessageContents`, applies the affected state and marks the
+item read locally.
+
+Translations are embedded in the client module (`mod_ttlmedia.cpp`): `ru`
+(including ru-RU/ru_RU) uses Russian, `en` uses English, and every other
+language (including Ukrainian) falls back to English. No custom keys are added
+to the official language resources.
+
+Official hooks (thin, all delegate to `Mod::TtlMedia`):
+
+- `apiwrap.cpp`: both `markContentsRead` overloads ask
+  `KeepUnreadOnMarkContentsRead(item)`; for incoming unread TTL media they
+  skip the local `markContentsRead(true)` while still sending the read request.
+- `history/history_item.cpp`: `ShowTtlMediaAsExpired` returns false while the
+  module is enabled; `isTtlCoveredMedia` consults
+  `ShowBurntMediaNormally(this)`; `clearMediaAsExpired` preserves incoming
+  unread media and otherwise removes the self-destruct component and refreshes
+  the item instead of clearing cached media.
+- `chat_helpers/ttl_media_layer_widget.cpp`: the incoming TTL viewer uses the
+  standard Close label, localized infinite-playback notes for voice/round
+  messages, and no longer masks the round content while the item is unread.
+- `media/view/media_view_overlay_widget.cpp`: the single-view TTL badge
+  tooltip for incoming photos/videos uses the localized infinite-viewing note.
+- `history/view/history_view_context_menu.cpp` and
+  `history/history_inner_widget.cpp`: call `Mod::TtlMedia::AddBurnAction` when
+  building message context menus.
+
+The pure rules (language resolution, keep-unread and burn eligibility) live in
+`ttlmedia/mod_ttlmedia_logic.{h,cpp}` and are tested in
+`tests/test_ttlmedia.cpp`.
+
 ## Tests
 
 The module tests are standalone and only require a C++20 compiler (keep the
@@ -273,8 +317,11 @@ users falling back, the list of recorded users for refresh, and the
 next-change timeout boundaries. `mod_phonespoiler` covers three-category
 selection, counts, individual toggles and master select-all/clear-all
 behavior. `mod_usernamespoiler` covers its two-category selection, counts,
-individual toggles and master select-all/clear-all behavior. They do not
-replace an application-level smoke test with real accounts.
+individual toggles and master select-all/clear-all behavior. `mod_ttlmedia`
+covers Russian/English language resolution with English fallback for other
+languages, keep-unread rules for incoming TTL media, and Burn action
+eligibility. They do not replace an application-level smoke test with real
+accounts.
 
 ## Updating upstream
 

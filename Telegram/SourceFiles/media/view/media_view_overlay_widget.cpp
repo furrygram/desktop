@@ -64,6 +64,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_account.h"
 #include "main/main_domain.h" // Domain::activeSessionValue.
 #include "main/main_session.h"
+#include "mod/ttlmedia/mod_ttlmedia.h"
 #include "media/audio/media_audio.h"
 #include "media/player/media_player_instance.h"
 #include "media/stories/media_stories_post.h"
@@ -1359,8 +1360,8 @@ void OverlayWidget::refreshTtlBadge(TimeId destroyAt) {
 					) | rpl::map(tr::rich),
 					tr::rich)
 			: (isVideo
-				? tr::lng_ttl_video_tooltip_in
-				: tr::lng_ttl_photo_tooltip_in)(tr::rich);
+				? Mod::TtlMedia::RichText(Mod::TtlMedia::StringId::OnceVideoNote)
+				: Mod::TtlMedia::RichText(Mod::TtlMedia::StringId::OncePhotoNote));
 		_ttlTooltip = std::make_unique<Ui::ImportantTooltip>(
 			_body,
 			object_ptr<Ui::PaddingWrap<Ui::RpWidget>>(

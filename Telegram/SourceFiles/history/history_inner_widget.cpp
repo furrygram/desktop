@@ -96,6 +96,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "iv/iv_rich_message_html_export.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
+#include "mod/ttlmedia/mod_ttlmedia.h"
 #include "main/main_session_settings.h"
 #include "mainwidget.h"
 #include "media/player/media_player_instance.h"
@@ -3980,6 +3981,10 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 				leaderOrSelf,
 				poll);
 		}
+	}
+
+	if (leaderOrSelf && !hasSelected) {
+		Mod::TtlMedia::AddBurnAction(_menu, leaderOrSelf);
 	}
 
 	if (_menu->empty()) {

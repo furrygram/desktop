@@ -35,8 +35,15 @@ add_library(mod_username_spoiler_logic STATIC
 target_compile_features(mod_username_spoiler_logic PUBLIC cxx_std_20)
 target_include_directories(mod_username_spoiler_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
+add_library(mod_ttlmedia_logic STATIC
+    ttlmedia/mod_ttlmedia_logic.cpp
+    ttlmedia/mod_ttlmedia_logic.h
+)
+target_compile_features(mod_ttlmedia_logic PUBLIC cxx_std_20)
+target_include_directories(mod_ttlmedia_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
+
 if (TARGET Telegram)
-    target_link_libraries(Telegram PRIVATE tdesktop::mod_accounts mod_lastseen_logic mod_phone_spoiler_logic mod_username_spoiler_logic)
+    target_link_libraries(Telegram PRIVATE tdesktop::mod_accounts mod_lastseen_logic mod_phone_spoiler_logic mod_username_spoiler_logic mod_ttlmedia_logic)
     target_sources(Telegram PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/lastseen/mod_lastseen.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/lastseen/mod_lastseen.h
@@ -50,6 +57,10 @@ if (TARGET Telegram)
         ${CMAKE_CURRENT_SOURCE_DIR}/usernamespoiler/mod_username_spoiler_logic.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/usernamespoiler/mod_username_spoiler_logic.h
         ${CMAKE_CURRENT_SOURCE_DIR}/usernamespoiler/mod_username_spoiler_settings.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/ttlmedia/mod_ttlmedia.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/ttlmedia/mod_ttlmedia.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/ttlmedia/mod_ttlmedia_logic.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/ttlmedia/mod_ttlmedia_logic.h
         ${CMAKE_CURRENT_SOURCE_DIR}/vibegram/mod_vibegram.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/vibegram/mod_vibegram.h
         ${CMAKE_CURRENT_SOURCE_DIR}/vibegram/mod_vibegram.qrc
@@ -85,3 +96,10 @@ set_target_properties(test_mod_usernamespoiler PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/mod
 )
 add_test(NAME mod_usernamespoiler COMMAND test_mod_usernamespoiler)
+
+add_executable(test_mod_ttlmedia tests/test_ttlmedia.cpp)
+target_link_libraries(test_mod_ttlmedia PRIVATE mod_ttlmedia_logic)
+set_target_properties(test_mod_ttlmedia PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/mod
+)
+add_test(NAME mod_ttlmedia COMMAND test_mod_ttlmedia)
