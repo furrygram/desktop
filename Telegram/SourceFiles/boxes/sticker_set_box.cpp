@@ -1106,11 +1106,14 @@ void StickerSetBox::updateButtons() {
 				if (fillSetCreatorFooter) {
 					fillSetCreatorFooter(raw);
 				}
-				Mod::PackOwner::AddMenuActions(
-					raw,
-					_session,
-					_inner->setId(),
-					_show);
+				if (type == Data::StickersType::Stickers
+					|| type == Data::StickersType::Emoji) {
+					Mod::PackOwner::AddMenuActions(
+						raw,
+						_session,
+						_inner->setId(),
+						_show);
+				}
 				raw->setForcedOrigin(
 					Ui::PanelAnimation::Origin::TopRight);
 				top->setForceRippled(true);
