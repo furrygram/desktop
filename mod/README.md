@@ -94,9 +94,11 @@ settings menu and its own settings section:
   (stored as `vibegram/logo.svg`, embedded through `vibegram/mod_vibegram.qrc`),
   rendered with `QSvgRenderer` at the device-pixel size with antialiasing and
   clipped to a circle; version title and short description;
-- localized `Categories` section with the `Approximate last seen` toggle
-  (no leading icon), `Hide phone numbers`, `Hide usernames` and the
-  `Show dialog ID` selector;
+- two localized categories: `Not Sorted` / `Без сортировки` with the
+  `Approximate last seen` toggle (no leading icon), and `Streamer Mode` /
+  `Режим стримера` with the common masking blocks: `Phone number masking` /
+  `Маскировка номера телефона`, `Username masking` / `Маскировка юзернеймов`
+  and `ID masking` / `Маскировка ID`;
 - localized `Links` section with placeholder rows for Channel, Chats,
   Translate and Documentation; clicks show a localized toast until real links
   are configured.
@@ -122,7 +124,7 @@ new process have an approximation, and unknown hidden users keep the official
 "last seen recently / within a week / within a month" text.
 
 The feature is controlled by the `Approximate last seen` toggle, the first
-function row in the `Categories` section of VibeGram Settings; the row uses
+function row in the `Not Sorted` section of VibeGram Settings; the row uses
 the no-icon settings style and has no leading clock icon. It is off by
 default and stored in `tdata/vibegram_lastseen_enabled` inside the working
 directory. The toggle controls only display: status observation and RAM
@@ -190,7 +192,7 @@ categories:
   selection changes without reopening the chat. This category is deliberately
   independent from other users.
 
-The header row shows the selected count (`Hide phone numbers  0/3`), the master
+The header row shows the selected count (`Phone number masking  0/3`), the master
 toggle selects all three categories when turned on and clears them when turned
 off, and clicking the row expands/collapses the three checkbox rows. All
 categories are off by default and persisted in
@@ -244,7 +246,7 @@ messages. The collapsible VibeGram Settings group mirrors the phone toggle:
   profile short-info popup, profile secondary usernames subtext, QR labels and
   similar non-chat info surfaces.
 
-The header shows `Hide usernames  0/2`; the master toggle selects both
+The header shows `Username masking  0/2`; the master toggle selects both
 categories when turned on and clears them when turned off; clicking the row
 expands/collapses the two checkbox rows. All categories are off by default and
 persisted in `tdata/vibegram_username_spoiler.ini` (QSettings INI) in the
@@ -354,9 +356,10 @@ in `tests/test_button_copy.cpp`.
 ## Profile ID module
 
 `profileid/` shows a profile's ID below the bio/description for users, bots,
-channels, groups and other peers. The `Show dialog ID` / `Показывать ID диалога`
-row in VibeGram Settings is a selector button with the current value on the
-right (Hide / Telegram API / Bot API); clicking it opens a `SingleChoiceBox`.
+channels, groups and other peers. The `ID masking` / `Маскировка ID` row in
+VibeGram Settings (inside the `Streamer Mode` category) is a selector button
+with the current value on the right (Hide / Telegram API / Bot API); clicking
+it opens a `SingleChoiceBox`.
 When a non-hidden mode is selected, a localized `Spoiler` checkbox row appears
 under it and wraps the ID text in `EntityType::Spoiler` (first click reveals,
 next click copies). Settings are stored in `tdata/vibegram_profile_id.ini`
@@ -386,7 +389,7 @@ dates use the matching locale). Users and bots keep no calendar button.
 The old upstream experimental option `Show Peer IDs in Profile`
 (`Info::Profile::kOptionShowPeerIdBelowAbout`) remains as a navigation row in
 Experimental Settings, but without a toggle: clicking the row opens
-VibeGram Settings with the `Show dialog ID` block highlighted (same pattern
+VibeGram Settings with the `ID masking` block highlighted (same pattern
 as AyuGram referrer rows). Its legacy below-about ID text and drag hook are
 gated off through `Mod::ProfileId::LegacyBelowAboutEnabled()` (always false),
 so it cannot duplicate the new block even if the old option was persisted.
