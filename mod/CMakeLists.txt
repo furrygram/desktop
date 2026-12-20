@@ -16,6 +16,10 @@ target_include_directories(mod_accounts PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
 if (TARGET Telegram)
     target_link_libraries(Telegram PRIVATE tdesktop::mod_accounts)
+    target_sources(Telegram PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/vibegram/mod_vibegram.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/vibegram/mod_vibegram.h
+    )
 endif()
 
 enable_testing()

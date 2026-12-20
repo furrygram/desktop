@@ -46,6 +46,22 @@ cleaning up accounts in this fork. The usual unlimited-account paths that used
 `Domain::maxAccounts()` comparisons (main menu, logout box, Premium limit
 box trigger, account-list lock) use the module result automatically.
 
+## VibeGram Settings module
+
+`vibegram/mod_vibegram.{h,cpp}` adds the `VibeGram Settings` entry to the main
+settings menu and its own settings section:
+
+- official Telegram logo from `Window::Logo()` (from the standard app
+  resources), version title and short description;
+- `Categories` section with a placeholder row (`No categories yet`, `soon`);
+- `Links` section with placeholder rows for Channel, Chats, Translate and
+  Documentation; clicks show a toast until real links are configured.
+
+The source is compiled as part of the `Telegram` target from `mod/CMakeLists.txt`.
+The only upstream hook is in `settings/sections/settings_main.cpp`:
+`Mod::VibeGram::AddSettingsMenuEntry(builder)` is called at the start of
+`BuildSectionButtons`, and the module header is included there.
+
 ## Tests
 
 The module tests are standalone and only require a C++20 compiler:

@@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
 #include "menu/menu_checked_action.h"
+#include "mod/vibegram/mod_vibegram.h"
 #include "settings/cloud_password/settings_cloud_password_input.h"
 #include "settings/sections/settings_advanced.h"
 #include "settings/sections/settings_business.h"
@@ -360,6 +361,8 @@ void Cover::refreshQrButtonGeometry(int newWidth) {
 }
 
 void BuildSectionButtons(SectionBuilder &builder) {
+	Mod::VibeGram::AddSettingsMenuEntry(builder);
+
 	const auto session = builder.session();
 	const auto controller = builder.controller();
 	const auto showOther = builder.showOther();
