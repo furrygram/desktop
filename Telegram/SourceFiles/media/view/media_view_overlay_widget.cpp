@@ -2438,7 +2438,8 @@ void OverlayWidget::fillContextMenuActions(
 	if ((photoImage || fileImage)
 		&& !hasCopyMediaRestriction()
 		&& !(invoice && invoice->isPaidMedia)
-		&& !(messageMedia && messageMedia->ttlSeconds())) {
+		&& (!(messageMedia && messageMedia->ttlSeconds())
+			|| Mod::TtlMedia::Enabled())) {
 		const auto image = photoImage
 			? photoImage->original()
 			: _staticContent;

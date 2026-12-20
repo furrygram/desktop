@@ -14,7 +14,7 @@ enum class Language {
 };
 
 [[nodiscard]] Language ResolveLanguage(std::string_view languageId);
-[[nodiscard]] bool KeepUnreadOnMarkRead(
+[[nodiscard]] bool SkipMarkRead(
 	bool incomingUnreadMedia,
 	bool hasTtl);
 [[nodiscard]] bool CanBurn(

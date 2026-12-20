@@ -12,7 +12,6 @@ It is kept outside the official Telegram source tree.
 #include "data/data_session.h"
 #include "history/history.h"
 #include "history/history_item.h"
-#include "history/history_item_components.h"
 #include "lang/lang_instance.h"
 #include "main/main_session.h"
 #include "ui/widgets/popup_menu.h"
@@ -21,20 +20,11 @@ It is kept outside the official Telegram source tree.
 
 namespace Mod::TtlMedia {
 
-bool KeepUnreadOnMarkContentsRead(not_null<HistoryItem*> item) {
+bool SkipMarkContentsRead(not_null<HistoryItem*> item) {
 	const auto media = item->media();
-	return Logic::KeepUnreadOnMarkRead(
+	return Enabled() && Logic::SkipMarkRead(
 		item->isIncomingUnreadMedia(),
 		media && media->ttlSeconds() > 0);
-}
-
-bool ShowBurntMediaNormally(not_null<const HistoryItem*> item) {
-	const auto media = item->media();
-	return Enabled()
-		&& media
-		&& media->ttlSeconds() > 0
-		&& !item->hasUnreadMediaFlag()
-		&& !item->Get<HistoryServiceSelfDestruct>();
 }
 
 QString Text(StringId id) {

@@ -3204,7 +3204,7 @@ TextWithEntities TransribedText(not_null<HistoryItem*> item) {
 
 bool ItemHasTtl(HistoryItem *item) {
 	return (item && item->media())
-		? (item->media()->ttlSeconds() > 0)
+		? (item->media()->ttlSeconds() > 0 && !Mod::TtlMedia::Enabled())
 		: false;
 }
 

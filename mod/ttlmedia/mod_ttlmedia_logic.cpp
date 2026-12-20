@@ -24,7 +24,7 @@ Language ResolveLanguage(std::string_view languageId) {
 	return Language::English;
 }
 
-bool KeepUnreadOnMarkRead(
+bool SkipMarkRead(
 		bool incomingUnreadMedia,
 		bool hasTtl) {
 	return incomingUnreadMedia && hasTtl;

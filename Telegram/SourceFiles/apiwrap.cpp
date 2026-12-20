@@ -1534,8 +1534,8 @@ void ApiWrap::markContentsRead(
 		QVector<MTPint>>();
 	markedIds.reserve(items.size());
 	for (const auto &item : items) {
-		const auto keepUnread = Mod::TtlMedia::KeepUnreadOnMarkContentsRead(item);
-		if ((!keepUnread && !item->markContentsRead(true))
+		if (Mod::TtlMedia::SkipMarkContentsRead(item)
+			|| !item->markContentsRead(true)
 			|| !item->isRegular()) {
 			continue;
 		}
@@ -1561,8 +1561,8 @@ void ApiWrap::markContentsRead(
 }
 
 void ApiWrap::markContentsRead(not_null<HistoryItem*> item) {
-	const auto keepUnread = Mod::TtlMedia::KeepUnreadOnMarkContentsRead(item);
-	if ((!keepUnread && !item->markContentsRead(true))
+	if (Mod::TtlMedia::SkipMarkContentsRead(item)
+		|| !item->markContentsRead(true)
 		|| !item->isRegular()) {
 		return;
 	}

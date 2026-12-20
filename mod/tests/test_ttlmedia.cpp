@@ -31,10 +31,10 @@ int main() {
 	Check(ResolveLanguage("de") == Language::English, "de falls back to English");
 	Check(ResolveLanguage("") == Language::English, "empty falls back to English");
 
-	Check(KeepUnreadOnMarkRead(true, true), "incoming TTL media stays unread");
-	Check(!KeepUnreadOnMarkRead(false, true), "outgoing TTL media marks read");
-	Check(!KeepUnreadOnMarkRead(true, false), "regular media marks read");
-	Check(!KeepUnreadOnMarkRead(false, false), "non-media does not stay unread");
+	Check(SkipMarkRead(true, true), "incoming TTL media skips mark read");
+	Check(!SkipMarkRead(false, true), "outgoing TTL media marks read");
+	Check(!SkipMarkRead(true, false), "regular media marks read");
+	Check(!SkipMarkRead(false, false), "non-media does not skip mark read");
 
 	Check(CanBurn(true, true, false, true), "incoming unread TTL media can burn");
 	Check(!CanBurn(false, true, false, true), "missing media cannot burn");

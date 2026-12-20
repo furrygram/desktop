@@ -259,15 +259,23 @@ in `tests/test_username_spoiler.cpp`.
 
 ## Self-destructing media module
 
-`ttlmedia/` keeps incoming self-destructing media viewable indefinitely. It is
-always enabled and has no settings toggle. TTL photos, videos, video messages
-(circles) and voice messages are not cleared or replaced with expired
-placeholders after viewing; the TTL voice/round viewer uses "Close" instead of
-"Delete and close" and shows the infinite-playback note, and the single-view
-photo/video overlay tooltip shows the infinite-viewing note. The chat context
-menu adds the localized **Burn / Сжечь** action for incoming unread TTL media,
-which sends `ReadMessageContents`, applies the affected state and marks the
-item read locally.
+`ttlmedia/` lets the user view incoming self-destructing media without
+notifying the server: opening TTL photos, videos, video messages (circles) and
+voice messages does not call `markContentsRead` or send
+`ReadMessageContents`, and closing/stopping the viewer does not locally clear
+the still-unread item. The media remains self-destructing/unread and is not
+converted into a saved normal message or persisted locally. To burn explicitly,
+the context menu has the localized **Burn / Сжечь** action for incoming unread
+TTL media, which sends `ReadMessageContents`, applies the affected state and
+marks the item read locally. The TTL voice/round viewer uses "Close" instead of
+"Delete and close" and shows the infinite-playback note; the single-view
+photo/video overlay tooltip shows the infinite-viewing note.
+
+Saving/downloading menus for TTL media are enabled as in AyuGram:
+`forbidsSaving()` no longer blocks TTL media, `ItemHasTtl` is disabled while
+the module is enabled, and the overlay allows creating a sticker from TTL
+photos/videos. TTL media remains non-forwardable (`MediaPhoto` and
+`MediaFile` `allowsForward()` are unchanged), so Forward is not offered.
 
 Translations are embedded in the client module (`mod_ttlmedia.cpp`): `ru`
 (including ru-RU/ru_RU) uses Russian, `en` uses English, and every other
@@ -276,25 +284,31 @@ to the official language resources.
 
 Official hooks (thin, all delegate to `Mod::TtlMedia`):
 
-- `apiwrap.cpp`: both `markContentsRead` overloads ask
-  `KeepUnreadOnMarkContentsRead(item)`; for incoming unread TTL media they
-  skip the local `markContentsRead(true)` while still sending the read request.
-- `history/history_item.cpp`: `ShowTtlMediaAsExpired` returns false while the
-  module is enabled; `isTtlCoveredMedia` consults
-  `ShowBurntMediaNormally(this)`; `clearMediaAsExpired` preserves incoming
-  unread media and otherwise removes the self-destruct component and refreshes
-  the item instead of clearing cached media.
+- `apiwrap.cpp`: both `markContentsRead` overloads early-skip incoming
+  unread TTL media via `Mod::TtlMedia::SkipMarkContentsRead(item)` — neither
+  local `markContentsRead(true)` nor the `ReadMessageContents` request is sent.
+- `history/history_item.cpp`: `clearMediaAsExpired` returns early for incoming
+  unread TTL media while the module is enabled, so closing the viewer/stopping
+  playback does not locally clear the item; `forbidsSaving` allows TTL media
+  when the module is enabled (still keeping `forbidsForward` and paid-media
+  restrictions). Standard `ShowTtlMediaAsExpired`/`isTtlCoveredMedia`
+  behavior is unchanged.
 - `chat_helpers/ttl_media_layer_widget.cpp`: the incoming TTL viewer uses the
   standard Close label, localized infinite-playback notes for voice/round
-  messages, and no longer masks the round content while the item is unread.
+  messages, and does not mask the round content while the item is unread.
 - `media/view/media_view_overlay_widget.cpp`: the single-view TTL badge
-  tooltip for incoming photos/videos uses the localized infinite-viewing note.
-- `history/view/history_view_context_menu.cpp` and
-  `history/history_inner_widget.cpp`: call `Mod::TtlMedia::AddBurnAction` when
-  building message context menus.
+  tooltip for incoming photos/videos uses the localized infinite-viewing note;
+  the Create sticker action is allowed for TTL photos/videos while the module
+  is enabled.
+- `history/view/history_view_context_menu.cpp`: calls
+  `Mod::TtlMedia::AddBurnAction` in `AddMessageActions`; `ItemHasTtl`
+  returns false while the module is enabled, enabling Save sound/Save as for
+  TTL voice/round messages without enabling Forward.
+- `history/history_inner_widget.cpp`: calls `AddBurnAction` from the chat
+  right-click context menu.
 
-The pure rules (language resolution, keep-unread and burn eligibility) live in
-`ttlmedia/mod_ttlmedia_logic.{h,cpp}` and are tested in
+The pure rules (language resolution, skip-mark-read and burn eligibility) live
+in `ttlmedia/mod_ttlmedia_logic.{h,cpp}` and are tested in
 `tests/test_ttlmedia.cpp`.
 
 ## Tests
@@ -319,7 +333,7 @@ selection, counts, individual toggles and master select-all/clear-all
 behavior. `mod_usernamespoiler` covers its two-category selection, counts,
 individual toggles and master select-all/clear-all behavior. `mod_ttlmedia`
 covers Russian/English language resolution with English fallback for other
-languages, keep-unread rules for incoming TTL media, and Burn action
+languages, skip-mark-read rules for incoming TTL media, and Burn action
 eligibility. They do not replace an application-level smoke test with real
 accounts.
 

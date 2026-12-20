@@ -111,9 +111,6 @@ template <typename T>
 [[nodiscard]] bool ShowTtlMediaAsExpired(
 		not_null<HistoryItem*> item,
 		const MTPMessageMedia &media) {
-	if (Mod::TtlMedia::Enabled()) {
-		return false;
-	}
 	if (item->out() || item->hasUnreadMediaFlag()) {
 		return false;
 	}
@@ -1925,8 +1922,6 @@ bool HistoryItem::isTtlCoveredMedia() const {
 	const auto media = _media.get();
 	if (!media || !media->ttlSeconds()) {
 		return false;
-	} else if (Mod::TtlMedia::ShowBurntMediaNormally(this)) {
-		return false;
 	} else if (media->photo()) {
 		return true;
 	} else if (const auto document = media->document()) {
@@ -3138,11 +3133,6 @@ void HistoryItem::clearMediaAsExpired() {
 		return;
 	}
 	unarmMediaDestroy();
-	if (Mod::TtlMedia::Enabled()) {
-		RemoveComponents(HistoryServiceSelfDestruct::Bit());
-		_history->owner().requestItemViewRefresh(this);
-		return;
-	}
 	const auto wasServiceMessage = _isServiceMessage;
 	if (const auto document = media->document()) {
 		document->clearLocalCache();
@@ -3541,7 +3531,7 @@ bool HistoryItem::forbidsSaving() const {
 	if (forbidsForward()) {
 		return true;
 	} else if (_media && _media->ttlSeconds()) {
-		return true;
+		return !Mod::TtlMedia::Enabled();
 	} else if (const auto invoice = _media ? _media->invoice() : nullptr) {
 		return HasExtendedMedia(*invoice);
 	}

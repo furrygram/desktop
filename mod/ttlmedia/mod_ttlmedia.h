@@ -28,10 +28,8 @@ enum class StringId {
 	return true;
 }
 
-[[nodiscard]] bool KeepUnreadOnMarkContentsRead(
+[[nodiscard]] bool SkipMarkContentsRead(
 	not_null<HistoryItem*> item);
-[[nodiscard]] bool ShowBurntMediaNormally(
-	not_null<const HistoryItem*> item);
 
 [[nodiscard]] QString Text(StringId id);
 [[nodiscard]] rpl::producer<TextWithEntities> RichText(StringId id);
