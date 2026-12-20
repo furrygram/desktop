@@ -16,6 +16,7 @@ void AddSettingsMenuEntry(Settings::Builder::SectionBuilder &builder);
 
 [[nodiscard]] Settings::Type SettingsSectionId();
 [[nodiscard]] Settings::Type NotSortedSectionId();
+[[nodiscard]] Settings::Type MessageHistorySectionId();
 [[nodiscard]] bool IsOwnSettingsSection(const Settings::Type &type);
 
 } // namespace Mod::VibeGram

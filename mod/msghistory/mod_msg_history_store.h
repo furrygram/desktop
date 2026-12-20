@@ -39,5 +39,11 @@ void ClearDeleted(
 	std::uint64_t accountId,
 	std::uint64_t peerId,
 	std::uint32_t topicId);
+void RemoveDeleted(const Logic::Record &record);
+void RemoveRevision(const Logic::Record &record);
+void Compact();
+
+[[nodiscard]] QString MediaFilePath(const QString &relativePath);
+bool RemoveFile(const QString &relativePath);
 
 } // namespace Mod::MessageHistory::Store

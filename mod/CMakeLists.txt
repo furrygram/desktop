@@ -82,6 +82,11 @@ mod_add_logic_library(mod_msg_history_logic
     msghistory/mod_msg_history_logic.cpp
     msghistory/mod_msg_history_logic.h
 )
+mod_add_logic_library(mod_history_cleanup_logic
+    msghistorycleanup/mod_history_cleanup_logic.cpp
+    msghistorycleanup/mod_history_cleanup_logic.h
+)
+target_link_libraries(mod_history_cleanup_logic PUBLIC mod_msg_history_logic)
 
 if (TARGET td_iv)
     target_include_directories(td_iv PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
@@ -101,6 +106,7 @@ if (TARGET Telegram)
         mod_user_lookup_logic
         mod_pack_owner_logic
         mod_msg_history_logic
+        mod_history_cleanup_logic
     )
     if (WIN32)
         target_link_libraries(Telegram PRIVATE Dnsapi)
@@ -137,6 +143,11 @@ if (TARGET Telegram)
         ${CMAKE_CURRENT_SOURCE_DIR}/msghistory/mod_msg_history_settings.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/msghistory/mod_msg_history_store.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/msghistory/mod_msg_history_store.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/msghistorycleanup/mod_history_cleanup.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/msghistorycleanup/mod_history_cleanup.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/msghistorycleanup/mod_history_cleanup_logic.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/msghistorycleanup/mod_history_cleanup_logic.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/msghistorycleanup/mod_history_cleanup_section.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/packowner/mod_pack_owner.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/packowner/mod_pack_owner.h
         ${CMAKE_CURRENT_SOURCE_DIR}/packowner/mod_pack_owner_logic.cpp
@@ -189,3 +200,4 @@ mod_add_test(idlookup tests/test_idlookup.cpp mod_idlookup_logic)
 mod_add_test(userlookup tests/test_user_lookup.cpp mod_user_lookup_logic)
 mod_add_test(packowner tests/test_pack_owner.cpp mod_pack_owner_logic)
 mod_add_test(msghistory tests/test_msg_history.cpp mod_msg_history_logic)
+mod_add_test(historycleanup tests/test_history_cleanup.cpp mod_history_cleanup_logic)

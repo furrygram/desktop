@@ -7,6 +7,7 @@ It is kept outside the official Telegram source tree.
 #include "mod/lastseen/mod_lastseen.h"
 #include "mod/localization/mod_localization.h"
 #include "mod/msghistory/mod_msg_history.h"
+#include "mod/msghistorycleanup/mod_history_cleanup.h"
 #include "mod/streamermode/phonespoiler/mod_phone_spoiler.h"
 #include "mod/profileid/mod_profile_id.h"
 #include "mod/streamermode/mod_streamermode.h"
@@ -196,6 +197,7 @@ void BuildStreamerModeContent(SectionBuilder &builder) {
 }
 
 void BuildMessageHistoryContent(SectionBuilder &builder) {
+	Mod::MessageHistoryCleanup::AddSettings(builder);
 	Mod::MessageHistory::AddSettings(builder);
 }
 
@@ -474,6 +476,10 @@ Settings::Type SettingsSectionId() {
 
 Settings::Type NotSortedSectionId() {
 	return NotSortedSettingsId();
+}
+
+Settings::Type MessageHistorySectionId() {
+	return MessageHistorySettingsId();
 }
 
 bool IsOwnSettingsSection(const Settings::Type &type) {

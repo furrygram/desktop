@@ -296,6 +296,16 @@ bool SameRevisionContent(const Record &a, const Record &b) {
 		&& SameMediaContent(a.media, b.media);
 }
 
+bool SameRevisionRecord(const Record &a, const Record &b) {
+	return SameRevisionContent(a, b)
+		&& a.date == b.date
+		&& a.editDate == b.editDate
+		&& a.flags == b.flags
+		&& a.topicId == b.topicId
+		&& a.replyTopId == b.replyTopId
+		&& a.groupedId == b.groupedId;
+}
+
 std::string EncodeOperation(const Operation &operation) {
 	auto payload = Writer();
 	payload.u8(static_cast<std::uint8_t>(operation.type));
@@ -332,6 +342,22 @@ Operation AddRevisionOp(Record record) {
 	};
 }
 
+Operation RemoveDeletedOp(Record record) {
+	record.kind = Kind::Deleted;
+	return {
+		.type = OpType::RemoveDeleted,
+		.record = std::move(record),
+	};
+}
+
+Operation RemoveRevisionOp(Record record) {
+	record.kind = Kind::Revision;
+	return {
+		.type = OpType::RemoveRevision,
+		.record = std::move(record),
+	};
+}
+
 Operation ClearDeletedOp(
 		std::uint64_t accountId,
 		std::uint64_t peerId,
@@ -362,7 +388,30 @@ void Database::apply(Operation operation) {
 		return;
 	}
 	auto &record = operation.record;
-	if (operation.type == OpType::UpsertDeleted) {
+	if (operation.type == OpType::RemoveDeleted) {
+		record.kind = Kind::Deleted;
+		_deleted.erase(
+			std::remove_if(
+				_deleted.begin(),
+				_deleted.end(),
+				[&](const Record &existing) {
+					return SameDeletedKey(existing, record);
+				}),
+			_deleted.end());
+		return;
+	} else if (operation.type == OpType::RemoveRevision) {
+		record.kind = Kind::Revision;
+		const auto i = std::find_if(
+			_revisions.begin(),
+			_revisions.end(),
+			[&](const Record &existing) {
+				return SameRevisionRecord(existing, record);
+			});
+		if (i != _revisions.end()) {
+			_revisions.erase(i);
+		}
+		return;
+	} else if (operation.type == OpType::UpsertDeleted) {
 		record.kind = Kind::Deleted;
 		const auto i = std::find_if(
 			_deleted.begin(),
@@ -427,7 +476,9 @@ void Database::applyAll(std::string_view log) {
 			}
 		} else if (type == static_cast<std::uint8_t>(
 				OpType::UpsertDeleted)
-			|| type == static_cast<std::uint8_t>(OpType::AddRevision)) {
+			|| type == static_cast<std::uint8_t>(OpType::AddRevision)
+			|| type == static_cast<std::uint8_t>(OpType::RemoveDeleted)
+			|| type == static_cast<std::uint8_t>(OpType::RemoveRevision)) {
 			operation.type = static_cast<OpType>(type);
 			if (!ReadRecord(bodyReader, operation.record)
 				|| !bodyReader.atEnd()) {

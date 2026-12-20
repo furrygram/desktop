@@ -94,6 +94,20 @@ constants and tests stay here.
   is pure C++, `mod_msg_history_store` handles `tdata/vibedata.db`,
   `history_section` / `history_inner` / `history_item` the section, and
   `mod_msg_history` the Qt/tdesktop adapter.
+- `msghistorycleanup/` - separate cleanup module for saved message history.
+  It only reads/plans against `Mod::MessageHistory::Store` and asks that
+  storage to remove selected records/files and compact `tdata/vibedata.db`;
+  file ownership stays in `msghistory/`. The VibeGram Settings -> Message
+  History page shows the current usage and opens a Telegram-Android-style
+  Storage Usage screen: donut chart with percentages, categories sorted by
+  size with colored checkboxes (Photos, Videos, Video messages, Voice
+  messages, Files, GIF, Stickers, Audio, Other), a blue Clear button that
+  clears all categories by default, and a category page with the same
+  chart, select-all checkbox and per-record/file checkboxes. `Clear` asks
+  for confirmation and removes only selected records and unreferenced
+  files; `mod_history_cleanup_logic` is pure C++, the adapter
+  handles scanning/execution and `mod_history_cleanup_section.cpp` renders
+  the section. Test: `mod_historycleanup`.
 - `tests/` - standalone module tests.
 - `CMakeLists.txt` — builds the modules, links them into `Telegram` and
   registers the tests.

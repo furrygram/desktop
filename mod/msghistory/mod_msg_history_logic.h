@@ -105,6 +105,8 @@ enum class OpType : std::uint8_t {
 	UpsertDeleted = 1,
 	AddRevision = 2,
 	ClearDeleted = 3,
+	RemoveDeleted = 4,
+	RemoveRevision = 5,
 };
 
 struct Operation {
@@ -122,6 +124,7 @@ struct Operation {
 	std::uint64_t peerId,
 	std::uint32_t msgId);
 [[nodiscard]] bool SameRevisionContent(const Record &a, const Record &b);
+[[nodiscard]] bool SameRevisionRecord(const Record &a, const Record &b);
 
 class Database {
 public:
@@ -155,6 +158,8 @@ private:
 [[nodiscard]] std::string EncodeOperation(const Operation &operation);
 [[nodiscard]] Operation UpsertDeletedOp(Record record);
 [[nodiscard]] Operation AddRevisionOp(Record record);
+[[nodiscard]] Operation RemoveDeletedOp(Record record);
+[[nodiscard]] Operation RemoveRevisionOp(Record record);
 [[nodiscard]] Operation ClearDeletedOp(
 	std::uint64_t accountId,
 	std::uint64_t peerId,

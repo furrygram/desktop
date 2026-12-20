@@ -118,6 +118,31 @@ int main() {
 	CHECK(reloaded.deleted().empty());
 	CHECK(reloaded.revisions().size() == 2);
 
+	// Removal operations append to the log and update the live database.
+	auto removalLog = std::string();
+	auto removalDb = Database();
+	auto applyRemoval = [&](Operation operation) {
+		removalLog += EncodeOperation(operation);
+		removalDb.apply(std::move(operation));
+	};
+	applyRemoval(UpsertDeletedOp(MakeRecord(5, u"deleted")));
+	applyRemoval(AddRevisionOp(MakeRecord(5, u"rev1", Kind::Revision)));
+	applyRemoval(AddRevisionOp(MakeRecord(5, u"rev2", Kind::Revision)));
+	applyRemoval(RemoveDeletedOp(MakeRecord(5, u"deleted")));
+	applyRemoval(RemoveRevisionOp(MakeRecord(5, u"rev1", Kind::Revision)));
+	CHECK(removalDb.deleted().empty());
+	CHECK(removalDb.revisions().size() == 1);
+	CHECK(removalDb.revisions()[0].text == u"rev2");
+
+	auto removalReloaded = Database();
+	removalReloaded.applyAll(removalLog);
+	CHECK(removalReloaded.deleted().empty());
+	CHECK(removalReloaded.revisions().size() == 1);
+	CHECK(removalReloaded.revisions()[0].text == u"rev2");
+
+	removalDb.apply(RemoveRevisionOp(MakeRecord(5, u"rev2", Kind::Revision)));
+	CHECK(removalDb.revisions().empty());
+
 	if (Failures) {
 		std::cerr << Failures << " failure(s)\n";
 		return 1;

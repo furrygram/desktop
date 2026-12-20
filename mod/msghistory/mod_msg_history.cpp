@@ -195,12 +195,6 @@ void EnsureCaches() {
 	}
 }
 
-void ReloadCaches() {
-	auto &cache = Cache();
-	cache = Caches();
-	EnsureCaches();
-}
-
 [[nodiscard]] bool IsUserBot(not_null<PeerData*> peer) {
 	const auto user = peer->asUser();
 	return user && user->isBot();
@@ -420,6 +414,12 @@ void CaptureMediaFile(
 }
 
 } // namespace
+
+void ReloadCaches() {
+	auto &cache = Cache();
+	cache = Caches();
+	EnsureCaches();
+}
 
 Settings GetSettings() {
 	return State().value.current();

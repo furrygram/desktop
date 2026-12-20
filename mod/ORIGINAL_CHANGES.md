@@ -800,6 +800,7 @@ All custom implementation is outside the upstream source paths above:
 - mod/userlookup/ (shared numeric user-ID resolver used by idlookup and packowner: local cache -> VibeGram API -> contacts.ResolveUsername with strict peer-ID verification; pure URL/matching helpers plus Qt/network adapter; API registered date currently ignored)
 - mod/packowner/ (sticker/emoji pack menu Owner and Copy ID actions; corrected owner-ID decoding from pack ID, shared userlookup resolution with copy-ID fallback and toast, gated Copy ID; pure logic plus Qt adapter)
 - mod/msghistory/ (persistent deleted/edited message history: pure logic database/serialization, tdata/vibedata.db append log, tdata/vibedata_files media capture, settings UI, AyuGram-style markers/menu icon, history/deleted screens with reply/copy actions; pure logic plus Qt/tdesktop adapter)
+- mod/msghistorycleanup/ (separate cleanup module for saved message history: pure logic for category usage/file attribution/deletion plans and tests, Android-style Storage Usage section with category/file selection and confirmation; storage removal/compaction stays delegated to Mod::MessageHistory::Store)
 - mod/tests/ (standalone account, lastseen, phone-spoiler, username-spoiler, ttlmedia, button-copy, profile-id, message-details, id-lookup, user-lookup, pack-owner and message-history tests)
 - mod/CMakeLists.txt, mod/README.md
 
