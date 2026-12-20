@@ -32,6 +32,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "info/profile/info_profile_values.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
+#include "mod/phonespoiler/mod_phone_spoiler.h"
 #include "settings/sections/settings_premium.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/controls/userpic_button.h"
@@ -1072,8 +1073,10 @@ void ContactStatus::setupShareHandler(not_null<UserData*> user) {
 			.text = tr::lng_new_contact_share_sure(
 				tr::now,
 				lt_phone,
-				tr::marked(
-					Ui::FormatPhone(user->session().user()->phone())),
+				Mod::PhoneSpoiler::DecoratePhoneNow(
+					user->session().user(),
+					tr::marked(Ui::FormatPhone(
+						user->session().user()->phone()))),
 				lt_user,
 				tr::bold(user->name()),
 				tr::marked),

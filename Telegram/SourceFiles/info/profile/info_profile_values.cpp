@@ -32,6 +32,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
+#include "mod/phonespoiler/mod_phone_spoiler.h"
 #include "ui/text/format_values.h" // Ui::FormatPhone
 #include "ui/text/text_utilities.h"
 
@@ -125,7 +126,7 @@ rpl::producer<int32> ColorIdValue(not_null<Data::ForumTopic*> topic) {
 }
 
 rpl::producer<TextWithEntities> PhoneValue(not_null<UserData*> user) {
-	return rpl::merge(
+	auto value = rpl::merge(
 		Countries::Instance().updated(),
 		user->session().changes().peerFlagsValue(
 			user,
@@ -133,6 +134,7 @@ rpl::producer<TextWithEntities> PhoneValue(not_null<UserData*> user) {
 	) | rpl::map([=] {
 		return tr::marked(Ui::FormatPhone(user->phone()));
 	});
+	return Mod::PhoneSpoiler::DecoratePhoneValue(user, std::move(value));
 }
 
 QString PublicLinkByPhone(not_null<UserData*> user) {
@@ -164,17 +166,7 @@ rpl::producer<TextWithEntities> PhoneOrHiddenValue(not_null<UserData*> user) {
 rpl::producer<TextWithEntities> PhoneWithSpoilerValue(
 		not_null<UserData*> user,
 		rpl::producer<TextWithEntities> phone) {
-	if (!user->isSelf()) {
-		return phone;
-	}
-	return rpl::combine(
-		std::move(phone),
-		user->session().settings().phoneNumberHiddenValue()
-	) | rpl::map([](const TextWithEntities &phone, bool hidden) {
-		return hidden
-			? Ui::Text::Wrapped(phone, EntityType::Spoiler)
-			: phone;
-	});
+	return Mod::PhoneSpoiler::DecoratePhoneValue(user, std::move(phone));
 }
 
 void CopyPhoneToClipboard(rpl::producer<TextWithEntities> phone) {

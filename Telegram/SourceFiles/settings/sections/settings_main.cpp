@@ -44,6 +44,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
 #include "menu/menu_checked_action.h"
+#include "mod/phonespoiler/mod_phone_spoiler.h"
 #include "mod/vibegram/mod_vibegram.h"
 #include "settings/cloud_password/settings_cloud_password_input.h"
 #include "settings/sections/settings_advanced.h"
@@ -267,7 +268,8 @@ void Cover::initViewers() {
 		updatePhoneText();
 	}, lifetime());
 
-	_user->session().settings().phoneNumberHiddenValue(
+	Mod::PhoneSpoiler::SelfPhoneHiddenValue(
+		_user
 	) | rpl::on_next([=] {
 		updatePhoneText();
 	}, lifetime());
@@ -322,12 +324,9 @@ void Cover::refreshNameGeometry(int newWidth) {
 }
 
 void Cover::updatePhoneText() {
-	if (_user->session().settings().phoneNumberHidden()) {
-		_phone->setMarkedText(
-			Ui::Text::Wrapped({ _phoneText }, EntityType::Spoiler));
-	} else {
-		_phone->setText(_phoneText);
-	}
+	_phone->setMarkedText(Mod::PhoneSpoiler::DecoratePhoneNow(
+		_user,
+		tr::marked(_phoneText)));
 	refreshPhoneGeometry(width());
 }
 
@@ -875,18 +874,26 @@ void SetupValidatePhoneNumberSuggestion(
 			container,
 			object_ptr<Ui::VerticalLayout>(container)));
 	const auto content = mainWrap->entity();
-	Ui::AddSubsectionTitle(
+	const auto phoneText = Ui::FormatPhone(
+		controller->session().user()->phone());
+	const auto titleText = tr::lng_settings_suggestion_phone_number_title(
+		tr::now,
+		lt_phone,
+		phoneText);
+	const auto title = Ui::AddSubsectionTitle(
 		content,
-		tr::lng_settings_suggestion_phone_number_title(
-			lt_phone,
-			rpl::single(
-				Ui::FormatPhone(controller->session().user()->phone()))),
+		rpl::single(titleText),
 		QMargins(
 			st::boxRowPadding.left()
 				- st::defaultSubsectionTitlePadding.left(),
 			0,
 			0,
 			0));
+	Mod::PhoneSpoiler::DecoratePhoneTitle(
+		title,
+		controller->session().user(),
+		titleText,
+		phoneText);
 	const auto label = content->add(
 		object_ptr<Ui::FlatLabel>(
 			content,

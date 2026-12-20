@@ -20,6 +20,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history_item_components.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
+#include "mod/phonespoiler/mod_phone_spoiler.h"
 #include "ui/chat/chat_style.h"
 #include "ui/layers/generic_box.h"
 #include "ui/text/format_values.h" // Ui::FormatPhone
@@ -197,7 +198,9 @@ ClickHandlerPtr AddContactClickHandler(not_null<HistoryItem*> item) {
 					label->setMarkedText(
 						Ui::Text::Wrapped({ value }, EntityType::Url));
 				} else if (isPhoneType) {
-					label->setText(Ui::FormatPhone(value));
+					label->setMarkedText(
+						Mod::PhoneSpoiler::DecorateSharedContactPhone(
+							tr::marked(Ui::FormatPhone(value))));
 				}
 				label->setSelectable(true);
 				using Request = Ui::FlatLabel::ContextMenuRequest;
@@ -282,9 +285,10 @@ Contact::Contact(
 		}
 		const auto &key = digits.isEmpty() ? number : digits;
 		if (!number.isEmpty() && seen.emplace(key).second) {
-			_phoneLines.emplace_back().setText(
+			_phoneLines.emplace_back().setMarkedText(
 				st::webPageDescriptionStyle,
-				Ui::FormatPhone(number),
+				Mod::PhoneSpoiler::DecorateSharedContactPhone(
+					tr::marked(Ui::FormatPhone(number))),
 				Ui::WebpageTextTitleOptions());
 		}
 	};

@@ -35,6 +35,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lottie/lottie_common.h"
 #include "lottie/lottie_frame_generator.h"
 #include "main/main_session.h"
+#include "mod/phonespoiler/mod_phone_spoiler.h"
 #include "settings/settings_common.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/controls/emoji_button.h"
@@ -194,7 +195,9 @@ void Cover::initViewers(rpl::producer<QString> status) {
 	std::move(
 		status
 	) | rpl::on_next([=](const QString &status) {
-		_status->setText(status);
+		_status->setMarkedText(Mod::PhoneSpoiler::DecoratePhoneNow(
+			_user,
+			tr::marked(status)));
 		refreshStatusGeometry(width());
 	}, lifetime());
 }

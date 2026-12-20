@@ -10,6 +10,9 @@ constants and tests stay here.
 - `vibegram/` - VibeGram Settings page and SVG logo.
 - `lastseen/` - RAM-only approximate last seen for hidden statuses
   (`mod_lastseen_logic` is pure C++, `mod_lastseen` is the Qt/tdesktop adapter).
+- `phonespoiler/` - TG-spoiler hiding of own/other/shared-contact phone numbers
+  (`mod_phone_spoiler_logic` is pure C++, `mod_phone_spoiler` and
+  `mod_phone_spoiler_settings` are the Qt/tdesktop adapter and toggle widget).
 - `tests/` - standalone module tests.
 - `CMakeLists.txt` — builds the modules, links them into `Telegram` and
   registers the tests.
@@ -123,6 +126,53 @@ Official hooks are thin:
   `OnlineChangeTimeout(user, now)`, `OnlineText(user, now)` and
   `OnlineTextFull(user, now)` before falling back to official formatting.
 
+## Phone spoiler module
+
+`phonespoiler/` hides phone numbers with Telegram's native text spoiler
+(`EntityType::Spoiler`): the leading `+` stays visible, the digits and the rest
+of the number are covered by the spoiler until clicked/revealed. The feature is
+configured by a collapsible toggle group in VibeGram Settings with three
+independent categories:
+
+- **My phone number** - own number in the settings cover, Edit Profile row,
+  own profile, phone validation suggestion, share/auth confirmations, etc.
+  The official per-session `phoneNumberHidden` (context-menu spoiler) is also
+  honored.
+- **Other users' phone numbers** - other users' numbers in their profile,
+  contact edit cover, short-info popup, etc., wherever Telegram actually
+  displays their phone (contacts or publicly visible profile phone).
+- **Shared contacts** - phone numbers inside shared-contact message cards and
+  their vCard details box; this is deliberately independent from other users.
+
+The header row shows the selected count (`Hide phone numbers  0/3`), the master
+toggle selects all three categories when turned on and clears them when turned
+off, and clicking the row expands/collapses the three checkbox rows. All
+categories are off by default and persisted in
+`tdata/vibegram_phone_spoiler.ini` (QSettings INI) in the working directory.
+Changing the selection updates open reactive widgets immediately.
+
+Official hooks (thin, all delegate to `Mod::PhoneSpoiler`):
+
+- `info/profile/info_profile_values.cpp`: `PhoneValue` is decorated through
+  `Mod::PhoneSpoiler::DecoratePhoneValue`, and `PhoneWithSpoilerValue` delegates
+  to the same module function (so profile, Edit Profile, URL-auth confirmation
+  and settings phone row inherit the spoiler reactively).
+- `settings/sections/settings_main.cpp`: settings `Cover` renders its phone
+  through `DecoratePhoneNow` and refreshes on `SelfPhoneHiddenValue`; the
+  "Is ... still your number?" suggestion title uses `DecoratePhoneTitle`.
+- `boxes/peers/edit_contact_box.cpp`: contact edit `Cover` status calls
+  `DecoratePhoneNow` for the other user.
+- `boxes/peers/peer_short_info_box.cpp`: short-info phone row uses
+  `DecorateSelectedPhoneValue(_type == Self, phoneValue())`.
+- `history/view/media/history_view_contact.cpp`: shared-contact message phone
+  lines and vCard detail phone labels use `DecorateSharedContactPhone`.
+- `history/view/history_view_contact_status.cpp`: own-phone sharing confirmation
+  uses `DecoratePhoneNow`.
+
+The pure selection logic lives in
+`phonespoiler/mod_phone_spoiler_logic.{h,cpp}` and is tested without Qt in
+`tests/test_phone_spoiler.cpp`.
+
 ## Tests
 
 The module tests are standalone and only require a C++20 compiler (keep the
@@ -140,8 +190,10 @@ account-limit row. `mod_lastseen` covers online->hidden-offline recording,
 hidden status variants keeping the recorded time, exact visible statuses
 clearing it, local pseudo-online activity/expiry, new online cycles, unknown
 users falling back, the list of recorded users for refresh, and the
-next-change timeout boundaries. They do not replace
-an application-level smoke test with real accounts.
+next-change timeout boundaries. `mod_phonespoiler` covers three-category
+selection, counts, individual toggles and master select-all/clear-all
+behavior. They do not replace an application-level smoke test with real
+accounts.
 
 ## Updating upstream
 
