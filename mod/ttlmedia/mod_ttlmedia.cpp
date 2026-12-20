@@ -5,6 +5,7 @@ It is kept outside the official Telegram source tree.
 #include "mod/ttlmedia/mod_ttlmedia.h"
 
 #include "mod/ttlmedia/mod_ttlmedia_logic.h"
+#include "mod/localization/mod_localization.h"
 
 #include "apiwrap.h"
 #include "base/weak_ptr.h"
@@ -37,28 +38,18 @@ bool SkipMarkContentsRead(not_null<HistoryItem*> item) {
 }
 
 QString Text(StringId id) {
-	const auto language = Logic::ResolveLanguage(
-		Lang::GetInstance().id().toStdString());
-	const auto russian = (language == Logic::Language::Russian);
+	using Localization::String;
 	switch (id) {
 	case StringId::Burn:
-		return russian ? u"Сжечь"_q : u"Burn"_q;
+		return Localization::Tr(String::Burn);
 	case StringId::OncePhotoNote:
-		return russian
-			? u"Это фото можно смотреть бесконечно."_q
-			: u"This photo can be viewed indefinitely."_q;
+		return Localization::Tr(String::OncePhotoNote);
 	case StringId::OnceVideoNote:
-		return russian
-			? u"Это видео можно смотреть бесконечно."_q
-			: u"This video can be viewed indefinitely."_q;
+		return Localization::Tr(String::OnceVideoNote);
 	case StringId::ExpiringVideoNote:
-		return russian
-			? u"Это видеосообщение можно смотреть сколько угодно раз."_q
-			: u"This video message can be played as many times as you want."_q;
+		return Localization::Tr(String::ExpiringVideoNote);
 	case StringId::ExpiringVoiceNote:
-		return russian
-			? u"Это голосовое сообщение можно слушать сколько угодно раз."_q
-			: u"This voice message can be played as many times as you want."_q;
+		return Localization::Tr(String::ExpiringVoiceNote);
 	}
 	return {};
 }

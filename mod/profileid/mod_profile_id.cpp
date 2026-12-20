@@ -4,13 +4,18 @@ It is kept outside the official Telegram source tree.
 */
 #include "mod/profileid/mod_profile_id.h"
 
+#include "base/unixtime.h"
+#include "data/data_channel.h"
+#include "data/data_chat.h"
 #include "data/data_peer.h"
 #include "data/data_peer_id.h"
-#include "lang/lang_instance.h"
+#include "mod/localization/mod_localization.h"
 #include "settings.h"
 #include "ui/text/text_utilities.h"
 
+#include <QtCore/QDate>
 #include <QtCore/QDir>
+#include <QtCore/QLocale>
 #include <QtCore/QSettings>
 #include <QtCore/QString>
 
@@ -26,7 +31,15 @@ namespace {
 [[nodiscard]] Logic::State LoadState() {
 	auto settings = QSettings(SettingsPath(), QSettings::IniFormat);
 	auto result = Logic::State();
-	result.enabled = settings.value(u"enabled"_q, false).toBool();
+	if (settings.contains(u"display_mode"_q)) {
+		const auto mode = settings.value(u"display_mode"_q, 0).toInt();
+		if (mode >= int(Logic::Mode::Hidden)
+			&& mode <= int(Logic::Mode::BotApi)) {
+			result.mode = static_cast<Logic::Mode>(mode);
+		}
+	} else if (settings.value(u"enabled"_q, false).toBool()) {
+		result.mode = Logic::Mode::Telegram;
+	}
 	result.spoiler = settings.value(u"spoiler"_q, false).toBool();
 	return result;
 }
@@ -34,8 +47,9 @@ namespace {
 void SaveState(Logic::State state) {
 	QDir().mkpath(cWorkingDir() + u"tdata"_q);
 	auto settings = QSettings(SettingsPath(), QSettings::IniFormat);
-	settings.setValue(u"enabled"_q, state.enabled);
+	settings.setValue(u"display_mode"_q, int(state.mode));
 	settings.setValue(u"spoiler"_q, state.spoiler);
+	settings.remove(u"enabled"_q);
 	settings.remove(u"mode"_q);
 	settings.remove(u"telegram_api"_q);
 	settings.remove(u"bot_api"_q);
@@ -55,11 +69,6 @@ void SaveState(Logic::State state) {
 		return Logic::PeerType::Chat;
 	}
 	return Logic::PeerType::User;
-}
-
-[[nodiscard]] bool Russian() {
-	return Logic::ResolveLanguage(
-		Lang::GetInstance().id().toStdString()) == Logic::Language::Russian;
 }
 
 } // namespace
@@ -85,11 +94,7 @@ rpl::producer<TextWithEntities> ValueForPeer(not_null<PeerData*> peer) {
 	const auto type = PeerTypeFor(peer);
 	const auto bareId = peer->id.value & PeerId::kChatTypeMask;
 	return StateValue() | rpl::map([=](const Logic::State &state) {
-		const auto formatted = Logic::DisplayPeerId(
-			state,
-			type,
-			bareId,
-			Logic::ApiMode::Telegram);
+		const auto formatted = Logic::DisplayPeerId(state, type, bareId);
 		if (formatted.empty()) {
 			return TextWithEntities();
 		}
@@ -110,27 +115,47 @@ rpl::producer<TextWithEntities> ValueForPeer(not_null<PeerData*> peer) {
 	});
 }
 
-QString BotApiIdForPeer(not_null<PeerData*> peer) {
-	const auto type = PeerTypeFor(peer);
-	const auto bareId = peer->id.value & PeerId::kChatTypeMask;
-	return QString::fromStdString(
-		Logic::FormatPeerId(type, bareId, Logic::ApiMode::Bot));
-}
-
 QString CopyIdText() {
-	return Russian() ? u"Копировать ID"_q : u"Copy ID"_q;
+	return Localization::Tr(Localization::String::CopyId);
 }
 
-QString BotCopyLabel() {
-	return Russian()
-		? u"Копировать Bot API ID"_q
-		: u"Copy Bot API ID"_q;
+QString JoinDateLabel() {
+	return Localization::Tr(Localization::String::JoinDateButton);
 }
 
-QString BotCopiedToast() {
-	return Russian()
-		? u"Bot API ID скопирован в буфер обмена."_q
-		: u"Bot API ID copied to clipboard."_q;
+TextWithEntities JoinDateText(not_null<PeerData*> peer) {
+	auto joined = false;
+	auto broadcast = false;
+	auto date = TimeId(0);
+	if (const auto channel = peer->asChannel()) {
+		broadcast = channel->isBroadcast();
+		if (!channel->amCreator() && channel->inviteDate > 0) {
+			joined = true;
+			date = channel->inviteDate;
+		} else {
+			date = channel->date;
+		}
+	} else if (const auto chat = peer->asChat()) {
+		date = chat->date;
+	} else {
+		return {};
+	}
+	if (date <= 0) {
+		return {};
+	}
+	const auto russian = Localization::Russian();
+	const auto locale = russian
+		? QLocale(QLocale::Russian, QLocale::Russia)
+		: QLocale(QLocale::English, QLocale::UnitedStates);
+	const auto formattedDate = locale.toString(
+		base::unixtime::parse(date).date(),
+		QLocale::LongFormat);
+	const auto pattern = Localization::Tr(joined
+		? (broadcast
+			? Localization::String::JoinDateChannel
+			: Localization::String::JoinDateGroup)
+		: Localization::String::JoinDateCreated);
+	return TextWithEntities::Simple(pattern.arg(peer->name(), formattedDate));
 }
 
 QString SettingsControlId() {

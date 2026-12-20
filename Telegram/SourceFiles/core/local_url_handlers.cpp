@@ -49,6 +49,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_user.h"
 #include "media/player/media_player_instance.h"
 #include "media/view/media_view_open_common.h"
+#include "mod/localization/mod_localization.h"
 #include "window/window_session_controller.h"
 #include "window/window_session_controller_link_info.h"
 #include "window/window_controller.h"
@@ -974,7 +975,10 @@ bool CopyPeerId(
 	TextUtilities::SetClipboardText({ match->captured(1) });
 	if (controller) {
 		controller->showToast({
-			.text = { u"ID copied to clipboard."_q },
+			.text = {
+				Mod::Localization::Tr(
+					Mod::Localization::String::IdCopiedToast),
+			},
 			.iconLottie = u"toast/copy"_q,
 			.iconLottieSize = st::toastLottieIconSize,
 		});

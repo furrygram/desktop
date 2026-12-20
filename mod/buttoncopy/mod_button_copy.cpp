@@ -4,6 +4,8 @@ It is kept outside the official Telegram source tree.
 */
 #include "mod/buttoncopy/mod_button_copy.h"
 
+#include "mod/localization/mod_localization.h"
+
 #include "history/history_item_components.h"
 #include "history/history_item_reply_markup.h"
 #include "iv/markdown/iv_markdown_prepare.h"
@@ -90,14 +92,12 @@ void AddMenuActions(
 } // namespace
 
 QString Text(StringId id) {
-	const auto language = Logic::ResolveLanguage(
-		Lang::GetInstance().id().toStdString());
-	const auto russian = (language == Logic::Language::Russian);
+	using Localization::String;
 	switch (id) {
 	case StringId::CopyName:
-		return russian ? u"Копировать название"_q : u"Copy name"_q;
+		return Localization::Tr(String::CopyName);
 	case StringId::CopyCallback:
-		return russian ? u"Копировать callback"_q : u"Copy callback"_q;
+		return Localization::Tr(String::CopyCallback);
 	}
 	return {};
 }

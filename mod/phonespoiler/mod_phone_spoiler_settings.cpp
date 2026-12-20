@@ -4,6 +4,8 @@ It is kept outside the official Telegram source tree.
 */
 #include "mod/phonespoiler/mod_phone_spoiler.h"
 
+#include "mod/localization/mod_localization.h"
+
 #include "base/basic_types.h"
 #include "lang/lang_text_entity.h"
 #include "settings/settings_builder.h"
@@ -29,8 +31,11 @@ namespace {
 
 using namespace Settings::Builder;
 
-constexpr auto kTitle = "Hide phone numbers";
 constexpr auto kCounterTotal = 3;
+
+[[nodiscard]] QString Title() {
+	return Localization::Tr(Localization::String::HidePhoneNumbers);
+}
 
 [[nodiscard]] style::margins CheckboxPadding() {
 	auto padding = st::settingsCheckboxPadding;
@@ -39,7 +44,7 @@ constexpr auto kCounterTotal = 3;
 }
 
 [[nodiscard]] TextWithEntities HeaderText(Logic::Selection selection) {
-	auto result = tr::marked(QString::fromLatin1(kTitle));
+	auto result = tr::marked(Title());
 	const auto count = u"  "_q
 		+ QString::number(Logic::Count(selection))
 		+ u'/'
@@ -170,7 +175,7 @@ void AddSettings(SectionBuilder &builder) {
 
 		const auto placeArrow = [=] {
 			const auto selection = CurrentSelection();
-			const auto plain = QString::fromLatin1(kTitle)
+			const auto plain = Title()
 				+ u"  "_q
 				+ QString::number(Logic::Count(selection))
 				+ u'/'
@@ -202,14 +207,16 @@ void AddSettings(SectionBuilder &builder) {
 		auto myCheckbox = inner->add(
 			object_ptr<Ui::Checkbox>(
 				inner,
-				u"My phone number"_q,
+				Localization::Tr(
+					Localization::String::MyPhoneNumber),
 				Logic::Selected(CurrentSelection(), Logic::Category::MyNumber),
 				st::settingsCheckbox),
 			CheckboxPadding());
 		auto othersCheckbox = inner->add(
 			object_ptr<Ui::Checkbox>(
 				inner,
-				u"Other users' phone numbers"_q,
+				Localization::Tr(
+					Localization::String::OtherUsersPhoneNumbers),
 				Logic::Selected(
 					CurrentSelection(),
 					Logic::Category::OtherNumbers),
@@ -218,7 +225,8 @@ void AddSettings(SectionBuilder &builder) {
 		auto sharedCheckbox = inner->add(
 			object_ptr<Ui::Checkbox>(
 				inner,
-				u"Shared contacts"_q,
+				Localization::Tr(
+					Localization::String::SharedContacts),
 				Logic::Selected(
 					CurrentSelection(),
 					Logic::Category::SharedContacts),
@@ -292,7 +300,7 @@ void AddSettings(SectionBuilder &builder) {
 	}, [] {
 		return SearchEntry{
 			.id = u"vibegram/hide_phone_numbers"_q,
-			.title = QString::fromLatin1(kTitle),
+			.title = Title(),
 			.keywords = {
 				u"phone"_q,
 				u"number"_q,

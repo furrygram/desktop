@@ -25,10 +25,9 @@ void SetState(Logic::State state);
 
 [[nodiscard]] rpl::producer<TextWithEntities> ValueForPeer(
 	not_null<PeerData*> peer);
-[[nodiscard]] QString BotApiIdForPeer(not_null<PeerData*> peer);
 [[nodiscard]] QString CopyIdText();
-[[nodiscard]] QString BotCopyLabel();
-[[nodiscard]] QString BotCopiedToast();
+[[nodiscard]] QString JoinDateLabel();
+[[nodiscard]] TextWithEntities JoinDateText(not_null<PeerData*> peer);
 [[nodiscard]] QString SettingsControlId();
 [[nodiscard]] bool LegacyBelowAboutEnabled();
 

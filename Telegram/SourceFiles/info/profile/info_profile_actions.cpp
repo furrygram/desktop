@@ -97,6 +97,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/checkbox.h"
 #include "ui/widgets/labels.h"
 #include "ui/widgets/popup_menu.h"
+#include "ui/widgets/tooltip.h"
 #include "ui/wrap/padding_wrap.h"
 #include "ui/wrap/slide_wrap.h"
 #include "ui/wrap/vertical_layout.h"
@@ -120,6 +121,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "styles/style_settings.h" // settingsButtonRightSkip.
 #include "styles/style_window.h" // mainMenuToggleFourStrokes.
 
+#include <QtCore/QPointer>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QClipboard>
 
@@ -1634,28 +1636,75 @@ BlockPart DetailsFiller::makeInfo() {
 			rpl::single(u"ID"_q),
 			Mod::ProfileId::ValueForPeer(peer),
 			Mod::ProfileId::CopyIdText());
-		const auto bot = Ui::CreateChild<Ui::IconButton>(
+		if (!peer->isChannel() && !peer->isChat()) {
+			return;
+		}
+		const auto calendar = Ui::CreateChild<Ui::IconButton>(
 			idLine.text->parentWidget(),
 			st::infoProfileLabeledButtonQr);
-		bot->setIconOverride(&st::menuIconBot, &st::menuIconBot);
-		bot->setIconColorOverride(st::windowActiveTextFg->c);
-		bot->setAccessibleName(Mod::ProfileId::BotCopyLabel());
-		bot->setToolTip(Mod::ProfileId::BotCopyLabel());
-		bot->show();
+		calendar->setIconOverride(
+			&st::menuIconCalendar,
+			&st::menuIconCalendar);
+		calendar->setIconColorOverride(st::windowActiveTextFg->c);
+		calendar->setAccessibleName(Mod::ProfileId::JoinDateLabel());
+		calendar->setToolTip(Mod::ProfileId::JoinDateLabel());
+		calendar->show();
 		const auto rightSkip = st::infoProfileLabeledButtonQrRightSkip;
-		fitLabelToButton(bot, idLine.text, rightSkip);
-		fitLabelToButton(bot, idLine.subtext, rightSkip);
-		bot->setClickedCallback([=] {
-			const auto id = Mod::ProfileId::BotApiIdForPeer(peer);
-			if (id.isEmpty()) {
+		fitLabelToButton(calendar, idLine.text, rightSkip);
+		fitLabelToButton(calendar, idLine.subtext, rightSkip);
+		const auto weakButton = QPointer<Ui::IconButton>(calendar);
+		calendar->setClickedCallback([=] {
+			if (!weakButton) {
 				return;
 			}
-			TextUtilities::SetClipboardText({ id });
-			controller->showToast({
-				.text = { Mod::ProfileId::BotCopiedToast() },
-				.iconLottie = u"toast/copy"_q,
-				.iconLottieSize = st::toastLottieIconSize,
+			auto text = Mod::ProfileId::JoinDateText(peer);
+			if (text.empty()) {
+				return;
+			}
+			const auto parent = weakButton->window();
+			if (!parent) {
+				return;
+			}
+			const auto tooltip = Ui::CreateChild<Ui::ImportantTooltip>(
+				parent,
+				Ui::MakeNiceTooltipLabel(
+					parent,
+					rpl::single(std::move(text)),
+					st::boxWideWidth,
+					st::defaultImportantTooltipLabel),
+				st::defaultImportantTooltip);
+			tooltip->toggleFast(false);
+			const auto geometry = Ui::MapFrom(
+				parent,
+				weakButton.data(),
+				weakButton->rect());
+			const auto countPosition = [=](QSize size) {
+				const auto left = geometry.x()
+					+ (geometry.width() - size.width()) / 2;
+				const auto right = parent->width() - st::normalFont->spacew;
+				return QPoint(
+					std::max(std::min(left, right - size.width()), 0),
+					geometry.y() - size.height() - st::normalFont->descent);
+			};
+			tooltip->pointAt(geometry, RectPart::Top, countPosition);
+			const auto weakTooltip = QPointer<Ui::ImportantTooltip>(tooltip);
+			tooltip->setHiddenCallback([weakTooltip] {
+				if (weakTooltip) {
+					weakTooltip->deleteLater();
+				}
 			});
+			base::install_event_filter(
+				tooltip,
+				qApp,
+				[weakTooltip](not_null<QEvent*> e) {
+					if (e->type() == QEvent::MouseButtonPress) {
+						if (weakTooltip) {
+							weakTooltip->toggleAnimated(false);
+						}
+					}
+					return base::EventFilterResult::Continue;
+				});
+			tooltip->toggleAnimated(true);
 		});
 	};
 	const auto weak = base::make_weak(controller);

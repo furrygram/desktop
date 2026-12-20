@@ -4,6 +4,8 @@ It is kept outside the official Telegram source tree.
 */
 #include "mod/usernamespoiler/mod_username_spoiler.h"
 
+#include "mod/localization/mod_localization.h"
+
 #include "base/basic_types.h"
 #include "lang/lang_text_entity.h"
 #include "settings/settings_builder.h"
@@ -30,8 +32,11 @@ namespace {
 
 using namespace Settings::Builder;
 
-constexpr auto kTitle = "Hide usernames";
 constexpr auto kCounterTotal = 2;
+
+[[nodiscard]] QString Title() {
+	return Localization::Tr(Localization::String::HideUsernames);
+}
 
 [[nodiscard]] style::margins CheckboxPadding() {
 	auto padding = st::settingsCheckboxPadding;
@@ -40,7 +45,7 @@ constexpr auto kCounterTotal = 2;
 }
 
 [[nodiscard]] TextWithEntities HeaderText(Logic::Selection selection) {
-	auto result = tr::marked(QString::fromLatin1(kTitle));
+	auto result = tr::marked(Title());
 	const auto count = u"  "_q
 		+ QString::number(Logic::Count(selection))
 		+ u'/'
@@ -161,7 +166,7 @@ void AddSettings(SectionBuilder &builder) {
 
 		const auto placeArrow = [=] {
 			const auto selection = CurrentSelection();
-			const auto plain = QString::fromLatin1(kTitle)
+			const auto plain = Title()
 				+ u"  "_q
 				+ QString::number(Logic::Count(selection))
 				+ u'/'
@@ -193,7 +198,8 @@ void AddSettings(SectionBuilder &builder) {
 		auto myCheckbox = inner->add(
 			object_ptr<Ui::Checkbox>(
 				inner,
-				u"My username"_q,
+				Localization::Tr(
+					Localization::String::MyUsername),
 				Logic::Selected(
 					CurrentSelection(),
 					Logic::Category::MyUsername),
@@ -202,7 +208,8 @@ void AddSettings(SectionBuilder &builder) {
 		auto othersCheckbox = inner->add(
 			object_ptr<Ui::Checkbox>(
 				inner,
-				u"Other users' usernames"_q,
+				Localization::Tr(
+					Localization::String::OtherUsersUsernames),
 				Logic::Selected(
 					CurrentSelection(),
 					Logic::Category::OtherUsernames),
@@ -271,7 +278,7 @@ void AddSettings(SectionBuilder &builder) {
 	}, [] {
 		return SearchEntry{
 			.id = u"vibegram/hide_usernames"_q,
-			.title = QString::fromLatin1(kTitle),
+			.title = Title(),
 			.keywords = {
 				u"username"_q,
 				u"nickname"_q,

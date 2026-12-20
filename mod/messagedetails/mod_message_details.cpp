@@ -5,6 +5,7 @@ It is kept outside the official Telegram source tree.
 #include "mod/messagedetails/mod_message_details.h"
 
 #include "mod/messagedetails/mod_message_details_logic.h"
+#include "mod/localization/mod_localization.h"
 
 #include "apiwrap.h"
 #include "base/basic_types.h"
@@ -47,6 +48,7 @@ namespace Mod::MessageDetails {
 namespace {
 
 using namespace Logic;
+using Localization::String;
 
 struct Field {
 	QString label;
@@ -58,13 +60,8 @@ struct Section {
 	std::vector<Field> fields;
 };
 
-[[nodiscard]] bool Russian() {
-	return ResolveLanguage(Lang::GetInstance().id().toStdString())
-		== Language::Russian;
-}
-
-[[nodiscard]] QString Loc(const QString &russian, const QString &english) {
-	return Russian() ? russian : english;
+[[nodiscard]] QString Loc(String id) {
+	return Localization::Tr(id);
 }
 
 [[nodiscard]] QString FormatDate(TimeId date) {
@@ -81,17 +78,17 @@ struct Section {
 [[nodiscard]] QString PeerKind(not_null<PeerData*> peer) {
 	if (const auto user = peer->asUser()) {
 		if (user->isSelf()) {
-			return Loc(u"Сохранённые сообщения"_q, u"Saved messages"_q);
+			return Loc(String::PeerSavedMessages);
 		}
 		return user->isBot()
-			? Loc(u"Бот"_q, u"Bot"_q)
-			: Loc(u"Пользователь"_q, u"User"_q);
+			? Loc(String::PeerBot)
+			: Loc(String::PeerUser);
 	} else if (const auto channel = peer->asChannel()) {
 		return channel->isMegagroup()
-			? Loc(u"Супергруппа"_q, u"Supergroup"_q)
-			: Loc(u"Канал"_q, u"Channel"_q);
+			? Loc(String::PeerSupergroup)
+			: Loc(String::PeerChannel);
 	}
-	return Loc(u"Группа"_q, u"Group"_q);
+	return Loc(String::PeerGroup);
 }
 
 [[nodiscard]] QString BotPeerId(not_null<PeerData*> peer) {
@@ -107,56 +104,56 @@ struct Section {
 
 [[nodiscard]] QString DocumentKind(not_null<DocumentData*> document) {
 	if (document->sticker()) {
-		return Loc(u"Стикер"_q, u"Sticker"_q);
+		return Loc(String::DocSticker);
 	} else if (document->isVideoMessage()) {
-		return Loc(u"Видеосообщение (кружок)"_q, u"Video message (circle)"_q);
+		return Loc(String::DocVideoMessage);
 	} else if (document->isVoiceMessage()) {
-		return Loc(u"Голосовое сообщение"_q, u"Voice message"_q);
+		return Loc(String::DocVoiceMessage);
 	} else if (document->isAnimation() || document->isGifv()) {
-		return u"GIF"_q;
+		return Localization::Tr(Localization::String::DocGif);
 	} else if (document->isVideoFile()) {
-		return Loc(u"Видео"_q, u"Video"_q);
+		return Loc(String::DocVideo);
 	} else if (document->isSong()) {
-		return Loc(u"Аудио"_q, u"Audio"_q);
+		return Loc(String::DocAudio);
 	} else if (document->isAudioFile()) {
-		return Loc(u"Аудиофайл"_q, u"Audio file"_q);
+		return Loc(String::DocAudioFile);
 	} else if (document->isImage()) {
-		return Loc(u"Изображение"_q, u"Image"_q);
+		return Loc(String::DocImage);
 	}
-	return Loc(u"Документ"_q, u"Document"_q);
+	return Loc(String::DocDocument);
 }
 
 [[nodiscard]] QString MediaKind(not_null<Data::Media*> media) {
 	if (media->photo()) {
-		return Loc(u"Фото"_q, u"Photo"_q);
+		return Loc(String::MediaPhoto);
 	} else if (const auto document = media->document()) {
 		return DocumentKind(document);
 	} else if (media->poll()) {
-		return Loc(u"Опрос"_q, u"Poll"_q);
+		return Loc(String::MediaPoll);
 	} else if (media->todolist()) {
-		return Loc(u"Список задач"_q, u"Todo list"_q);
+		return Loc(String::MediaTodoList);
 	} else if (media->webpage()) {
-		return Loc(u"Веб-страница"_q, u"Web page"_q);
+		return Loc(String::MediaWebPage);
 	} else if (media->location()) {
-		return Loc(u"Геолокация"_q, u"Location"_q);
+		return Loc(String::MediaLocation);
 	} else if (media->sharedContact()) {
-		return Loc(u"Контакт"_q, u"Contact"_q);
+		return Loc(String::MediaContact);
 	} else if (media->call()) {
-		return Loc(u"Звонок"_q, u"Call"_q);
+		return Loc(String::MediaCall);
 	} else if (media->game()) {
-		return Loc(u"Игра"_q, u"Game"_q);
+		return Loc(String::MediaGame);
 	} else if (media->invoice()) {
-		return Loc(u"Счёт"_q, u"Invoice"_q);
+		return Loc(String::MediaInvoice);
 	} else if (media->gift()) {
-		return Loc(u"Подарок"_q, u"Gift"_q);
+		return Loc(String::MediaGift);
 	} else if (media->giveawayStart() || media->giveawayResults()) {
-		return Loc(u"Розыгрыш"_q, u"Giveaway"_q);
+		return Loc(String::MediaGiveaway);
 	} else if (media->storyId()) {
-		return Loc(u"История"_q, u"Story"_q);
+		return Loc(String::MediaStory);
 	} else if (media->paper()) {
-		return Loc(u"Обои"_q, u"Wallpaper"_q);
+		return Loc(String::MediaWallpaper);
 	}
-	return Loc(u"Медиа"_q, u"Media"_q);
+	return Loc(String::MediaGeneric);
 }
 
 void AddField(
@@ -176,40 +173,40 @@ void AddField(
 
 	{
 		auto fields = std::vector<Field>();
-		AddField(fields, Loc(u"ID сообщения"_q, u"Message ID"_q),
+		AddField(fields, Loc(String::FieldMessageId),
 			QString::number(item->id.bare));
-		AddField(fields, Loc(u"Полный ID (peer:msg)"_q, u"Full ID (peer:msg)"_q),
+		AddField(fields, Loc(String::FieldFullId),
 			QString::number(item->fullId().peer.value)
 				+ u':'
 				+ QString::number(item->id.bare));
-		AddField(fields, Loc(u"Чат"_q, u"Chat"_q), peer->name());
-		AddField(fields, Loc(u"Тип чата"_q, u"Chat type"_q), PeerKind(peer));
+		AddField(fields, Loc(String::FieldChat), peer->name());
+		AddField(fields, Loc(String::FieldChatType), PeerKind(peer));
 		AddField(fields,
-			Loc(u"ID чата (Telegram API)"_q, u"Chat ID (Telegram API)"_q),
+			Loc(String::FieldChatIdTelegram),
 			QString::number(peerBare));
 		AddField(fields,
-			Loc(u"ID чата (Bot API)"_q, u"Chat ID (Bot API)"_q),
+			Loc(String::FieldChatIdBot),
 			BotPeerId(peer));
-		AddField(fields, Loc(u"Peer ID (raw)"_q, u"Peer ID (raw)"_q),
+		AddField(fields, Loc(String::FieldPeerIdRaw),
 			QString::number(peer->id.value));
-		AddField(fields, Loc(u"Отправитель"_q, u"Sender"_q),
+		AddField(fields, Loc(String::FieldSender),
 			item->from()->name());
-		AddField(fields, Loc(u"ID отправителя"_q, u"Sender ID"_q),
+		AddField(fields, Loc(String::FieldSenderId),
 			QString::number(item->from()->id.value & PeerId::kChatTypeMask));
 		if (const auto author = item->author(); author.get() != item->from().get()) {
-			AddField(fields, Loc(u"Автор"_q, u"Author"_q), author->name());
+			AddField(fields, Loc(String::FieldAuthor), author->name());
 		}
 		if (const auto bot = item->viaBot()) {
 			const auto name = bot->username().isEmpty()
 				? bot->name()
 				: (u'@' + bot->username());
-			AddField(fields, Loc(u"Через бота"_q, u"Via bot"_q), name);
+			AddField(fields, Loc(String::FieldViaBot), name);
 		}
-		AddField(fields, Loc(u"Дата"_q, u"Date"_q),
+		AddField(fields, Loc(String::FieldDate),
 			FormatDate(item->date()));
 		if (const auto edited = item->Get<HistoryMessageEdited>();
 			edited && edited->date) {
-			AddField(fields, Loc(u"Изменено"_q, u"Edited"_q),
+			AddField(fields, Loc(String::FieldEdited),
 				FormatDate(edited->date));
 		}
 		if (const auto forwarded = item->Get<HistoryMessageForwarded>()) {
@@ -220,82 +217,82 @@ void AddField(
 				from = forwarded->originalHiddenSenderInfo->name;
 			}
 			if (from.isEmpty()) {
-				from = Loc(u"Скрытый отправитель"_q, u"Hidden sender"_q);
+				from = Loc(String::HiddenSender);
 			}
-			AddField(fields, Loc(u"Переслано от"_q, u"Forwarded from"_q), from);
+			AddField(fields, Loc(String::FieldForwardedFrom), from);
 			if (forwarded->originalDate) {
-				AddField(fields, Loc(u"Дата оригинала"_q, u"Original date"_q),
+				AddField(fields, Loc(String::FieldOriginalDate),
 					FormatDate(forwarded->originalDate));
 			}
 			if (forwarded->originalId) {
-				AddField(fields, Loc(u"ID оригинала"_q, u"Original ID"_q),
+				AddField(fields, Loc(String::FieldOriginalId),
 					QString::number(forwarded->originalId.bare));
 			}
 		}
 		if (const auto replyId = item->replyToId()) {
-			AddField(fields, Loc(u"Ответ на"_q, u"Reply to"_q),
+			AddField(fields, Loc(String::FieldReplyTo),
 				u'#' + QString::number(replyId.bare));
 		}
 		if (const auto topicId = item->topicRootId()) {
-			AddField(fields, Loc(u"Тема"_q, u"Topic"_q),
+			AddField(fields, Loc(String::FieldTopic),
 				u'#' + QString::number(topicId.bare));
 		}
-		AddField(fields, Loc(u"Направление"_q, u"Direction"_q),
+		AddField(fields, Loc(String::FieldDirection),
 			item->out()
-				? Loc(u"Исходящее"_q, u"Outgoing"_q)
-				: Loc(u"Входящее"_q, u"Incoming"_q));
+				? Loc(String::ValueOutgoing)
+				: Loc(String::ValueIncoming));
 		auto kind = item->isService()
-			? Loc(u"Служебное"_q, u"Service"_q)
+			? Loc(String::ValueService)
 			: item->isEphemeral()
-			? Loc(u"Эфемерное"_q, u"Ephemeral"_q)
+			? Loc(String::ValueEphemeral)
 			: item->isRegular()
-			? Loc(u"Обычное"_q, u"Regular"_q)
-			: Loc(u"Локальное"_q, u"Local"_q);
-		AddField(fields, Loc(u"Тип сообщения"_q, u"Message kind"_q), kind);
+			? Loc(String::ValueRegular)
+			: Loc(String::ValueLocal);
+		AddField(fields, Loc(String::FieldMessageKind), kind);
 
 		auto flags = QStringList();
 		if (item->isPinned()) {
-			flags.push_back(Loc(u"закреплено"_q, u"pinned"_q));
+			flags.push_back(Loc(String::FlagPinned));
 		}
 		if (item->isSilent()) {
-			flags.push_back(Loc(u"без звука"_q, u"silent"_q));
+			flags.push_back(Loc(String::FlagSilent));
 		}
 		if (item->isScheduled()) {
-			flags.push_back(Loc(u"отложено"_q, u"scheduled"_q));
+			flags.push_back(Loc(String::FlagScheduled));
 		}
 		if (item->isPost()) {
-			flags.push_back(Loc(u"пост"_q, u"post"_q));
+			flags.push_back(Loc(String::FlagPost));
 		}
 		if (item->isEphemeral()) {
-			flags.push_back(Loc(u"эфемерное"_q, u"ephemeral"_q));
+			flags.push_back(Loc(String::FlagEphemeral));
 		}
 		if (const auto media = item->media(); media && media->hasSpoiler()) {
-			flags.push_back(Loc(u"спойлер"_q, u"spoiler"_q));
+			flags.push_back(Loc(String::FlagSpoiler));
 		}
 		if (!flags.isEmpty()) {
-			AddField(fields, Loc(u"Флаги"_q, u"Flags"_q),
+			AddField(fields, Loc(String::FieldFlags),
 				flags.join(u", "_q));
 		}
 		if (item->viewsCount() >= 0) {
-			AddField(fields, Loc(u"Просмотры"_q, u"Views"_q),
+			AddField(fields, Loc(String::FieldViews),
 				QString::number(item->viewsCount()));
 		}
 		if (item->repliesCount() >= 0) {
-			AddField(fields, Loc(u"Ответы"_q, u"Replies"_q),
+			AddField(fields, Loc(String::FieldReplies),
 				QString::number(item->repliesCount()));
 		}
 		if (item->hasDirectLink()) {
 			const auto link = item->history()->session().api()
 				.exportDirectMessageLink(item, false);
-			AddField(fields, Loc(u"Ссылка"_q, u"Link"_q), link);
+			AddField(fields, Loc(String::FieldLink), link);
 		}
 		if (item->ttlDestroyAt() > 0) {
-			AddField(fields, Loc(u"Удаление"_q, u"Expires"_q),
+			AddField(fields, Loc(String::FieldExpires),
 				FormatDate(item->ttlDestroyAt()));
 		}
 		if (const auto media = item->media()) {
 			if (media->ttlSeconds() > 0) {
-				AddField(fields, Loc(u"TTL медиа"_q, u"Media TTL"_q),
+				AddField(fields, Loc(String::FieldMediaTtl),
 					QString::fromStdString(FormatDuration(
 						std::int64_t(media->ttlSeconds()))));
 			}
@@ -306,30 +303,30 @@ void AddField(
 			for (const auto &row : markup->data.rows) {
 				count += int(row.size());
 			}
-			AddField(fields, Loc(u"Инлайн-кнопок"_q, u"Inline buttons"_q),
+			AddField(fields, Loc(String::FieldInlineButtons),
 				QString::number(count));
 		}
 		if (!fields.empty()) {
-			sections.push_back({ Loc(u"Основное"_q, u"General"_q),
+			sections.push_back({ Loc(String::SectionGeneral),
 				std::move(fields) });
 		}
 	}
 	if (const auto media = item->media()) {
 		auto fields = std::vector<Field>();
-		AddField(fields, Loc(u"Тип медиа"_q, u"Media kind"_q),
+		AddField(fields, Loc(String::FieldMediaKind),
 			MediaKind(media));
 		if (const auto photo = media->photo()) {
-			AddField(fields, Loc(u"ID фото"_q, u"Photo ID"_q),
+			AddField(fields, Loc(String::FieldPhotoId),
 				QString::number(photo->id));
 			const auto width = photo->width();
 			const auto height = photo->height();
 			if (width > 0 && height > 0) {
-				AddField(fields, Loc(u"Размер"_q, u"Dimensions"_q),
+				AddField(fields, Loc(String::FieldDimensions),
 					QString("%1 × %2").arg(width).arg(height));
 			}
 			if (const auto bytes = photo->imageByteSize(Data::PhotoSize::Large);
 				bytes > 0) {
-				AddField(fields, Loc(u"Размер файла"_q, u"File size"_q),
+				AddField(fields, Loc(String::FieldFileSize),
 					QString::fromStdString(FormatBytes(
 						std::uint64_t(bytes)))
 						+ u" ("_q
@@ -338,18 +335,18 @@ void AddField(
 			}
 		}
 		if (const auto document = media->document()) {
-			AddField(fields, Loc(u"ID документа"_q, u"Document ID"_q),
+			AddField(fields, Loc(String::FieldDocumentId),
 				QString::number(document->id));
 			if (!document->filename().isEmpty()) {
-				AddField(fields, Loc(u"Имя файла"_q, u"File name"_q),
+				AddField(fields, Loc(String::FieldFileName),
 					document->filename());
 			}
 			if (!document->mimeString().isEmpty()) {
-				AddField(fields, u"MIME"_q, document->mimeString());
+				AddField(fields, Localization::Tr(Localization::String::FieldMime), document->mimeString());
 			}
 			if (document->size > 0) {
 				const auto size = std::uint64_t(document->size);
-				AddField(fields, Loc(u"Размер файла"_q, u"File size"_q),
+				AddField(fields, Loc(String::FieldFileSize),
 					QString::fromStdString(FormatBytes(size))
 						+ u" ("_q
 						+ QString::number(document->size)
@@ -357,52 +354,52 @@ void AddField(
 			}
 			if (document->dimensions.width() > 0
 				&& document->dimensions.height() > 0) {
-				AddField(fields, Loc(u"Разрешение"_q, u"Dimensions"_q),
+				AddField(fields, Loc(String::FieldResolution),
 					QString("%1 × %2")
 						.arg(document->dimensions.width())
 						.arg(document->dimensions.height()));
 			}
 			if (document->duration() > 0) {
-				AddField(fields, Loc(u"Длительность"_q, u"Duration"_q),
+				AddField(fields, Loc(String::FieldDuration),
 					QString::fromStdString(FormatDuration(
 						document->duration() / 1000)));
 			}
 		}
 		if (const auto page = media->webpage()) {
 			if (!page->title.isEmpty()) {
-				AddField(fields, Loc(u"Заголовок"_q, u"Title"_q), page->title);
+				AddField(fields, Loc(String::FieldTitle), page->title);
 			}
 			if (!page->url.isEmpty()) {
-				AddField(fields, u"URL"_q, page->url);
+				AddField(fields, Localization::Tr(Localization::String::FieldUrl), page->url);
 			}
 		}
 		if (const auto contact = media->sharedContact()) {
 			const auto name = (contact->firstName + u' ' + contact->lastName).trimmed();
 			if (!name.isEmpty()) {
-				AddField(fields, Loc(u"Имя"_q, u"Name"_q), name);
+				AddField(fields, Loc(String::FieldName), name);
 			}
 			if (!contact->phoneNumber.isEmpty()) {
-				AddField(fields, Loc(u"Телефон"_q, u"Phone"_q),
+				AddField(fields, Loc(String::FieldPhone),
 					contact->phoneNumber);
 			}
 		}
 		if (!fields.empty()) {
-			sections.push_back({ Loc(u"Медиа"_q, u"Media"_q),
+			sections.push_back({ Loc(String::MediaGeneric),
 				std::move(fields) });
 		}
 	}
 	if (!text.text.isEmpty()) {
 		auto fields = std::vector<Field>();
-		AddField(fields, Loc(u"Длина"_q, u"Length"_q),
+		AddField(fields, Loc(String::FieldLength),
 			QString::number(text.text.size())
-				+ Loc(u" симв."_q, u" chars"_q));
-		AddField(fields, Loc(u"Сущностей"_q, u"Entities"_q),
+				+ Loc(String::CharsSuffix));
+		AddField(fields, Loc(String::FieldEntities),
 			QString::number(int(text.entities.size())));
 		const auto truncated = QString::fromStdString(TruncateText(
 		text.text.toStdString(),
 			1500));
-		AddField(fields, Loc(u"Текст"_q, u"Text"_q), truncated);
-		sections.push_back({ Loc(u"Содержимое"_q, u"Content"_q),
+		AddField(fields, Loc(String::FieldText), truncated);
+		sections.push_back({ Loc(String::SectionContent),
 			std::move(fields) });
 	}
 	return sections;
@@ -428,10 +425,9 @@ void ShowDetails(
 		not_null<HistoryItem*> item) {
 	auto sections = BuildSections(item);
 	const auto plain = BuildPlainText(sections);
-	const auto title = Loc(u"Информация о сообщении"_q, u"Message info"_q);
-	const auto copyAll = Loc(u"Скопировать всё"_q, u"Copy all"_q);
-	const auto copied = Loc(u"Скопировано в буфер обмена"_q,
-		u"Copied to clipboard"_q);
+	const auto title = Loc(String::MessageInfoTitle);
+	const auto copyAll = Loc(String::CopyAll);
+	const auto copied = Loc(String::CopiedToast);
 	const auto weak = base::make_weak(controller);
 	controller->show(Box([=, sections = std::move(sections)](
 			not_null<Ui::GenericBox*> box) {
@@ -483,7 +479,7 @@ void AddAction(
 	const auto weak = base::make_weak(controller);
 	const auto itemId = item->fullId();
 	menu->addAction(
-		Loc(u"Информация о сообщении"_q, u"Message info"_q),
+		Loc(String::MessageInfoTitle),
 		[weak, itemId] {
 			const auto strong = weak.get();
 			if (!strong) {

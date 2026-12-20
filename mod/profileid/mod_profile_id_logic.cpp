@@ -49,11 +49,14 @@ std::string FormatPeerId(PeerType type, std::uint64_t bareId, ApiMode mode) {
 std::string DisplayPeerId(
 		const State &state,
 		PeerType type,
-		std::uint64_t bareId,
-		ApiMode mode) {
-	return state.enabled
-		? FormatPeerId(type, bareId, mode)
-		: std::string();
+		std::uint64_t bareId) {
+	if (state.mode == Mode::Hidden) {
+		return {};
+	}
+	return FormatPeerId(
+		type,
+		bareId,
+		state.mode == Mode::BotApi ? ApiMode::Bot : ApiMode::Telegram);
 }
 
 } // namespace Mod::ProfileId::Logic

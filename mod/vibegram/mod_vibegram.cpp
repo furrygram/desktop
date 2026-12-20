@@ -5,6 +5,7 @@ It is kept outside the official Telegram source tree.
 #include "mod/vibegram/mod_vibegram.h"
 
 #include "mod/lastseen/mod_lastseen.h"
+#include "mod/localization/mod_localization.h"
 #include "mod/phonespoiler/mod_phone_spoiler.h"
 #include "mod/profileid/mod_profile_id.h"
 #include "mod/usernamespoiler/mod_username_spoiler.h"
@@ -136,8 +137,8 @@ void BuildVersionInfo(SectionBuilder &builder) {
 	builder.add([](const WidgetContext &ctx) -> SectionBuilder::WidgetToAdd {
 		auto label = object_ptr<Ui::FlatLabel>(
 			ctx.container,
-			rpl::single(u"Custom Telegram Desktop fork with its own "
-				"modules and settings."_q),
+			rpl::single(Localization::Tr(
+				Localization::String::VibeGramDescription)),
 			st::settingsSearchNoResults);
 		label->setTryMakeSimilarLines(true);
 		return {
@@ -156,12 +157,14 @@ void BuildCategories(SectionBuilder &builder) {
 	builder.addDivider();
 	builder.addSkip();
 
-	builder.addSubsectionTitle(rpl::single(u"Categories"_q));
+	builder.addSubsectionTitle(rpl::single(
+		Localization::Tr(Localization::String::Categories)));
 
 	builder.addButton({
 		.id = u"vibegram/approximate_last_seen"_q,
-		.title = rpl::single(u"Approximate last seen"_q),
-		.icon = { &st::menuIconWhenOnline },
+		.title = rpl::single(Localization::Tr(
+			Localization::String::ApproximateLastSeen)),
+		.st = &st::settingsButtonNoIcon,
 		.toggled = rpl::single(
 			Mod::LastSeen::ApproximateLastSeenEnabled()),
 		.onClick = [] {
@@ -186,7 +189,8 @@ void BuildLinks(SectionBuilder &builder) {
 	builder.addDivider();
 	builder.addSkip();
 
-	builder.addSubsectionTitle(rpl::single(u"Links"_q));
+	builder.addSubsectionTitle(rpl::single(
+		Localization::Tr(Localization::String::Links)));
 
 	const auto controller = builder.controller();
 	const auto addPlaceholder = [&](
@@ -195,20 +199,31 @@ void BuildLinks(SectionBuilder &builder) {
 		builder.addButton({
 			.title = std::move(title),
 			.icon = { icon },
-			.label = rpl::single(u"soon"_q),
+			.label = rpl::single(
+				Localization::Tr(Localization::String::Soon)),
 			.onClick = [controller] {
 				if (controller) {
 					controller->showToast(
-						u"VibeGram links are not configured yet."_q);
+						Localization::Tr(
+							Localization::String::LinksNotConfigured));
 				}
 			},
 		});
 	};
 
-	addPlaceholder(rpl::single(u"Channel"_q), &st::menuIconChannel);
-	addPlaceholder(rpl::single(u"Chats"_q), &st::menuIconChats);
-	addPlaceholder(rpl::single(u"Translate"_q), &st::menuIconTranslate);
-	addPlaceholder(rpl::single(u"Documentation"_q), &st::menuIconIpAddress);
+	addPlaceholder(
+		rpl::single(Localization::Tr(Localization::String::LinkChannel)),
+		&st::menuIconChannel);
+	addPlaceholder(
+		rpl::single(Localization::Tr(Localization::String::LinkChats)),
+		&st::menuIconChats);
+	addPlaceholder(
+		rpl::single(Localization::Tr(Localization::String::LinkTranslate)),
+		&st::menuIconTranslate);
+	addPlaceholder(
+		rpl::single(Localization::Tr(
+			Localization::String::LinkDocumentation)),
+		&st::menuIconIpAddress);
 
 	builder.addSkip();
 }
@@ -267,7 +282,8 @@ bool IsOwnSettingsSection(const Settings::Type &type) {
 
 void AddSettingsMenuEntry(Settings::Builder::SectionBuilder &builder) {
 	builder.addSectionButton({
-		.title = rpl::single(u"VibeGram Settings"_q),
+		.title = rpl::single(Localization::Tr(
+			Localization::String::VibeGramSettingsEntry)),
 		.targetSection = VibeGramSection::Id(),
 		.icon = { &st::menuIconSettings },
 		.keywords = { u"vibegram"_q, u"mod"_q, u"modules"_q },

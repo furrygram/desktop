@@ -2,251 +2,121 @@
 This file is part of a custom tdesktop modification.
 It is kept outside the official Telegram source tree.
 */
+#include "mod/localization/mod_localization.h"
 #include "mod/profileid/mod_profile_id.h"
 
-#include "base/basic_types.h"
-#include "lang/lang_text_entity.h"
 #include "settings/settings_builder.h"
-#include "ui/effects/animations.h"
-#include "ui/painter.h"
-#include "ui/widgets/buttons.h"
+#include "ui/boxes/single_choice_box.h"
+#include "ui/layers/generic_box.h"
 #include "ui/widgets/checkbox.h"
-#include "ui/wrap/slide_wrap.h"
-#include "ui/wrap/vertical_layout.h"
+#include "window/window_session_controller.h"
 
-#include "styles/style_boxes.h"
-#include "styles/style_edit_peer_members.h"
-#include "styles/style_info.h"
 #include "styles/style_settings.h"
-#include "styles/style_widgets.h"
 
 #include <QtCore/QString>
 
-#include <algorithm>
-#include <optional>
+#include <vector>
 
 namespace Mod::ProfileId {
 namespace {
 
 using namespace Settings::Builder;
 
-constexpr auto kTitle = "Show profile ID";
-
-[[nodiscard]] style::margins CheckboxPadding() {
-	auto padding = st::settingsCheckboxPadding;
-	padding.setLeft(padding.left() + st::settingsCheckboxesSkip);
-	return padding;
+[[nodiscard]] QString Title() {
+	return Localization::Tr(Localization::String::ShowDialogId);
 }
 
-class ExpandArrow final : public Ui::RpWidget {
-public:
-	explicit ExpandArrow(QWidget *parent)
-	: Ui::RpWidget(parent) {
-		resize(st::permissionsExpandIcon.size());
-		setAttribute(Qt::WA_TransparentForMouseEvents);
+[[nodiscard]] QString ModeLabel(Logic::Mode mode) {
+	using Localization::String;
+	switch (mode) {
+	case Logic::Mode::Hidden:
+		return Localization::Tr(String::ModeHidden);
+	case Logic::Mode::Telegram:
+		return Localization::Tr(String::TelegramApi);
+	case Logic::Mode::BotApi:
+		return Localization::Tr(String::BotApi);
 	}
-
-	void setExpanded(bool expanded) {
-		if (_expanded == expanded) {
-			return;
-		}
-		const auto from = _expanded ? 1. : 0.;
-		const auto to = expanded ? 1. : 0.;
-		_expanded = expanded;
-		_animation.start(
-			[=] { update(); },
-			from,
-			to,
-			st::slideWrapDuration,
-			anim::easeOutCubic);
-	}
-
-protected:
-	void paintEvent(QPaintEvent *) override {
-		auto p = QPainter(this);
-		const auto progress = _animation.value(_expanded ? 1. : 0.);
-		auto hq = std::optional<PainterHighQualityEnabler>();
-		if (progress > 0.) {
-			hq.emplace(p);
-			const auto center = QPointF(
-				st::permissionsExpandIcon.width() / 2.,
-				st::permissionsExpandIcon.height() / 2.);
-			p.translate(center);
-			p.rotate(progress * 180.);
-			p.translate(-center);
-		}
-		st::permissionsExpandIcon.paint(p, 0, 0, width());
-	}
-
-private:
-	Ui::Animations::Simple _animation;
-	bool _expanded = false;
-};
-
-class ToggleArea final : public Ui::AbstractButton {
-public:
-	ToggleArea(QWidget *parent, not_null<Ui::AbstractCheckView*> view)
-	: Ui::AbstractButton(parent)
-	, _view(view) {
-		setPointerCursor(true);
-	}
-
-protected:
-	void paintEvent(QPaintEvent *) override {
-		auto p = QPainter(this);
-		const auto separatorHeight = 2 * st::powerSavingButtonNoIcon.toggle.border
-			+ st::powerSavingButtonNoIcon.toggle.diameter;
-		p.fillRect(
-			QRect(
-				0,
-				(height() - separatorHeight) / 2,
-				st::lineWidth,
-				separatorHeight),
-			st::powerSavingButtonNoIcon.textBgOver);
-		const auto size = _view->getSize();
-		const auto left = width()
-			- st::powerSavingButtonNoIcon.toggleSkip
-			- size.width();
-		_view->paint(
-			p,
-			left,
-			(height() - size.height()) / 2,
-			width());
-	}
-
-private:
-	const not_null<Ui::AbstractCheckView*> _view;
-};
+	return {};
+}
 
 } // namespace
 
 void AddSettings(SectionBuilder &builder) {
-	builder.add([](const WidgetContext &ctx) -> SectionBuilder::WidgetToAdd {
-		auto layout = object_ptr<Ui::VerticalLayout>(ctx.container);
-		auto headerText = layout->lifetime().make_state<
-			rpl::variable<TextWithEntities>>(
-				tr::marked(QString::fromLatin1(kTitle)));
-		auto header = object_ptr<Ui::SettingsButton>(
-			layout.get(),
-			headerText->value(),
-			st::powerSavingButtonNoIcon);
-		const auto headerRaw = header.data();
+	const auto controller = builder.controller();
+	builder.addButton({
+		.id = SettingsControlId(),
+		.title = rpl::single(Title()),
+		.st = &st::settingsButtonNoIcon,
+		.label = StateValue() | rpl::map([](const Logic::State &state) {
+			return ModeLabel(state.mode);
+		}),
+		.onClick = [=] {
+			if (!controller) {
+				return;
+			}
+			auto options = std::vector<QString>{
+				ModeLabel(Logic::Mode::Hidden),
+				ModeLabel(Logic::Mode::Telegram),
+				ModeLabel(Logic::Mode::BotApi),
+			};
+			controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+				SingleChoiceBox(box, {
+					.title = rpl::single(Title()),
+					.options = options,
+					.initialSelection = int(CurrentState().mode),
+					.callback = [](int index) {
+						auto state = CurrentState();
+						state.mode = static_cast<Logic::Mode>(index);
+						SetState(state);
+					},
+				});
+			}));
+		},
+		.keywords = {
+			u"profile"_q,
+			u"id"_q,
+			u"dialog"_q,
+			u"peer"_q,
+			u"bot"_q,
+			u"telegram"_q,
+			u"spoiler"_q,
+			u"vibegram"_q,
+			u"диалог"_q,
+			u"спойлер"_q,
+		},
+	});
 
-		auto padding = st::powerSavingButtonNoIcon.padding;
-		padding.setRight(padding.right() + st::rightsButtonToggleWidth);
-		headerRaw->setPaddingOverride(padding);
-
-		auto wrap = object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
-			layout.get(),
-			object_ptr<Ui::VerticalLayout>(layout.get()));
-		const auto wrapRaw = wrap.data();
-		const auto inner = wrapRaw->entity();
-
-		auto arrow = Ui::CreateChild<ExpandArrow>(headerRaw);
-		auto checkView = headerRaw->lifetime().make_state<Ui::ToggleView>(
-			st::powerSavingButtonNoIcon.toggle,
-			false,
-			Fn<void()>());
-		auto toggleArea = Ui::CreateChild<ToggleArea>(headerRaw, checkView);
-		checkView->setUpdateCallback([=] { toggleArea->update(); });
-
-		const auto placeArrow = [=] {
-			const auto textWidth = st::powerSavingButtonNoIcon.style.font->width(
-				QString::fromLatin1(kTitle));
-			const auto left = std::min(
-				st::powerSavingButtonNoIcon.padding.left() + textWidth,
-				headerRaw->width()
-					- st::rightsButtonToggleWidth
-					- arrow->width());
-			arrow->moveToLeft(
-				std::max(st::powerSavingButtonNoIcon.padding.left(), left),
-				(headerRaw->height() - arrow->height()) / 2);
-		};
-
-		rpl::combine(
-			headerRaw->widthValue(),
-			headerRaw->heightValue()
-		) | rpl::on_next([=](int width, int height) {
-			toggleArea->setGeometry(
-				width - st::rightsButtonToggleWidth,
-				0,
-				st::rightsButtonToggleWidth,
-				height);
-			placeArrow();
-		}, headerRaw->lifetime());
-
-		auto spoilerCheckbox = inner->add(
-			object_ptr<Ui::Checkbox>(
-				inner,
-				u"Spoiler"_q,
-				CurrentState().spoiler,
-				st::settingsCheckbox),
-			CheckboxPadding());
-
-		{
-			auto ripple = Ui::CreateChild<Ui::RippleButton>(
-				inner,
-				st::defaultRippleAnimation);
-			ripple->stackUnder(spoilerCheckbox);
-			spoilerCheckbox->setAttribute(Qt::WA_TransparentForMouseEvents);
-			rpl::combine(
-				inner->widthValue(),
-				spoilerCheckbox->geometryValue()
-			) | rpl::on_next([=](int width, const QRect &rect) {
-				ripple->setGeometry(0, rect.y(), width, rect.height());
-			}, ripple->lifetime());
-			ripple->setClickedCallback([=] {
-				auto state = CurrentState();
-				state.spoiler = !state.spoiler;
-				SetState(state);
-			});
-		}
-
-		wrapRaw->hide(anim::type::instant);
-		layout->add(std::move(header));
-		layout->add(std::move(wrap));
-
-		headerRaw->addClickHandler([=] {
-			wrapRaw->toggle(!wrapRaw->toggled(), anim::type::normal);
-		});
-		toggleArea->setClickedCallback([=] {
+	const auto spoiler = builder.addCheckbox({
+		.id = u"vibegram/show_profile_id_spoiler"_q,
+		.title = rpl::single(
+			Localization::Tr(Localization::String::Spoiler)),
+		.checked = CurrentState().spoiler,
+		.keywords = {
+			u"spoiler"_q,
+			u"profile"_q,
+			u"id"_q,
+			u"vibegram"_q,
+			u"спойлер"_q,
+		},
+		.shown = StateValue() | rpl::map([](const Logic::State &state) {
+			return state.mode != Logic::Mode::Hidden;
+		}),
+	});
+	if (spoiler) {
+		spoiler->checkedChanges() | rpl::on_next([=](bool checked) {
 			auto state = CurrentState();
-			state.enabled = !state.enabled;
+			if (state.spoiler == checked) {
+				return;
+			}
+			state.spoiler = checked;
 			SetState(state);
-		});
-		wrapRaw->toggledValue(
-		) | rpl::on_next([=](bool expanded) {
-			arrow->setExpanded(expanded);
-		}, arrow->lifetime());
-		StateValue(
-		) | rpl::on_next([=](const Logic::State &state) {
-			checkView->setChecked(state.enabled, anim::type::normal);
-			spoilerCheckbox->setChecked(
+		}, spoiler->lifetime());
+		StateValue() | rpl::on_next([=](const Logic::State &state) {
+			spoiler->setChecked(
 				state.spoiler,
 				Ui::Checkbox::NotifyAboutChange::DontNotify);
-			placeArrow();
-		}, headerRaw->lifetime());
-
-		return {
-			.widget = std::move(layout),
-			.margin = style::margins(),
-			.align = style::al_top,
-		};
-	}, [] {
-		return SearchEntry{
-			.id = SettingsControlId(),
-			.title = QString::fromLatin1(kTitle),
-			.keywords = {
-				u"profile"_q,
-				u"id"_q,
-				u"peer"_q,
-				u"bot"_q,
-				u"telegram"_q,
-				u"spoiler"_q,
-				u"vibegram"_q,
-			},
-		};
-	});
+		}, spoiler->lifetime());
+	}
 }
 
 } // namespace Mod::ProfileId

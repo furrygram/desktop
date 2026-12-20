@@ -60,45 +60,49 @@ int main() {
 		"zero id is empty");
 
 	const auto defaults = State{};
-	Check(!defaults.enabled, "default state is disabled");
+	Check(defaults.mode == Mode::Hidden, "default mode is hidden");
 	Check(!defaults.spoiler, "default spoiler is off");
 
-	const auto disabled = State{ .enabled = false };
+	const auto hidden = State{ .mode = Mode::Hidden };
 	Check(
-		DisplayPeerId(disabled, PeerType::Channel, 42, ApiMode::Telegram).empty(),
-		"disabled hides telegram id");
+		DisplayPeerId(hidden, PeerType::Channel, 42).empty(),
+		"hidden mode hides channel id");
 	Check(
-		DisplayPeerId(disabled, PeerType::Channel, 42, ApiMode::Bot).empty(),
-		"disabled hides bot id");
+		DisplayPeerId(hidden, PeerType::Chat, 42).empty(),
+		"hidden mode hides chat id");
+	Check(
+		DisplayPeerId(hidden, PeerType::User, 42).empty(),
+		"hidden mode hides user id");
 
-	const auto enabled = State{ .enabled = true };
+	const auto telegram = State{ .mode = Mode::Telegram };
 	Check(
-		DisplayPeerId(enabled, PeerType::Channel, 42, ApiMode::Telegram) == "42",
-		"enabled shows telegram id");
+		DisplayPeerId(telegram, PeerType::Channel, 42) == "42",
+		"telegram mode shows positive channel id");
 	Check(
-		DisplayPeerId(enabled, PeerType::Channel, 42, ApiMode::Bot)
-			== "-1000000000042",
-		"enabled shows bot id");
+		DisplayPeerId(telegram, PeerType::Chat, 42) == "42",
+		"telegram mode shows positive chat id");
 	Check(
-		DisplayPeerId(enabled, PeerType::Chat, 42, ApiMode::Telegram) == "42",
-		"enabled shows positive telegram chat id");
+		DisplayPeerId(telegram, PeerType::User, 42) == "42",
+		"telegram mode shows positive user id");
 	Check(
-		DisplayPeerId(enabled, PeerType::Chat, 42, ApiMode::Bot) == "-42",
-		"enabled shows negative bot chat id");
-	Check(
-		DisplayPeerId(enabled, PeerType::User, 42, ApiMode::Telegram) == "42",
-		"enabled shows telegram user id");
-	Check(
-		DisplayPeerId(enabled, PeerType::User, 42, ApiMode::Bot) == "42",
-		"enabled shows bot user id");
+		DisplayPeerId(telegram, PeerType::Channel, 0).empty(),
+		"telegram mode hides zero id");
 
-	const auto spoiled = State{ .enabled = true, .spoiler = true };
+	const auto bot = State{ .mode = Mode::BotApi };
+	Check(
+		DisplayPeerId(bot, PeerType::User, 42) == "42",
+		"bot mode keeps user id positive");
+	Check(
+		DisplayPeerId(bot, PeerType::Chat, 42) == "-42",
+		"bot mode prefixes private chat id with minus");
+	Check(
+		DisplayPeerId(bot, PeerType::Channel, 42) == "-1000000000042",
+		"bot mode prefixes channel id with -100");
+
+	const auto spoiled = State{ .mode = Mode::BotApi, .spoiler = true };
 	Check(spoiled.spoiler, "spoiler flag can be enabled");
 	Check(
-		DisplayPeerId(spoiled, PeerType::User, 42, ApiMode::Telegram) == "42",
-		"spoiler does not change telegram id text");
-	Check(
-		DisplayPeerId(spoiled, PeerType::User, 42, ApiMode::Bot) == "42",
+		DisplayPeerId(spoiled, PeerType::Channel, 42) == "-1000000000042",
 		"spoiler does not change bot id text");
 
 	std::puts("mod_profile_id_logic: all checks passed");
