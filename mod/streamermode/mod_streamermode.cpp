@@ -4,6 +4,7 @@ It is kept outside the official Telegram source tree.
 */
 #include "mod/streamermode/mod_streamermode.h"
 
+#include "base/event_filter.h"
 #include "mod/localization/mod_localization.h"
 #include "settings.h"
 #include "settings/settings_builder.h"
@@ -146,6 +147,7 @@ struct Tracker {
 	DWORD previousAffinity = WDA_NONE;
 	bool protectedWindow = false;
 	std::unique_ptr<BlurBackdrop> backdrop;
+	rpl::lifetime filterLifetime;
 };
 
 struct State {
@@ -242,7 +244,7 @@ void HideBackdrop(Tracker &tracker) {
 	}
 }
 
-void UpdateBackdrop(Tracker &tracker, QWidget *window) {
+void SyncBackdropGeometry(Tracker &tracker, QWidget *window) {
 	EnsureProtection(tracker, window);
 	if (!tracker.backdrop) {
 		tracker.backdrop = std::make_unique<BlurBackdrop>();
@@ -264,10 +266,6 @@ void UpdateBackdrop(Tracker &tracker, QWidget *window) {
 	if (!tracker.backdrop->isVisible()) {
 		tracker.backdrop->show();
 	}
-	const auto snapshot = window->grab(frame);
-	if (!snapshot.isNull()) {
-		tracker.backdrop->setBlurred(BlurImage(snapshot.toImage()));
-	}
 	const auto windowHandle = reinterpret_cast<HWND>(window->winId());
 	const auto backdropHandle = reinterpret_cast<HWND>(
 		tracker.backdrop->winId());
@@ -285,6 +283,25 @@ void UpdateBackdrop(Tracker &tracker, QWidget *window) {
 				| SWP_NOOWNERZORDER
 				| SWP_SHOWWINDOW);
 	}
+}
+
+void RefreshBackdropImage(Tracker &tracker, QWidget *window) {
+	if (!tracker.backdrop) {
+		return;
+	}
+	const auto frame = VisibleFrame(window);
+	if (frame.isEmpty()) {
+		return;
+	}
+	const auto snapshot = window->grab(frame);
+	if (!snapshot.isNull()) {
+		tracker.backdrop->setBlurred(BlurImage(snapshot.toImage()));
+	}
+}
+
+void UpdateBackdrop(Tracker &tracker, QWidget *window) {
+	SyncBackdropGeometry(tracker, window);
+	RefreshBackdropImage(tracker, window);
 }
 
 void DestroyTracker(std::unique_ptr<Tracker> &tracker) {
@@ -340,6 +357,31 @@ void AddTracker(not_null<QWidget*> window) {
 	}
 	auto tracker = std::make_unique<Tracker>();
 	tracker->window = window.get();
+	const auto raw = tracker.get();
+	base::install_event_filter(
+		window,
+		[raw](not_null<QEvent*> event) {
+			const auto type = event->type();
+			if (type == QEvent::Hide) {
+				HideBackdrop(*raw);
+			} else if (type == QEvent::Move
+				|| type == QEvent::Resize
+				|| type == QEvent::Show
+				|| type == QEvent::WindowStateChange
+				|| type == QEvent::ZOrderChange
+				|| type == QEvent::ActivationChange) {
+				const auto window = raw->window.data();
+				if (window
+					&& window->isVisible()
+					&& !window->isMinimized()) {
+					SyncBackdropGeometry(*raw, window);
+				} else {
+					HideBackdrop(*raw);
+				}
+			}
+			return base::EventFilterResult::Continue;
+		},
+		tracker->filterLifetime);
 	state.trackers.push_back(std::move(tracker));
 }
 
