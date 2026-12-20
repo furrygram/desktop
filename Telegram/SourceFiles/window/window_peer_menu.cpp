@@ -96,6 +96,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
 #include "mainwidget.h"
+#include "mod/msghistory/mod_msg_history.h"
 #include "media/stories/media_stories_post.h"
 #include "menu/menu_check_item.h"
 #include "menu/menu_mark_as_read.h"
@@ -4361,6 +4362,16 @@ void FillDialogsEntryMenu(
 		Dialogs::EntryState request,
 		const PeerMenuCallback &callback,
 		Fn<void()> restartBot) {
+	if (request.section == Dialogs::EntryState::Section::History) {
+		if (const auto peer = request.key.peer()) {
+			const auto topic = request.key.topic();
+			Mod::MessageHistory::AddPeerMenuActions(
+				controller,
+				peer,
+				topic ? topic->rootId() : MsgId(),
+				callback);
+		}
+	}
 	Filler(controller, request, callback, std::move(restartBot)).fill();
 }
 

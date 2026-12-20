@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_service_message.h"
 
+#include "mod/msghistory/mod_msg_history.h"
+
 #include "data/data_channel.h"
 #include "data/data_chat.h"
 #include "data/data_forum_topic.h"
@@ -610,8 +612,18 @@ int Service::marginBottom() const {
 
 void Service::draw(QPainter &p, PaintContext context) const {
 	auto g = countGeometry();
-	if (g.width() < 1) {
+	if (g.width() < 1 || Mod::MessageHistory::HiddenInline(data())) {
 		return;
+	}
+	const auto modOpacity = Mod::MessageHistory::DeletedOpacity(data());
+	const auto savedOpacity = p.opacity();
+	const auto opacityGuard = gsl::finally([&] {
+		if (modOpacity < 1.f) {
+			p.setOpacity(savedOpacity);
+		}
+	});
+	if (modOpacity < 1.f) {
+		p.setOpacity(savedOpacity * modOpacity);
 	}
 
 	const auto st = context.st;

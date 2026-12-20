@@ -76,7 +76,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_app_config.h"
 #include "main/main_session.h"
 #include "mod/buttoncopy/mod_button_copy.h"
+#include "mod/localization/mod_localization.h"
 #include "mod/messagedetails/mod_message_details.h"
+#include "mod/msghistory/mod_msg_history.h"
 #include "mod/ttlmedia/mod_ttlmedia.h"
 #include "main/main_session_settings.h"
 #include "media/audio/media_audio.h"
@@ -1395,12 +1397,32 @@ void AddTopMessageActions(
 	AddFactcheckAction(menu, request, list);
 	AddPinMessageAction(menu, request, list);
 	AddViewStatisticsAction(menu, request, list);
+	if (request.item
+		&& request.selectedItems.empty()
+		&& !Mod::MessageHistory::HasContextAction(request.item)) {
+		Mod::MessageDetails::AddAction(
+			menu,
+			request.item,
+			list->controller().get());
+	}
 }
 
 void AddMessageActions(
 		not_null<Ui::PopupMenu*> menu,
 		const ContextMenuRequest &request,
 		not_null<ListWidget*> list) {
+	if (request.item) {
+		const auto addedHistory = Mod::MessageHistory::AddContextActions(
+			menu,
+			request.item,
+			list->controller());
+		if (addedHistory && request.selectedItems.empty()) {
+			Mod::MessageDetails::AddAction(
+				menu,
+				request.item,
+				list->controller().get());
+		}
+	}
 	AddPostLinkAction(menu, request, list);
 	AddForwardAction(menu, request, list);
 	AddOfferAction(menu, request, list);
@@ -2072,12 +2094,6 @@ void FillContextMenuItems(
 				item,
 				list->controller());
 		}
-	}
-	if (item && request.selectedItems.empty()) {
-		Mod::MessageDetails::AddAction(
-			result.get(),
-			item,
-			list->controller().get());
 	}
 }
 
@@ -3093,7 +3109,8 @@ void AddSelectRestrictionAction(
 		not_null<HistoryItem*> item,
 		bool addIcon) {
 	const auto peer = item->history()->peer;
-	if ((peer->allowsForwarding() && !item->forbidsForward())
+	const auto deleted = Mod::MessageHistory::IsDeleted(item);
+	if ((peer->allowsForwarding() && !item->forbidsForward() && !deleted)
 		|| item->isSponsored()) {
 		return;
 	}
@@ -3108,21 +3125,25 @@ void AddSelectRestrictionAction(
 		((addIcon && !user)
 			? st::historySponsoredAboutMenuLabelPosition
 			: st::historyHasCustomEmojiPosition),
-		(peer->isMegagroup()
-			? tr::lng_context_noforwards_info_group(tr::now, tr::rich)
-			: (peer->isChannel())
-			? tr::lng_context_noforwards_info_channel(tr::now, tr::rich)
-			: (user && user->isBot())
-			? tr::lng_context_noforwards_info_bot(tr::now, tr::rich)
-			: user
-			? ((user->flags() & UserDataFlag::NoForwardsMyEnabled)
-				? tr::lng_context_noforwards_info_mine(tr::now, tr::rich)
-				: tr::lng_context_noforwards_info_his(
-					tr::now,
-					lt_user,
-					tr::bold(user->shortName()),
-					tr::rich))
-			: tr::lng_context_noforwards_info_channel(tr::now, tr::rich)),
+		deleted
+			? TextWithEntities::Simple(
+				Mod::Localization::Tr(
+					Mod::Localization::String::UnforwardableContextMenuText))
+			: (peer->isMegagroup()
+				? tr::lng_context_noforwards_info_group(tr::now, tr::rich)
+				: (peer->isChannel())
+				? tr::lng_context_noforwards_info_channel(tr::now, tr::rich)
+				: (user && user->isBot())
+				? tr::lng_context_noforwards_info_bot(tr::now, tr::rich)
+				: user
+				? ((user->flags() & UserDataFlag::NoForwardsMyEnabled)
+					? tr::lng_context_noforwards_info_mine(tr::now, tr::rich)
+					: tr::lng_context_noforwards_info_his(
+						tr::now,
+						lt_user,
+						tr::bold(user->shortName()),
+						tr::rich))
+				: tr::lng_context_noforwards_info_channel(tr::now, tr::rich)),
 		(addIcon && !user) ? &st::menuIconCopyright : nullptr);
 	button->setAttribute(Qt::WA_TransparentForMouseEvents);
 	menu->addAction(std::move(button));

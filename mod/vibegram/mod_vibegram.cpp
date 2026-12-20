@@ -6,6 +6,7 @@ It is kept outside the official Telegram source tree.
 
 #include "mod/lastseen/mod_lastseen.h"
 #include "mod/localization/mod_localization.h"
+#include "mod/msghistory/mod_msg_history.h"
 #include "mod/streamermode/phonespoiler/mod_phone_spoiler.h"
 #include "mod/profileid/mod_profile_id.h"
 #include "mod/streamermode/mod_streamermode.h"
@@ -152,6 +153,7 @@ void BuildVersionInfo(SectionBuilder &builder) {
 
 [[nodiscard]] Settings::Type NotSortedSettingsId();
 [[nodiscard]] Settings::Type StreamerModeSettingsId();
+[[nodiscard]] Settings::Type MessageHistorySettingsId();
 
 void BuildApproximateLastSeen(SectionBuilder &builder) {
 	builder.addButton({
@@ -193,6 +195,10 @@ void BuildStreamerModeContent(SectionBuilder &builder) {
 	builder.addSkip();
 }
 
+void BuildMessageHistoryContent(SectionBuilder &builder) {
+	Mod::MessageHistory::AddSettings(builder);
+}
+
 void BuildCategories(SectionBuilder &builder) {
 	builder.addSkip();
 	builder.addSkip();
@@ -228,6 +234,19 @@ void BuildCategories(SectionBuilder &builder) {
 			u"hide"_q,
 			u"режим стримера"_q,
 			u"маскировка"_q,
+		},
+	});
+	builder.addSectionButton({
+		.title = rpl::single(Localization::Tr(
+			Localization::String::CategoryMessageHistory)),
+		.targetSection = MessageHistorySettingsId(),
+		.icon = { &st::menuIconArchive },
+		.keywords = {
+			u"message history"_q,
+			u"deleted"_q,
+			u"edited"_q,
+			u"history"_q,
+			u"vibegram"_q,
 		},
 	});
 }
@@ -342,6 +361,18 @@ private:
 	void setupContent();
 };
 
+class MessageHistorySection final : public Section<MessageHistorySection> {
+public:
+	MessageHistorySection(
+		QWidget *parent,
+		not_null<Window::SessionController*> controller);
+
+	[[nodiscard]] rpl::producer<QString> title() override;
+
+private:
+	void setupContent();
+};
+
 const auto kNotSortedMeta = BuildHelper({
 	.id = NotSortedSection::Id(),
 	.parentId = VibeGramSection::Id(),
@@ -358,6 +389,15 @@ const auto kStreamerModeMeta = BuildHelper({
 	.icon = &st::menuIconUserHide,
 }, [](SectionBuilder &builder) {
 	BuildStreamerModeContent(builder);
+});
+
+const auto kMessageHistoryMeta = BuildHelper({
+	.id = MessageHistorySection::Id(),
+	.parentId = VibeGramSection::Id(),
+	.title = &tr::lng_menu_settings,
+	.icon = &st::menuIconArchive,
+}, [](SectionBuilder &builder) {
+	BuildMessageHistoryContent(builder);
 });
 
 NotSortedSection::NotSortedSection(
@@ -396,12 +436,34 @@ void StreamerModeSection::setupContent() {
 	Ui::ResizeFitChild(this, content);
 }
 
+MessageHistorySection::MessageHistorySection(
+	QWidget *parent,
+	not_null<Window::SessionController*> controller)
+: Section(parent, controller) {
+	setupContent();
+}
+
+rpl::producer<QString> MessageHistorySection::title() {
+	return rpl::single(
+		Localization::Tr(Localization::String::CategoryMessageHistory));
+}
+
+void MessageHistorySection::setupContent() {
+	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
+	build(content, kMessageHistoryMeta.build);
+	Ui::ResizeFitChild(this, content);
+}
+
 Settings::Type NotSortedSettingsId() {
 	return NotSortedSection::Id();
 }
 
 Settings::Type StreamerModeSettingsId() {
 	return StreamerModeSection::Id();
+}
+
+Settings::Type MessageHistorySettingsId() {
+	return MessageHistorySection::Id();
 }
 
 } // namespace

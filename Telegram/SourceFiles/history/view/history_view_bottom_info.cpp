@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_bottom_info.h"
 
+#include "mod/msghistory/mod_msg_history.h"
+
 #include "base/unixtime.h"
 #include "chat_helpers/emoji_interactions.h"
 #include "core/click_handler_types.h"
@@ -518,16 +520,24 @@ void BottomInfo::layoutDateText() {
 	const auto editedPrimary = !updated
 		&& (_data.flags & Data::Flag::EditedPrimary)
 		&& !(_data.flags & Data::Flag::ForwardedDate);
+	const auto useIcons = Mod::MessageHistory::GetSettings()
+		.replaceMarksWithIcons;
 	const auto edited = editedPrimary
 		? QString()
 		: updated
 		? (tr::lng_ephemeral_updated(tr::now) + ' ')
 		: (_data.flags & Data::Flag::Edited)
-		? (tr::lng_edited(tr::now) + ' ')
+		? (useIcons
+			? QString()
+			: Mod::MessageHistory::EditedMark() + ' ')
 		: (_data.flags & Data::Flag::EstimateDate)
 		? (tr::lng_approximate(tr::now) + ' ')
 		: _data.scheduleRepeatPeriod
 		? (SchedulePeriodText(_data.scheduleRepeatPeriod) + ' ')
+		: QString();
+	const auto deleted = (!useIcons
+		&& (_data.flags & Data::Flag::CustomDeleted))
+		? (Mod::MessageHistory::DeletedMark() + ' ')
 		: QString();
 	const auto author = _data.author;
 	const auto prefix = !author.isEmpty() ? u", "_q : QString();
@@ -549,13 +559,22 @@ void BottomInfo::layoutDateText() {
 	const auto full = (_data.flags & Data::Flag::Sponsored)
 		? QString()
 		: (_data.flags & Data::Flag::Imported)
-		? (date + ' ' + tr::lng_imported(tr::now))
+		? (deleted + date + ' ' + tr::lng_imported(tr::now))
 		: name.isEmpty()
-		? date
-		: (name + afterAuthor);
+		? (deleted + date)
+		: (deleted + name + afterAuthor);
 	auto helper = Ui::Text::CustomEmojiHelper(
 		Core::TextContext({ .session = &_reactionsOwner->session() }));
 	auto marked = TextWithEntities();
+	if (useIcons && (_data.flags & Data::Flag::CustomDeleted)) {
+		marked.append(Mod::MessageHistory::DeletedMarkText(&helper));
+	}
+	if (useIcons
+		&& !updated
+		&& !editedPrimary
+		&& (_data.flags & Data::Flag::Edited)) {
+		marked.append(Mod::MessageHistory::EditedMarkText(&helper));
+	}
 	if (const auto count = _data.stars) {
 		marked.append(
 			Ui::Text::IconEmoji(&st::starIconEmojiSmall)
@@ -723,10 +742,12 @@ BottomInfo::Data BottomInfoDataFromMessage(not_null<Message*> message) {
 		}
 	}
 	if (const auto editedDate = message->displayedEditDate()) {
-		result.flags |= Flag::Edited;
-		if (item->history()->session().messagePrimaryEditedDate()) {
-			result.flags |= Flag::EditedPrimary;
-			result.editedDate = base::unixtime::parse(editedDate);
+		if (Mod::MessageHistory::ShouldShowEditedMarker(item)) {
+			result.flags |= Flag::Edited;
+			if (item->history()->session().messagePrimaryEditedDate()) {
+				result.flags |= Flag::EditedPrimary;
+				result.editedDate = base::unixtime::parse(editedDate);
+			}
 		}
 	}
 	if (IsAnchoredEphemeral(item)) {
@@ -780,6 +801,9 @@ BottomInfo::Data BottomInfoDataFromMessage(not_null<Message*> message) {
 		if (item->isSilent()) {
 			result.flags |= Flag::Silent;
 		}
+	}
+	if (Mod::MessageHistory::ShouldShowDeletedMarker(item)) {
+		result.flags |= Flag::CustomDeleted;
 	}
 	if (!forwarded) {
 		return result;

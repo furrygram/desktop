@@ -677,6 +677,91 @@ Audit log of changes made to official Telegram Desktop source files.
   appear and behave as described; masks do not get the items.
 - Introduced in commit: 4a6a453cb1 (sticker/emoji type guard in 4abef4319c)
 
+### 48. Telegram/SourceFiles/data/data_session.cpp
+- Change: added include "mod/msghistory/mod_msg_history.h"; in
+  Session::updateEditedMessage() the regular-message branch calls
+  Mod::MessageHistory::BeforeEdit(existing, data) before applyEdition(); in
+  Session::checkTTLs() expired TTL entries are erased and expired items are
+  filtered through Mod::MessageHistory::KeepDeletedMessage() before destroy;
+  Session::processMessagesDeleted() and
+  Session::processNonChannelMessagesDeleted() filter toDestroy through the
+  same hook before notify/destroy.
+- Purpose: save the previous version before an edit is applied, save and keep
+  deleted/deleted-by-TTL messages in place when saving is enabled, and let the
+  module skip new saves when its toggle is off.
+- Verification: edit and delete messages with Settings toggles on/off; inspect
+  tdata/vibedata.db and tdata/vibedata_files, toggle off/on and reopen history.
+- Introduced in commit: pending message history module
+
+### 49. Telegram/SourceFiles/history/view/history_view_bottom_info.h, history_view_bottom_info.cpp
+- Change: added BottomInfo::Data::Flag::CustomDeleted; included
+  "mod/msghistory/mod_msg_history.h"; BottomInfoDataFromMessage() sets the
+  flag from ShouldShowDeletedMarker(item) and only exposes Flag::Edited when
+  ShouldShowEditedMarker(item) is true; layoutDateText() inserts the module's
+  deleted/edited marks (AyuGram-style text or icons from mod/msghistory/
+  mod_msg_history_icons.cpp) into the bottom-info text.
+- Purpose: show trash/edited markers with the configured icons/marks, hide
+  them when the corresponding module toggle is off, and keep deleted-message
+  styling in HistoryView's normal bottom-info layout.
+- Verification: edit/delete a message in chat; check the bottom-right marker;
+  switch Replace with Icons and the mark rows in VibeGram Settings.
+- Introduced in commit: pending message history module
+
+### 50. Telegram/SourceFiles/history/view/history_view_message.cpp, history_view_service_message.cpp
+- Change: included "mod/msghistory/mod_msg_history.h"; at the start of
+  Message::draw() and Service::draw() skip HiddenInline(data()) and wrap the
+  whole paint in DeletedOpacity(data()) via a QPainter opacity guard.
+- Purpose: hide deleted items when saving/showing deleted messages is off and
+  apply the optional translucent style to deleted regular/service messages.
+- Verification: delete a message with Save Deleted on/off and Translucent
+  Deleted on/off in chat.
+- Introduced in commit: pending message history module
+
+### 51. Telegram/SourceFiles/history/view/history_view_element.cpp
+- Change: included "mod/msghistory/mod_msg_history.h"; Element::isHidden()
+  now also returns HiddenInline(data()).
+- Purpose: keep layout/date/attachment code aware of hidden deleted items.
+- Verification: toggle Save Deleted Messages off and on while a deleted message
+  is in the open chat.
+- Introduced in commit: pending message history module
+
+### 52. Telegram/SourceFiles/history/view/history_view_context_menu.cpp
+- Change: included "mod/msghistory/mod_msg_history.h" and
+  "mod/localization/mod_localization.h"; at the start of AddMessageActions()
+  (before AddPostLinkAction/AddForwardAction/AddDeleteAction/
+  AddSelectionAction, matching AyuGram's position after Reply/Pin/Copy) call
+  Mod::MessageHistory::AddContextActions(menu, request.item,
+  list->controller()) when request.item is set. AddSelectRestrictionAction()
+  now also triggers when Mod::MessageHistory::IsDeleted(item) is true and in
+  that case shows the AyuGram-style non-clickable block with
+  Mod::Localization::Tr(String::UnforwardableContextMenuText)
+  ("Обычная пересылка запрещена." / "Plain forwarding is not allowed.");
+  non-deleted restrictions keep the stock localized noforwards text.
+- Purpose: add the localized "История"/"History" action with AyuGram's
+  clipboard-style icon, only when a previous version exists and saving edits
+  is enabled; show the AyuGram "Обычная пересылка запрещена." restriction block
+  for deleted/saved deleted messages in the message context menu.
+- Verification: right-click an edited message; History sits after Copy and
+  before Forward/Delete and opens the edits screen; unedited messages have no
+  History item. Right-click a kept deleted message in chat and a deleted item
+  in the "Удалённые сообщения" screen; the non-clickable restriction block
+  appears at the bottom (also in mod/msghistory/history_inner.cpp's
+  showContextMenu(), which calls HistoryView::AddSelectRestrictionAction()
+  after AddEmojiPacksAction()).
+- Introduced in commit: pending message history module
+
+### 53. Telegram/SourceFiles/window/window_peer_menu.cpp
+- Change: included "mod/msghistory/mod_msg_history.h"; FillDialogsEntryMenu()
+  now calls Mod::MessageHistory::AddPeerMenuActions(controller, peer, topicId,
+  callback) for Dialogs::EntryState::Section::History.
+- Purpose: add "Удалённые"/"Deleted" and "Очистить удалённые"/"Clear Deleted"
+  to the chat three-dot menu, gated by Save Deleted Messages and the bot
+  dialog rule.
+- Verification: open the chat three-dot menu with deleted saving on; both
+  actions appear; Deleted opens the saved deleted list, Clear Deleted asks for
+  confirmation and clears the list.
+- Introduced in commit: pending message history module
+
 ## Custom code location
 
 All custom implementation is outside the upstream source paths above:
@@ -696,7 +781,8 @@ All custom implementation is outside the upstream source paths above:
 - mod/idlookup/ (clickable numeric Telegram IDs in message text and media captions: pure digit scanner with phone/length filtering, entity enrichment in mod_idlookup_text.cpp, CustomUrl internal links, and preview popup with cached userpics)
 - mod/userlookup/ (shared numeric user-ID resolver used by idlookup and packowner: local cache -> VibeGram API -> contacts.ResolveUsername with strict peer-ID verification; pure URL/matching helpers plus Qt/network adapter; API registered date currently ignored)
 - mod/packowner/ (sticker/emoji pack menu Owner and Copy ID actions; corrected owner-ID decoding from pack ID, shared userlookup resolution with copy-ID fallback and toast, gated Copy ID; pure logic plus Qt adapter)
-- mod/tests/ (standalone account, lastseen, phone-spoiler, username-spoiler, ttlmedia, button-copy, profile-id, message-details, id-lookup, user-lookup and pack-owner tests)
+- mod/msghistory/ (persistent deleted/edited message history: pure logic database/serialization, tdata/vibedata.db append log, tdata/vibedata_files media capture, settings UI, AyuGram-style markers/menu icon, history/deleted screens with reply/copy actions; pure logic plus Qt/tdesktop adapter)
+- mod/tests/ (standalone account, lastseen, phone-spoiler, username-spoiler, ttlmedia, button-copy, profile-id, message-details, id-lookup, user-lookup, pack-owner and message-history tests)
 - mod/CMakeLists.txt, mod/README.md
 
 Re-check this file whenever an official file is touched or a hook is removed.

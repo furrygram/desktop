@@ -78,6 +78,11 @@ mod_add_logic_library(mod_pack_owner_logic
     packowner/mod_pack_owner_logic.h
 )
 
+mod_add_logic_library(mod_msg_history_logic
+    msghistory/mod_msg_history_logic.cpp
+    msghistory/mod_msg_history_logic.h
+)
+
 if (TARGET td_iv)
     target_include_directories(td_iv PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
 endif()
@@ -95,6 +100,7 @@ if (TARGET Telegram)
         mod_idlookup_logic
         mod_user_lookup_logic
         mod_pack_owner_logic
+        mod_msg_history_logic
     )
     if (WIN32)
         target_link_libraries(Telegram PRIVATE Dnsapi)
@@ -116,6 +122,21 @@ if (TARGET Telegram)
         ${CMAKE_CURRENT_SOURCE_DIR}/localization/mod_localization_strings.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/messagedetails/mod_message_details.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/messagedetails/mod_message_details.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/msghistory/mod_msg_history.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/msghistory/mod_msg_history.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/msghistory/mod_msg_history_icons.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/msghistory/mod_msg_history_icons.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/msghistory/mod_msg_history_logic.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/msghistory/mod_msg_history_logic.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/msghistory/history_inner.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/msghistory/history_inner.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/msghistory/history_item.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/msghistory/history_item.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/msghistory/history_section.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/msghistory/history_section.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/msghistory/mod_msg_history_settings.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/msghistory/mod_msg_history_store.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/msghistory/mod_msg_history_store.h
         ${CMAKE_CURRENT_SOURCE_DIR}/packowner/mod_pack_owner.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/packowner/mod_pack_owner.h
         ${CMAKE_CURRENT_SOURCE_DIR}/packowner/mod_pack_owner_logic.cpp
@@ -167,3 +188,4 @@ mod_add_test(messagedetails tests/test_message_details.cpp mod_message_details_l
 mod_add_test(idlookup tests/test_idlookup.cpp mod_idlookup_logic)
 mod_add_test(userlookup tests/test_user_lookup.cpp mod_user_lookup_logic)
 mod_add_test(packowner tests/test_pack_owner.cpp mod_pack_owner_logic)
+mod_add_test(msghistory tests/test_msg_history.cpp mod_msg_history_logic)

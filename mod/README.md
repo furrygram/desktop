@@ -70,6 +70,26 @@ constants and tests stay here.
   Russian for any `ru`/`ru-*`/`ru_*` language id, English for every other
   language. All user-facing module strings live in
   `localization/mod_localization_strings.cpp`.
+- `msghistory/` - persistent deleted/edited message history. Storage is
+  `tdata/vibedata.db` (append-only binary log with account id in records);
+  captioned media/files are copied or downloaded into `tdata/vibedata_files`.
+  Settings live under VibeGram Settings -> Message History: Save Deleted
+  Messages, Save Edits History, Save in Bot Dialogs, Replace with Icons,
+  Deleted Mark / Edited Mark (editable with reset), Translucent Deleted
+  Messages. Saving toggles only gate new records; previously saved records
+  remain and appear again after re-enabling. Deleted messages are kept inline
+  when saving is enabled; edited/deleted history opens a chat-style section
+  with date separators, reply/copy context menu, and saved deletion screen
+  from the chat three-dot menu. The history/deleted section and message items
+  are ported from AyuGram (`history_section`, `history_inner`, `history_item`)
+  and use Telegram's normal message rendering, reply/copy context menu, and
+  the AyuGram "Обычная пересылка запрещена." restriction block for deleted
+  messages. Icons use AyuGram's clipboard, pencil and trash-bin PNGs compiled
+  into `mod_msg_history_icons.cpp`; message menu History action sits after
+  Copy before Forward/Delete per AyuGram. `mod_msg_history_logic` is pure C++,
+  `mod_msg_history_store` handles `tdata/vibedata.db`, `history_section` /
+  `history_inner` / `history_item` the section, and `mod_msg_history` the
+  Qt/tdesktop adapter.
 - `tests/` - standalone module tests.
 - `CMakeLists.txt` — builds the modules, links them into `Telegram` and
   registers the tests.

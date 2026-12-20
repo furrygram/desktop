@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/history_view_message.h"
 
+#include "mod/msghistory/mod_msg_history.h"
+
 #include "api/api_suggest_post.h"
 #include "api/api_transcribes.h"
 #include "base/qt/qt_key_modifiers.h"
@@ -1827,6 +1829,19 @@ void Message::draw(QPainter &p, PaintContext context) const {
 	}
 
 	const auto item = data();
+	if (Mod::MessageHistory::HiddenInline(item)) {
+		return;
+	}
+	const auto modOpacity = Mod::MessageHistory::DeletedOpacity(item);
+	const auto savedOpacity = p.opacity();
+	const auto opacityGuard = gsl::finally([&] {
+		if (modOpacity < 1.f) {
+			p.setOpacity(savedOpacity);
+		}
+	});
+	if (modOpacity < 1.f) {
+		p.setOpacity(savedOpacity * modOpacity);
+	}
 	const auto media = this->media();
 
 	const auto gestureShift = context.gestureHorizontal.visualTranslationFor(

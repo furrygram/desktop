@@ -81,6 +81,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_app_config.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
+#include "mod/msghistory/mod_msg_history.h"
 #include "mainwidget.h"
 #include "media/audio/media_audio.h"
 #include "media/player/media_player_instance.h" // instance()->play()
@@ -3178,6 +3179,7 @@ void Session::updateEditedMessage(const MTPMessage &data) {
 	}, [&](const MTPDmessageService &data) {
 		existing->applyEdition(data);
 	}, [&](const auto &data) {
+		Mod::MessageHistory::BeforeEdit(existing, data);
 		existing->applyEdition(HistoryMessageEdition(_session, data));
 	});
 }
@@ -3320,6 +3322,15 @@ void Session::checkTTLs() {
 			break;
 		}
 		expired.insert(expired.end(), items.begin(), items.end());
+	}
+	for (auto i = _ttlMessages.begin()
+		; i != _ttlMessages.end() && i->first <= now;) {
+		i = _ttlMessages.erase(i);
+	}
+	if (!expired.empty()) {
+		std::erase_if(expired, [](not_null<HistoryItem*> item) {
+			return Mod::MessageHistory::KeepDeletedMessage(item);
+		});
 	}
 	if (!expired.empty()) {
 		notifyItemsAboutToBeDestroyed(expired);
@@ -3465,6 +3476,11 @@ void Session::processMessagesDeleted(
 		}
 	}
 	if (!toDestroy.empty()) {
+		std::erase_if(toDestroy, [](not_null<HistoryItem*> item) {
+			return Mod::MessageHistory::KeepDeletedMessage(item);
+		});
+	}
+	if (!toDestroy.empty()) {
 		notifyItemsAboutToBeDestroyed(toDestroy);
 		for (const auto &item : toDestroy) {
 			item->destroy();
@@ -3487,6 +3503,11 @@ void Session::processNonChannelMessagesDeleted(const QVector<MTPint> &data) {
 			toDestroy.push_back(item);
 			historiesToCheck.emplace(history);
 		}
+	}
+	if (!toDestroy.empty()) {
+		std::erase_if(toDestroy, [](not_null<HistoryItem*> item) {
+			return Mod::MessageHistory::KeepDeletedMessage(item);
+		});
 	}
 	if (!toDestroy.empty()) {
 		notifyItemsAboutToBeDestroyed(toDestroy);
