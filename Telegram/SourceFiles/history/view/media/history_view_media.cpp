@@ -23,6 +23,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history.h"
 #include "history/history_item.h"
 #include "lang/lang_keys.h"
+#include "mod/idlookup/mod_idlookup.h"
 #include "storage/storage_shared_media.h"
 #include "ui/chat/chat_style.h"
 #include "ui/chat/message_bubble.h"
@@ -581,9 +582,11 @@ Ui::Text::String Media::createCaption(not_null<HistoryItem*> item) const {
 		.session = &history()->session(),
 		.repaint = [=] { _parent->customEmojiRepaint(); },
 	});
+	auto caption = item->translatedTextWithLocalEntities();
+	Mod::IdLookup::EnhanceTextEntities(caption);
 	result.setMarkedText(
 		st::messageTextStyle,
-		item->translatedTextWithLocalEntities(),
+		caption,
 		Ui::ItemTextOptions(item),
 		context);
 	InitElementTextPart(_parent, result);

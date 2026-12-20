@@ -14,7 +14,7 @@ extern const Translation kTranslations[] = {
 	{ u"Режим стримера", u"Streamer Mode" },
 	{ u"Скрывать окна в стримах", u"Hide windows from streams" },
 	{ u"Все окна Telegram (включая медиа и мини-аппы) не показываются в трансляциях и записях экрана — Discord, Twitch, OBS и др. Локально окна остаются обычными; в стриме на их месте будет видно то, что находится за ними. В Discord нужно демонстрировать весь экран.", u"All Telegram windows (including media and mini apps) are hidden from streams and screen recordings — Discord, Twitch, OBS, etc. Locally the windows stay normal; in the stream their area shows whatever is behind them. In Discord, share your entire screen." },
-	{ u"Скрыть в стриме", u"Hide from stream" },
+	{ u"Защита от захвата", u"Capture Guard" },
 	{ u"Маскировка", u"Masking" },
 	{ u"Приблизительный последний онлайн", u"Approximate last seen" },
 	{ u"Ссылки", u"Links" },
@@ -141,6 +141,11 @@ extern const Translation kTranslations[] = {
 	{ u"Информация о сообщении", u"Message info" },
 	{ u"Скопировать всё", u"Copy all" },
 	{ u"Скопировано в буфер обмена", u"Copied to clipboard" },
+	{ u"Загрузка...", u"Loading..." },
+	{ u"Профиль не найден", u"Profile not found" },
+	{ u"Не удалось загрузить профиль", u"Failed to load profile" },
+	{ u"Дата регистрации: %1", u"Registered: %1" },
+	{ u"Владелец", u"Pack Owner" },
 };
 
 static_assert(

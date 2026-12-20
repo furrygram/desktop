@@ -42,6 +42,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "media/clip/media_clip_reader.h"
 #include "menu/menu_emoji_status.h"
 #include "menu/menu_send.h"
+#include "mod/packowner/mod_pack_owner.h"
 #include "mtproto/sender.h"
 #include "settings/sections/settings_premium.h"
 #include "storage/storage_account.h"
@@ -1105,6 +1106,11 @@ void StickerSetBox::updateButtons() {
 				if (fillSetCreatorFooter) {
 					fillSetCreatorFooter(raw);
 				}
+				Mod::PackOwner::AddMenuActions(
+					raw,
+					_session,
+					_inner->setId(),
+					_show);
 				raw->setForcedOrigin(
 					Ui::PanelAnimation::Origin::TopRight);
 				top->setForceRippled(true);

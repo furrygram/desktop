@@ -158,6 +158,12 @@ enum class String {
 	CopyAll,
 	CopiedToast,
 
+	IdLookupLoading,
+	IdLookupNotFound,
+	IdLookupFailed,
+	IdLookupRegistered,
+	PackOwner,
+
 	Count,
 };
 

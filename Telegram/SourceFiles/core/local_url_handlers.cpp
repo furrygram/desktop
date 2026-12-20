@@ -49,6 +49,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_user.h"
 #include "media/player/media_player_instance.h"
 #include "media/view/media_view_open_common.h"
+#include "mod/idlookup/mod_idlookup.h"
 #include "mod/localization/mod_localization.h"
 #include "window/window_session_controller.h"
 #include "window/window_session_controller_link_info.h"
@@ -2011,6 +2012,10 @@ const std::vector<LocalUrlHandler> &InternalUrlHandlers() {
 		{
 			u"^copy:(.+)$"_q,
 			CopyPeerId
+		},
+		{
+			u"^user:([0-9]{1,11})$"_q,
+			Mod::IdLookup::OpenByLocalUrl
 		},
 		{
 			u"^about_tags$"_q,

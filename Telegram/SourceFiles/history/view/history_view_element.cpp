@@ -59,6 +59,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_app_config.h"
 #include "main/main_session.h"
+#include "mod/idlookup/mod_idlookup.h"
 #include "payments/payments_reaction_process.h" // TryAddingPaidReaction.
 #include "spellcheck/spellcheck_highlight_syntax.h"
 #include "ui/chat/chat_style.h"
@@ -2310,7 +2311,9 @@ void Element::validateText() {
 			}
 		}
 	} else {
-		setTextWithLinks(_textItem->translatedTextWithLocalEntities());
+		auto text = _textItem->translatedTextWithLocalEntities();
+		Mod::IdLookup::EnhanceTextEntities(text);
+		setTextWithLinks(text);
 	}
 	ensureRichPage((_flags & Flag::ServiceMessage)
 		? nullptr
