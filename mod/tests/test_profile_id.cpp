@@ -59,23 +59,84 @@ int main() {
 		FormatPeerId(PeerType::User, 0, ApiMode::Bot).empty(),
 		"zero id is empty");
 
+	const auto both = State{};
+	Check(!both.enabled, "default state is disabled");
+	Check(both.showTelegram, "default selects Telegram API");
+	Check(both.showBot, "default selects Bot API");
+	Check(SelectedCount(both) == 2, "default selects both APIs");
 	Check(
-		DisplayPeerId(State{ .enabled = false, .mode = ApiMode::Bot },
-			PeerType::User,
-			42).empty(),
-		"disabled state hides id");
+		DisplayPeerId(both, PeerType::Channel, 42, ApiMode::Telegram).empty(),
+		"disabled state hides telegram id");
 	Check(
-		DisplayPeerId(State{ .enabled = true, .mode = ApiMode::Telegram },
-			PeerType::Channel,
-			42) == "42",
-		"enabled telegram state shows bare id");
+		DisplayPeerId(both, PeerType::Channel, 42, ApiMode::Bot).empty(),
+		"disabled state hides bot id");
+
+	const auto telegramOnly = State{
+		.enabled = true,
+		.showTelegram = true,
+		.showBot = false,
+	};
+	Check(SelectedCount(telegramOnly) == 1, "one API selected");
 	Check(
-		DisplayPeerId(State{ .enabled = true, .mode = ApiMode::Bot },
-			PeerType::Channel,
-			42) == "-1000000000042",
-		"enabled bot state shows bot id");
-	Check(!State{}.enabled, "default state is disabled");
-	Check(State{}.mode == ApiMode::Bot, "default mode is Bot API");
+		ShouldShow(telegramOnly, ApiMode::Telegram),
+		"telegram-only shows telegram");
+	Check(
+		!ShouldShow(telegramOnly, ApiMode::Bot),
+		"telegram-only hides bot");
+	Check(
+		DisplayPeerId(telegramOnly, PeerType::Channel, 42, ApiMode::Telegram)
+			== "42",
+		"telegram-only formats telegram id");
+	Check(
+		DisplayPeerId(telegramOnly, PeerType::Channel, 42, ApiMode::Bot).empty(),
+		"telegram-only formats no bot id");
+
+	const auto botOnly = State{
+		.enabled = true,
+		.showTelegram = false,
+		.showBot = true,
+	};
+	Check(
+		DisplayPeerId(botOnly, PeerType::Channel, 42, ApiMode::Telegram).empty(),
+		"bot-only hides telegram id");
+	Check(
+		DisplayPeerId(botOnly, PeerType::Channel, 42, ApiMode::Bot)
+			== "-1000000000042",
+		"bot-only formats bot id");
+
+	const auto enabledBoth = State{
+		.enabled = true,
+		.showTelegram = true,
+		.showBot = true,
+	};
+	Check(SelectedCount(enabledBoth) == 2, "both APIs selected");
+	Check(
+		DisplayPeerId(enabledBoth, PeerType::User, 42, ApiMode::Telegram)
+			== "42",
+		"both shows telegram id");
+	Check(
+		DisplayPeerId(enabledBoth, PeerType::User, 42, ApiMode::Bot) == "42",
+		"both shows bot id for user");
+	Check(
+		DisplayPeerId(enabledBoth, PeerType::Chat, 42, ApiMode::Telegram)
+			== "42",
+		"both shows positive telegram chat id");
+	Check(
+		DisplayPeerId(enabledBoth, PeerType::Chat, 42, ApiMode::Bot) == "-42",
+		"both shows negative bot chat id");
+
+	const auto none = State{
+		.enabled = true,
+		.showTelegram = false,
+		.showBot = false,
+	};
+	Check(SelectedCount(none) == 0, "no APIs selected");
+	Check(
+		DisplayPeerId(none, PeerType::User, 42, ApiMode::Telegram).empty(),
+		"none hides telegram id");
+	Check(
+		DisplayPeerId(none, PeerType::User, 42, ApiMode::Bot).empty(),
+		"none hides bot id");
 
 	std::puts("mod_profile_id_logic: all checks passed");
 	return 0;

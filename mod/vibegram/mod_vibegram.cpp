@@ -257,6 +257,10 @@ void VibeGramSection::setupContent() {
 
 } // namespace
 
+Settings::Type SettingsSectionId() {
+	return VibeGramSection::Id();
+}
+
 bool IsOwnSettingsSection(const Settings::Type &type) {
 	return type == VibeGramSection::Id();
 }

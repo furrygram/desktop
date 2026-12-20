@@ -27,10 +27,16 @@ namespace {
 	auto settings = QSettings(SettingsPath(), QSettings::IniFormat);
 	auto result = Logic::State();
 	result.enabled = settings.value(u"enabled"_q, false).toBool();
-	result.mode = (settings.value(u"mode"_q, int(Logic::ApiMode::Bot)).toInt()
-		== int(Logic::ApiMode::Telegram))
-		? Logic::ApiMode::Telegram
-		: Logic::ApiMode::Bot;
+	const auto hasTelegram = settings.contains(u"telegram_api"_q);
+	const auto hasBot = settings.contains(u"bot_api"_q);
+	if (hasTelegram || hasBot) {
+		result.showTelegram = settings.value(u"telegram_api"_q, true).toBool();
+		result.showBot = settings.value(u"bot_api"_q, true).toBool();
+	} else if (settings.contains(u"mode"_q)) {
+		const auto oldMode = settings.value(u"mode"_q).toInt();
+		result.showTelegram = (oldMode == int(Logic::ApiMode::Telegram));
+		result.showBot = !result.showTelegram;
+	}
 	return result;
 }
 
@@ -38,7 +44,9 @@ void SaveState(Logic::State state) {
 	QDir().mkpath(cWorkingDir() + u"tdata"_q);
 	auto settings = QSettings(SettingsPath(), QSettings::IniFormat);
 	settings.setValue(u"enabled"_q, state.enabled);
-	settings.setValue(u"mode"_q, int(state.mode));
+	settings.setValue(u"telegram_api"_q, state.showTelegram);
+	settings.setValue(u"bot_api"_q, state.showBot);
+	settings.remove(u"mode"_q);
 	settings.sync();
 }
 
@@ -76,11 +84,13 @@ void SetState(Logic::State state) {
 	SaveState(state);
 }
 
-rpl::producer<TextWithEntities> ValueForPeer(not_null<PeerData*> peer) {
+rpl::producer<TextWithEntities> ValueForPeer(
+		not_null<PeerData*> peer,
+		Logic::ApiMode mode) {
 	const auto type = PeerTypeFor(peer);
 	const auto bareId = peer->id.value & PeerId::kChatTypeMask;
 	return StateValue() | rpl::map([=](const Logic::State &state) {
-		const auto value = Logic::DisplayPeerId(state, type, bareId);
+		const auto value = Logic::DisplayPeerId(state, type, bareId, mode);
 		if (value.empty()) {
 			return TextWithEntities();
 		}
@@ -98,6 +108,10 @@ QString CopyIdText() {
 	return (language == Logic::Language::Russian)
 		? u"Копировать ID"_q
 		: u"Copy ID"_q;
+}
+
+QString SettingsControlId() {
+	return u"vibegram/show_profile_id"_q;
 }
 
 bool LegacyBelowAboutEnabled() {

@@ -14,6 +14,7 @@ namespace Mod::VibeGram {
 
 void AddSettingsMenuEntry(Settings::Builder::SectionBuilder &builder);
 
+[[nodiscard]] Settings::Type SettingsSectionId();
 [[nodiscard]] bool IsOwnSettingsSection(const Settings::Type &type);
 
 } // namespace Mod::VibeGram

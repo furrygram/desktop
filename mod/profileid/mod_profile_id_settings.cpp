@@ -31,6 +31,7 @@ namespace {
 using namespace Settings::Builder;
 
 constexpr auto kTitle = "Show profile ID";
+constexpr auto kCounterTotal = 2;
 
 [[nodiscard]] style::margins CheckboxPadding() {
 	auto padding = st::settingsCheckboxPadding;
@@ -38,23 +39,19 @@ constexpr auto kTitle = "Show profile ID";
 	return padding;
 }
 
-[[nodiscard]] QString ModeName(Logic::ApiMode mode) {
-	return (mode == Logic::ApiMode::Bot) ? u"Bot API"_q : u"Telegram API"_q;
+[[nodiscard]] QString CounterText(Logic::State state) {
+	return QString::number(Logic::SelectedCount(state))
+		+ u'/'
+		+ QString::number(kCounterTotal);
 }
 
 [[nodiscard]] QString PlainHeader(Logic::State state) {
-	auto result = QString::fromLatin1(kTitle);
-	if (state.enabled) {
-		result += u"  "_q + ModeName(state.mode);
-	}
-	return result;
+	return QString::fromLatin1(kTitle) + u"  "_q + CounterText(state);
 }
 
 [[nodiscard]] TextWithEntities HeaderText(Logic::State state) {
 	auto result = tr::marked(QString::fromLatin1(kTitle));
-	if (state.enabled) {
-		result.append(tr::bold(u"  "_q + ModeName(state.mode)));
-	}
+	result.append(tr::bold(u"  "_q + CounterText(state)));
 	return result;
 }
 
@@ -199,14 +196,14 @@ void AddSettings(SectionBuilder &builder) {
 			object_ptr<Ui::Checkbox>(
 				inner,
 				u"Telegram API"_q,
-				CurrentState().mode == Logic::ApiMode::Telegram,
+				CurrentState().showTelegram,
 				st::settingsCheckbox),
 			CheckboxPadding());
 		auto botCheckbox = inner->add(
 			object_ptr<Ui::Checkbox>(
 				inner,
 				u"Bot API"_q,
-				CurrentState().mode == Logic::ApiMode::Bot,
+				CurrentState().showBot,
 				st::settingsCheckbox),
 			CheckboxPadding());
 
@@ -225,7 +222,11 @@ void AddSettings(SectionBuilder &builder) {
 			}, ripple->lifetime());
 			ripple->setClickedCallback([=] {
 				auto state = CurrentState();
-				state.mode = mode;
+				if (mode == Logic::ApiMode::Telegram) {
+					state.showTelegram = !state.showTelegram;
+				} else {
+					state.showBot = !state.showBot;
+				}
 				SetState(state);
 			});
 		};
@@ -253,10 +254,10 @@ void AddSettings(SectionBuilder &builder) {
 			*headerText = HeaderText(state);
 			checkView->setChecked(state.enabled, anim::type::normal);
 			telegramCheckbox->setChecked(
-				state.mode == Logic::ApiMode::Telegram,
+				state.showTelegram,
 				Ui::Checkbox::NotifyAboutChange::DontNotify);
 			botCheckbox->setChecked(
-				state.mode == Logic::ApiMode::Bot,
+				state.showBot,
 				Ui::Checkbox::NotifyAboutChange::DontNotify);
 			placeArrow();
 		}, headerRaw->lifetime());
@@ -265,10 +266,11 @@ void AddSettings(SectionBuilder &builder) {
 			.widget = std::move(layout),
 			.margin = style::margins(),
 			.align = style::al_top,
+			.highlight = { .radius = st::boxRadius },
 		};
 	}, [] {
 		return SearchEntry{
-			.id = u"vibegram/show_profile_id"_q,
+			.id = SettingsControlId(),
 			.title = QString::fromLatin1(kTitle),
 			.keywords = {
 				u"profile"_q,

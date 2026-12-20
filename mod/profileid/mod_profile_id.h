@@ -24,8 +24,10 @@ namespace Mod::ProfileId {
 void SetState(Logic::State state);
 
 [[nodiscard]] rpl::producer<TextWithEntities> ValueForPeer(
-	not_null<PeerData*> peer);
+	not_null<PeerData*> peer,
+	Logic::ApiMode mode);
 [[nodiscard]] QString CopyIdText();
+[[nodiscard]] QString SettingsControlId();
 [[nodiscard]] bool LegacyBelowAboutEnabled();
 
 void AddSettings(Settings::Builder::SectionBuilder &builder);

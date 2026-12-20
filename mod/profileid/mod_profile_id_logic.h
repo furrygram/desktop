@@ -28,7 +28,8 @@ enum class PeerType {
 
 struct State {
 	bool enabled = false;
-	ApiMode mode = ApiMode::Bot;
+	bool showTelegram = true;
+	bool showBot = true;
 
 	friend bool operator==(const State &, const State &) = default;
 };
@@ -38,9 +39,12 @@ struct State {
 	PeerType type,
 	std::uint64_t bareId,
 	ApiMode mode);
+[[nodiscard]] bool ShouldShow(const State &state, ApiMode mode);
 [[nodiscard]] std::string DisplayPeerId(
 	const State &state,
 	PeerType type,
-	std::uint64_t bareId);
+	std::uint64_t bareId,
+	ApiMode mode);
+[[nodiscard]] int SelectedCount(const State &state);
 
 } // namespace Mod::ProfileId::Logic

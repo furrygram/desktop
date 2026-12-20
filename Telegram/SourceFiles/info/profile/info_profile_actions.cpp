@@ -1604,8 +1604,16 @@ BlockPart DetailsFiller::makeInfo() {
 	};
 	const auto addProfileIdRow = [&](not_null<PeerData*> peer) {
 		addInfoOneLine(
-			rpl::single(u"ID"_q),
-			Mod::ProfileId::ValueForPeer(peer),
+			rpl::single(u"Telegram API ID"_q),
+			Mod::ProfileId::ValueForPeer(
+				peer,
+				Mod::ProfileId::Logic::ApiMode::Telegram),
+			Mod::ProfileId::CopyIdText());
+		addInfoOneLine(
+			rpl::single(u"Bot API ID"_q),
+			Mod::ProfileId::ValueForPeer(
+				peer,
+				Mod::ProfileId::Logic::ApiMode::Bot),
 			Mod::ProfileId::CopyIdText());
 	};
 	const auto fitLabelToButton = [&](

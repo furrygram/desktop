@@ -29,6 +29,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mainwidget.h"
 #include "mainwindow.h"
 #include "media/player/media_player_instance.h"
+#include "mod/profileid/mod_profile_id.h"
+#include "mod/vibegram/mod_vibegram.h"
 #include "mtproto/session_private.h"
 #include "settings/settings_common.h"
 #include "ui/boxes/confirm_box.h"
@@ -256,6 +258,7 @@ struct OptionRow {
 
 OptionRow AddOption(
 		not_null<Window::Controller*> window,
+		not_null<Window::SessionController*> controller,
 		not_null<Ui::VerticalLayout*> container,
 		base::options::option<bool> &option,
 		rpl::producer<> resetClicks,
@@ -284,12 +287,23 @@ OptionRow AddOption(
 		toggles->fire_copy(option.value());
 	}, lifetime);
 
+	const auto profileIdReferrer = (option.id()
+		== u"show-peer-id-below-about"_q);
 	const auto button = AddOptionRow(
 		inner,
 		name,
 		description,
-		option.relevant()
-	)->toggleOn(toggles->events_starting_with(option.value()));
+		profileIdReferrer || option.relevant());
+	if (profileIdReferrer) {
+		button->addClickHandler([=] {
+			controller->setHighlightControlId(
+				Mod::ProfileId::SettingsControlId());
+			controller->showSettings(Mod::VibeGram::SettingsSectionId());
+			window->activate();
+		});
+	} else {
+		button->toggleOn(toggles->events_starting_with(option.value()));
+	}
 
 	if (registerHighlight) {
 		registerHighlight(u"experimental/"_q + option.id(), button);
@@ -297,7 +311,9 @@ OptionRow AddOption(
 
 	SetupCopyDeepLink(window, button, option.id());
 
-	const auto restarter = (option.relevant() && option.restartRequired())
+	const auto restarter = (!profileIdReferrer
+		&& option.relevant()
+		&& option.restartRequired())
 		? button->lifetime().make_state<base::Timer>()
 		: nullptr;
 	if (restarter) {
@@ -310,19 +326,21 @@ OptionRow AddOption(
 			}));
 		});
 	}
-	button->toggledChanges(
-	) | rpl::on_next([=, &option](bool toggled) {
-		if (!option.relevant() && toggled != option.defaultValue()) {
-			toggles->fire_copy(option.defaultValue());
-			window->showToast(
-				tr::lng_settings_experimental_irrelevant(tr::now));
-			return;
-		}
-		option.set(toggled);
-		if (restarter) {
-			restarter->callOnce(st::settingsButtonNoIcon.toggle.duration);
-		}
-	}, inner->lifetime());
+	if (!profileIdReferrer) {
+		button->toggledChanges(
+		) | rpl::on_next([=, &option](bool toggled) {
+			if (!option.relevant() && toggled != option.defaultValue()) {
+				toggles->fire_copy(option.defaultValue());
+				window->showToast(
+					tr::lng_settings_experimental_irrelevant(tr::now));
+				return;
+			}
+			option.set(toggled);
+			if (restarter) {
+				restarter->callOnce(st::settingsButtonNoIcon.toggle.duration);
+			}
+		}, inner->lifetime());
+	}
 
 	const auto searchable = name + ' ' + description;
 	const auto terms = SearchWords(searchable);
@@ -443,6 +461,7 @@ Button *AddExperimentalHeader(
 
 PreviewRow SetupExperimental(
 		not_null<Window::Controller*> window,
+		not_null<Window::SessionController*> controller,
 		not_null<Ui::VerticalLayout*> container,
 		rpl::producer<> reloadOptionsRequests,
 		rpl::producer<QString> query,
@@ -481,6 +500,7 @@ PreviewRow SetupExperimental(
 			u"Profile"_q,
 			{
 				Window::kOptionViewProfileInChatsListContextMenu,
+				Info::Profile::kOptionShowPeerIdBelowAbout,
 				Info::Profile::kOptionShowChannelJoinedBelowAbout,
 				Info::Profile::kOptionProfileMediaTabs,
 				Info::Profile::kOptionProfileMediaTabsExpanded,
@@ -556,6 +576,7 @@ PreviewRow SetupExperimental(
 		}
 		return AddOption(
 			window,
+			controller,
 			inner,
 			base::options::lookup<bool>(name),
 			(reset
@@ -643,6 +664,7 @@ PreviewRow Experimental::BuildPreview(
 	}
 	return SetupExperimental(
 		&controller->window(),
+		controller,
 		container,
 		rpl::never<>(),
 		rpl::single(QString()),
@@ -728,6 +750,7 @@ void Experimental::setupContent() {
 
 	SetupExperimental(
 		&controller()->window(),
+		controller(),
 		content,
 		_reloadOptionsRequests.events(),
 		_query.value(),
