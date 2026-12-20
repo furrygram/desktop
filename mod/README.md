@@ -334,29 +334,27 @@ in `tests/test_button_copy.cpp`.
 
 `profileid/` shows a profile's ID below the bio/description for users, bots,
 channels, groups and other peers. The `Show profile ID` row in VibeGram
-Settings has a toggle and a collapsible choice list with three mutually
-exclusive modes — `Telegram API`, `Bot API`, `Both` (default) — plus an
-independent `Spoiler` checkbox, all shifted right like the other spoiler
-lists. The header shows the active mode (`Show profile ID  Both` /
-`Telegram API` / `Bot API`). Settings are stored in
-`tdata/vibegram_profile_id.ini` (`enabled`, `mode`, `spoiler`); old
-`telegram_api` / `bot_api` flags are migrated into the mode. The list is
-collapsed initially and never opens on toggling — only clicking the header
-expands it.
+Settings has a toggle and a collapsible list containing only the independent
+`Spoiler` checkbox, shifted right like the other spoiler lists. Settings are
+stored in `tdata/vibegram_profile_id.ini` (`enabled`, `spoiler`); stale
+mode/API keys are cleaned up on save. The list is collapsed initially and
+never opens on toggling — only clicking the header expands it.
 
 - `Telegram API`: bare positive ID for users, chats and channels
   (`peer->id.value & PeerId::kChatTypeMask`).
 - `Bot API`: users stay positive, basic groups get a `-` prefix, channels and
   supergroups get the `-(10^12 + channelId)` (visible `-100...`) form.
 
-A single `ID` block is shown: `Telegram` mode renders one line
-`Telegram API: <id>`, `Bot` renders `Bot API: <id>`, and `Both` renders
-both lines inside the same block. Each line is code-styled and clickable,
-copying its own ID through the existing internal `~peer_id~:copy:` handler
-with its toast. With `Spoiler` enabled the whole block gets an
+A single `ID` block shows the Telegram API ID as code-styled clickable
+text; clicking it copies the Telegram ID through the existing internal
+`~peer_id~:copy:` handler with its toast. Beside the block is an icon button
+with the bot icon (`st::menuIconBot` on the profile QR-button geometry) that
+copies the Bot API ID and shows a “Bot API ID copied” toast; its localized
+tooltip/accessible name is “Копировать Bot API ID” / “Copy Bot API ID”. With
+`Spoiler` enabled the Telegram ID text is wrapped in an
 `EntityType::Spoiler` range: the first click reveals it, and once revealed a
-click on a line copies that line's ID. The block is reactive to all setting
-changes and hides via the standard `SlideWrap` empty-text behaviour.
+click copies the Telegram ID. The block is reactive to setting changes and
+hides via the standard `SlideWrap` empty-text behaviour.
 
 The old upstream experimental option `Show Peer IDs in Profile`
 (`Info::Profile::kOptionShowPeerIdBelowAbout`) remains as a navigation row in
@@ -472,8 +470,8 @@ languages, skip-mark-read rules for incoming TTL media, and Burn action
 eligibility. `mod_buttoncopy` covers language resolution, callback/link
 classification, rich callback menu detection, and action ordering.
 `mod_profileid` covers language resolution, Telegram API vs Bot API ID
-formatting for users/chats/channels, the three modes (Telegram/Bot/Both),
-spoiler flag, hidden/visible state and defaults. They
+formatting for users/chats/channels, spoiler flag, hidden/visible state and
+defaults. They
 do not replace an application-level smoke test with real accounts.
 
 ## Updating upstream
