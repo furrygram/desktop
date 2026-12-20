@@ -7,11 +7,20 @@ It is kept outside the official Telegram source tree.
 #include "mod/lastseen/mod_lastseen_logic.h"
 
 #include "base/unixtime.h"
+#include "core/application.h"
+#include "data/data_changes.h"
+#include "data/data_session.h"
 #include "data/data_user.h"
 #include "lang/lang_keys.h"
+#include "main/main_account.h"
+#include "main/main_domain.h"
+#include "main/main_session.h"
+#include "settings.h"
 
 #include <QtCore/QDate>
 #include <QtCore/QDateTime>
+#include <QtCore/QDir>
+#include <QtCore/QFile>
 #include <QtCore/QLocale>
 #include <QtCore/QString>
 
@@ -30,10 +39,60 @@ namespace {
 	return Trackers()[&user->session()];
 }
 
-[[nodiscard]] Logic::Tracker *FindTracker(not_null<UserData*> user) {
+[[nodiscard]] Logic::Tracker *FindTrackerForSession(const void *session) {
 	auto &trackers = Trackers();
-	const auto i = trackers.find(&user->session());
+	const auto i = trackers.find(session);
 	return (i != trackers.end()) ? &i->second : nullptr;
+}
+
+[[nodiscard]] Logic::Tracker *FindTracker(not_null<UserData*> user) {
+	return FindTrackerForSession(&user->session());
+}
+
+[[nodiscard]] QString EnabledFilePath() {
+	return cWorkingDir() + u"tdata/vibegram_lastseen_enabled"_q;
+}
+
+struct EnabledState {
+	bool loaded = false;
+	bool enabled = false;
+};
+
+[[nodiscard]] EnabledState &EnabledStateRef() {
+	static auto state = EnabledState();
+	return state;
+}
+
+void EnsureEnabledLoaded() {
+	auto &state = EnabledStateRef();
+	if (state.loaded) {
+		return;
+	}
+	state.loaded = true;
+	auto file = QFile(EnabledFilePath());
+	if (file.open(QIODevice::ReadOnly)) {
+		state.enabled = (file.readAll().trimmed() == "1");
+	}
+}
+
+void RefreshDisplayedStatuses() {
+	for (const auto &[index, account] : Core::App().domain().accounts()) {
+		const auto session = account->maybeSession();
+		if (!session) {
+			continue;
+		}
+		const auto tracker = FindTrackerForSession(session);
+		if (!tracker) {
+			continue;
+		}
+		for (const auto id : tracker->ApproximateUsers()) {
+			if (const auto user = session->data().userLoaded(UserId(id))) {
+				session->changes().peerUpdated(
+					user,
+					Data::PeerUpdate::Flag::OnlineStatus);
+			}
+		}
+	}
 }
 
 [[nodiscard]] bool ShouldTrack(not_null<UserData*> user) {
@@ -143,6 +202,26 @@ namespace {
 
 } // namespace
 
+bool ApproximateLastSeenEnabled() {
+	EnsureEnabledLoaded();
+	return EnabledStateRef().enabled;
+}
+
+void SetApproximateLastSeenEnabled(bool enabled) {
+	EnsureEnabledLoaded();
+	auto &state = EnabledStateRef();
+	if (state.enabled == enabled) {
+		return;
+	}
+	state.enabled = enabled;
+	QDir().mkpath(cWorkingDir() + u"tdata"_q);
+	auto file = QFile(EnabledFilePath());
+	if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+		file.write(enabled ? "1" : "0");
+	}
+	RefreshDisplayedStatuses();
+}
+
 void OnStatusUpdated(
 		not_null<UserData*> user,
 		Data::LastseenStatus was,
@@ -159,7 +238,7 @@ void OnStatusUpdated(
 }
 
 std::optional<QString> OnlineText(not_null<UserData*> user, TimeId now) {
-	if (!ShouldTrack(user)) {
+	if (!ShouldTrack(user) || !ApproximateLastSeenEnabled()) {
 		return std::nullopt;
 	}
 	if (!now) {
@@ -186,7 +265,7 @@ std::optional<QString> OnlineText(not_null<UserData*> user, TimeId now) {
 std::optional<QString> OnlineTextFull(
 		not_null<UserData*> user,
 		TimeId now) {
-	if (!ShouldTrack(user)) {
+	if (!ShouldTrack(user) || !ApproximateLastSeenEnabled()) {
 		return std::nullopt;
 	}
 	if (!now) {
@@ -213,7 +292,7 @@ std::optional<QString> OnlineTextFull(
 std::optional<crl::time> OnlineChangeTimeout(
 		not_null<UserData*> user,
 		TimeId now) {
-	if (!ShouldTrack(user)) {
+	if (!ShouldTrack(user) || !ApproximateLastSeenEnabled()) {
 		return std::nullopt;
 	}
 	if (!now) {

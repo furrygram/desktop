@@ -7,6 +7,7 @@ It is kept outside the official Telegram source tree.
 #include <cstdint>
 #include <optional>
 #include <unordered_map>
+#include <vector>
 
 namespace Mod::LastSeen::Logic {
 
@@ -31,6 +32,8 @@ public:
 		std::uint64_t user,
 		const Status &current,
 		Time nowTime);
+
+	[[nodiscard]] std::vector<std::uint64_t> ApproximateUsers() const;
 
 	void Clear(std::uint64_t user);
 	void Reset();

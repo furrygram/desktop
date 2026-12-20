@@ -4,6 +4,8 @@ It is kept outside the official Telegram source tree.
 */
 #include "mod/vibegram/mod_vibegram.h"
 
+#include "mod/lastseen/mod_lastseen.h"
+
 #include "core/version.h"
 #include "lang/lang_keys.h"
 #include "settings/sections/settings_main.h"
@@ -153,16 +155,21 @@ void BuildCategories(SectionBuilder &builder) {
 
 	builder.addSubsectionTitle(rpl::single(u"Categories"_q));
 
-	const auto controller = builder.controller();
 	builder.addButton({
-		.title = rpl::single(u"No categories yet"_q),
-		.icon = { &st::menuIconShowAll },
-		.label = rpl::single(u"soon"_q),
-		.onClick = [controller] {
-			if (controller) {
-				controller->showToast(
-					u"VibeGram categories will appear here later."_q);
-			}
+		.id = u"vibegram/approximate_last_seen"_q,
+		.title = rpl::single(u"Approximate last seen"_q),
+		.icon = { &st::menuIconWhenOnline },
+		.toggled = rpl::single(
+			Mod::LastSeen::ApproximateLastSeenEnabled()),
+		.onClick = [] {
+			Mod::LastSeen::SetApproximateLastSeenEnabled(
+				!Mod::LastSeen::ApproximateLastSeenEnabled());
+		},
+		.keywords = {
+			u"last seen"_q,
+			u"online"_q,
+			u"approximate"_q,
+			u"vibegram"_q,
 		},
 	});
 }

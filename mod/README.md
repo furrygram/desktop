@@ -79,6 +79,15 @@ not persisted: after a restart only statuses observed online -> offline in the
 new process have an approximation, and unknown hidden users keep the official
 "last seen recently / within a week / within a month" text.
 
+The feature is controlled by the `Approximate last seen` toggle, the first
+function row in the `Categories` section of VibeGram Settings. It is off by
+default and stored in `tdata/vibegram_lastseen_enabled` inside the working
+directory. The toggle controls only display: status observation and RAM
+recording keep running while it is off, so enabling it immediately shows the
+time for already observed hidden users. On enabling/disabling, the module emits
+`OnlineStatus` peer updates for recorded users so open chat headers/profiles
+refresh at once.
+
 How it works:
 
 - `UserData::updateLastseen()` reports every status transition to the module
@@ -130,7 +139,8 @@ ctest --test-dir D:\VibeGram\desktop\mod-test-out -C Debug --output-on-failure
 account-limit row. `mod_lastseen` covers online->hidden-offline recording,
 hidden status variants keeping the recorded time, exact visible statuses
 clearing it, local pseudo-online activity/expiry, new online cycles, unknown
-users falling back, and the next-change timeout boundaries. They do not replace
+users falling back, the list of recorded users for refresh, and the
+next-change timeout boundaries. They do not replace
 an application-level smoke test with real accounts.
 
 ## Updating upstream

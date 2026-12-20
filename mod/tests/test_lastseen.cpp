@@ -136,6 +136,21 @@ void TestUnknownHiddenUserHasNoApproximation() {
 	Check(!tracker.ApproximateLastSeen(99, HiddenOffline(), 1000), "unknown hidden user falls back to official text");
 }
 
+void TestApproximateUsersList() {
+	auto tracker = Tracker();
+	const auto online = Online(1000);
+	const auto hidden = HiddenOffline();
+	tracker.ObserveStatus(42, Status(), online, 900);
+	tracker.ObserveStatus(42, online, hidden, 960);
+	tracker.ObserveStatus(43, Status(), online, 900);
+	const auto listed = tracker.ApproximateUsers();
+	Check(listed.size() == 1 && listed[0] == 42,
+		"only users with recorded hidden offline time are listed");
+	tracker.ObserveStatus(42, hidden, ExactOffline(980), 1000);
+	Check(tracker.ApproximateUsers().empty(),
+		"exact offline status removes user from approximation list");
+}
+
 void TestChangeTimeout() {
 	const auto at57Minutes = ApproximateChangeInSeconds(1000, 1000 + 57 * 60);
 	Check(at57Minutes.has_value() && *at57Minutes == 60, "57 minutes -> next minute tick");
@@ -159,6 +174,7 @@ int main() {
 	TestNewOnlineCycleReplacesOldRecord();
 	TestOnlineStatusDoesNotUseApproximation();
 	TestUnknownHiddenUserHasNoApproximation();
+	TestApproximateUsersList();
 	TestChangeTimeout();
 	std::puts("mod_lastseen: all checks passed");
 	return 0;

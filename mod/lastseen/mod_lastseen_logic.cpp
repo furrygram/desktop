@@ -76,6 +76,17 @@ std::optional<Time> Tracker::ApproximateLastSeen(
 	return entry.approximateLastSeen;
 }
 
+std::vector<std::uint64_t> Tracker::ApproximateUsers() const {
+	auto result = std::vector<std::uint64_t>();
+	result.reserve(_entries.size());
+	for (const auto &[user, entry] : _entries) {
+		if (!entry.pendingOnline && entry.approximateLastSeen > 0) {
+			result.push_back(user);
+		}
+	}
+	return result;
+}
+
 void Tracker::Clear(std::uint64_t user) {
 	_entries.erase(user);
 }

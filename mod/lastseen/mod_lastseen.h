@@ -15,6 +15,9 @@ class UserData;
 
 namespace Mod::LastSeen {
 
+[[nodiscard]] bool ApproximateLastSeenEnabled();
+void SetApproximateLastSeenEnabled(bool enabled);
+
 void OnStatusUpdated(
 	not_null<UserData*> user,
 	Data::LastseenStatus was,
