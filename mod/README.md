@@ -51,16 +51,22 @@ box trigger, account-list lock) use the module result automatically.
 `vibegram/mod_vibegram.{h,cpp}` adds the `VibeGram Settings` entry to the main
 settings menu and its own settings section:
 
-- official Telegram logo from `Window::Logo()` (from the standard app
-  resources), version title and short description;
+- official Telegram logo from `Telegram/Resources/art/icon512@2x.png`
+  (1024x1024, embedded through `vibegram/mod_vibegram.qrc`), pre-scaled with
+  `Qt::SmoothTransformation` to the device-pixel size and clipped to a circle;
+  version title and short description;
 - `Categories` section with a placeholder row (`No categories yet`, `soon`);
 - `Links` section with placeholder rows for Channel, Chats, Translate and
   Documentation; clicks show a toast until real links are configured.
 
-The source is compiled as part of the `Telegram` target from `mod/CMakeLists.txt`.
-The only upstream hook is in `settings/sections/settings_main.cpp`:
-`Mod::VibeGram::AddSettingsMenuEntry(builder)` is called at the start of
-`BuildSectionButtons`, and the module header is included there.
+The source and qrc are compiled as part of the `Telegram` target from
+`mod/CMakeLists.txt`. Upstream hooks are thin:
+
+- `settings/sections/settings_main.cpp`: `Mod::VibeGram::AddSettingsMenuEntry(builder)`
+  is called at the start of `BuildSectionButtons`;
+- `info/settings/info_settings_widget.cpp`: `Mod::VibeGram::IsOwnSettingsSection(_type)`
+  is added to the top-shadow exception list, and the section returns an empty
+  `title()`, so the page has no header text or separator line (like AyuGram).
 
 ## Tests
 

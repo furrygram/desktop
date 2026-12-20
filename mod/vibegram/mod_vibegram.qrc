@@ -1,0 +1,5 @@
+<RCC>
+  <qresource prefix="/mod/vibegram">
+    <file alias="logo.png">../../Telegram/Resources/art/icon512@2x.png</file>
+  </qresource>
+</RCC>

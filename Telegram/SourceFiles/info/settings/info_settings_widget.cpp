@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "info/info_memento.h"
 #include "menu/menu_send.h"
+#include "mod/vibegram/mod_vibegram.h"
 #include "settings/sections/settings_information.h"
 #include "settings/sections/settings_main.h"
 #include "settings/settings_common_session.h"
@@ -213,7 +214,8 @@ const Ui::RoundRect *Widget::bottomSkipRounding() const {
 
 rpl::producer<bool> Widget::desiredShadowVisibility() const {
 	return (_type == ::Settings::MainId()
-		|| _type == ::Settings::InformationId())
+		|| _type == ::Settings::InformationId()
+		|| Mod::VibeGram::IsOwnSettingsSection(_type))
 		? ContentWidget::desiredShadowVisibility()
 		: rpl::single(true);
 }

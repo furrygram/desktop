@@ -4,6 +4,8 @@ It is kept outside the official Telegram source tree.
 */
 #pragma once
 
+#include "settings/settings_type.h"
+
 namespace Settings::Builder {
 class SectionBuilder;
 } // namespace Settings::Builder
@@ -11,5 +13,7 @@ class SectionBuilder;
 namespace Mod::VibeGram {
 
 void AddSettingsMenuEntry(Settings::Builder::SectionBuilder &builder);
+
+[[nodiscard]] bool IsOwnSettingsSection(const Settings::Type &type);
 
 } // namespace Mod::VibeGram

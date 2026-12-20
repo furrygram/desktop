@@ -14,16 +14,19 @@ It is kept outside the official Telegram source tree.
 #include "ui/rp_widget.h"
 #include "ui/widgets/labels.h"
 #include "ui/wrap/vertical_layout.h"
-#include "window/main_window.h"
 #include "window/window_session_controller.h"
 
 #include "styles/style_boxes.h"
 #include "styles/style_layers.h"
 #include "styles/style_menu_icons.h"
 #include "styles/style_settings.h"
+#include "ui/style/style_core_scale.h"
 
 #include <QtGui/QImage>
 #include <QtGui/QPainter>
+#include <QtGui/QPainterPath>
+
+#include <cmath>
 
 namespace Mod::VibeGram {
 namespace {
@@ -35,6 +38,46 @@ using namespace Settings::Builder;
 	return u"VibeGram Desktop v"_q + QString::fromLatin1(AppVersionStr);
 }
 
+[[nodiscard]] const QImage &TelegramLogoImage() {
+	static const auto result = [] {
+		auto source = QImage(u":/mod/vibegram/logo.png"_q)
+			.convertToFormat(QImage::Format_ARGB32_Premultiplied);
+		if (source.isNull()) {
+			return source;
+		}
+		auto left = source.width();
+		auto top = source.height();
+		auto right = -1;
+		auto bottom = -1;
+		// Ignore the soft outer glow: the opaque circle bounds are exact.
+		for (auto y = 0; y != source.height(); ++y) {
+			const auto row = reinterpret_cast<const QRgb*>(
+				source.constScanLine(y));
+			for (auto x = 0; x != source.width(); ++x) {
+				if (qAlpha(row[x]) > 128) {
+					left = std::min(left, x);
+					top = std::min(top, y);
+					right = std::max(right, x);
+					bottom = std::max(bottom, y);
+				}
+			}
+		}
+		if (right < left || bottom < top) {
+			return source;
+		}
+		const auto centerX = (left + right + 1) / 2;
+		const auto centerY = (top + bottom + 1) / 2;
+		const auto side = std::max(right - left + 1, bottom - top + 1);
+		const auto crop = QRect(
+			centerX - side / 2,
+			centerY - side / 2,
+			side,
+			side).intersected(source.rect());
+		return source.copy(crop);
+	}();
+	return result;
+}
+
 class TelegramLogo final : public Ui::RpWidget {
 public:
 	explicit TelegramLogo(QWidget *parent) : Ui::RpWidget(parent) {
@@ -44,20 +87,41 @@ public:
 
 protected:
 	void paintEvent(QPaintEvent *) override {
-		const auto image = Window::Logo();
-		if (image.isNull()) {
+		const auto side = std::min(width(), height());
+		if (side <= 0) {
 			return;
 		}
+		const auto ratio = style::DevicePixelRatio();
+		const auto padding = std::max(
+			1,
+			int(std::round(side * 12.0 / 256.0)));
+		const auto diameter = std::max(1, side - 2 * padding);
+		const auto scaledSide = diameter * ratio;
+		if (_scaled.isNull() || _scaledSide != scaledSide) {
+			const auto &source = TelegramLogoImage();
+			if (source.isNull()) {
+				return;
+			}
+			_scaled = source.scaled(
+				scaledSide,
+				scaledSide,
+				Qt::IgnoreAspectRatio,
+				Qt::SmoothTransformation);
+			_scaledSide = scaledSide;
+		}
 		auto p = QPainter(this);
-		p.setRenderHint(QPainter::SmoothPixmapTransform);
-		const auto side = std::min(width(), height());
-		const auto target = QRect(
-			(width() - side) / 2,
-			(height() - side) / 2,
-			side,
-			side);
-		p.drawImage(target, image);
+		p.setRenderHint(QPainter::Antialiasing);
+		auto circle = QPainterPath();
+		circle.addEllipse(QRectF(padding, padding, diameter, diameter));
+		p.setClipPath(circle);
+		p.drawImage(
+			QRectF(padding, padding, diameter, diameter),
+			_scaled);
 	}
+
+private:
+	QImage _scaled;
+	int _scaledSide = 0;
 };
 
 void BuildLogo(SectionBuilder &builder) {
@@ -182,7 +246,7 @@ const auto kMeta = BuildHelper({
 });
 
 rpl::producer<QString> VibeGramSection::title() {
-	return rpl::single(u"VibeGram Settings"_q);
+	return rpl::single(QString());
 }
 
 VibeGramSection::VibeGramSection(
@@ -199,6 +263,10 @@ void VibeGramSection::setupContent() {
 }
 
 } // namespace
+
+bool IsOwnSettingsSection(const Settings::Type &type) {
+	return type == VibeGramSection::Id();
+}
 
 void AddSettingsMenuEntry(Settings::Builder::SectionBuilder &builder) {
 	builder.addSectionButton({

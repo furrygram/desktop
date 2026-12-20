@@ -19,6 +19,7 @@ if (TARGET Telegram)
     target_sources(Telegram PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/vibegram/mod_vibegram.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/vibegram/mod_vibegram.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/vibegram/mod_vibegram.qrc
     )
 endif()
 
