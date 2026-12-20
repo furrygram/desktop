@@ -24,6 +24,10 @@ constants and tests stay here.
 - `updates/` - always-on blocking of the official Telegram Desktop updater:
   `Mod::Updates::Disabled()` returns true, so update UI is never shown and
   the client never downloads or installs an official update.
+- `ads/` - always-on ad hiding: `Mod::Ads::Hidden()` returns true and blocks
+  sponsored messages in channels and bot top bars, sponsored channel search
+  results, the top-promoted / proxy sponsor channel and sponsored ads in the
+  News feed. No settings toggle yet.
 - `buttoncopy/` - button context-menu actions: copy button name for every
   button, copy callback data for callback buttons, copy link for URL/WebApp
   buttons; rich callback buttons get a standalone two-item menu
@@ -484,6 +488,29 @@ Official integration points (thin hooks):
 - `history/history_inner_widget.cpp`: `HistoryInner::showContextMenu()`
   calls `Mod::MessageDetails::AddAction(...)` next to the existing TTL Burn
   action for the single-message case.
+
+## Ads module
+
+`ads/mod_ads.{h,cpp}` is an always-on ad blocker. `Mod::Ads::Hidden()` returns
+`true`; there is no settings toggle yet, so a future toggle only needs to
+replace that return value (or wire it to a stored setting). It covers four
+places through thin official hooks:
+
+- Channels and bot chats: `SponsoredMessages::canHaveFor(History*)`,
+  `canHaveFor(HistoryItem*)` and `isTopBarFor(History*)` return false, so
+  appended channel ads, injected ads, bot top-bar sponsored messages and
+  sponsored media-view items are never loaded or shown, and
+  `messages.getSponsoredMessages` is not sent.
+- Sponsored channels in search: `PeerSearch::request()` skips
+  `requestSponsored()`, so `contacts.getSponsoredPeers` is not sent and no
+  sponsored channel rows appear in global search.
+- Proxy/top-promoted channel: `PromoSuggestions::setTopPromoted()` forces the
+  promoted history to null, so the proxy sponsor or top promoted channel is
+  not pinned at the top of the chat list; regular promo suggestions keep
+  working.
+- News feed: `NewsFeed::requestAds()` marks ads finished and returns without
+  sending `feed.getSponsoredMessages` (same approach as AyuGram commit
+  `184c28d`), so no NewsAd widgets appear in For You or Added news.
 
 ## Tests
 
