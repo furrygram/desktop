@@ -49,12 +49,19 @@ add_library(mod_button_copy_logic STATIC
 target_compile_features(mod_button_copy_logic PUBLIC cxx_std_20)
 target_include_directories(mod_button_copy_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
+add_library(mod_profile_id_logic STATIC
+    profileid/mod_profile_id_logic.cpp
+    profileid/mod_profile_id_logic.h
+)
+target_compile_features(mod_profile_id_logic PUBLIC cxx_std_20)
+target_include_directories(mod_profile_id_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
+
 if (TARGET td_iv)
     target_include_directories(td_iv PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
 endif()
 
 if (TARGET Telegram)
-    target_link_libraries(Telegram PRIVATE tdesktop::mod_accounts mod_lastseen_logic mod_phone_spoiler_logic mod_username_spoiler_logic mod_ttlmedia_logic mod_button_copy_logic)
+    target_link_libraries(Telegram PRIVATE tdesktop::mod_accounts mod_lastseen_logic mod_phone_spoiler_logic mod_username_spoiler_logic mod_ttlmedia_logic mod_button_copy_logic mod_profile_id_logic)
     target_sources(Telegram PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/buttoncopy/mod_button_copy.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/buttoncopy/mod_button_copy.h
@@ -65,6 +72,9 @@ if (TARGET Telegram)
         ${CMAKE_CURRENT_SOURCE_DIR}/phonespoiler/mod_phone_spoiler_logic.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/phonespoiler/mod_phone_spoiler_logic.h
         ${CMAKE_CURRENT_SOURCE_DIR}/phonespoiler/mod_phone_spoiler_settings.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/profileid/mod_profile_id.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/profileid/mod_profile_id.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/profileid/mod_profile_id_settings.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/usernamespoiler/mod_username_spoiler.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/usernamespoiler/mod_username_spoiler.h
         ${CMAKE_CURRENT_SOURCE_DIR}/usernamespoiler/mod_username_spoiler_logic.cpp
@@ -125,3 +135,10 @@ set_target_properties(test_mod_button_copy PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/mod
 )
 add_test(NAME mod_buttoncopy COMMAND test_mod_button_copy)
+
+add_executable(test_mod_profile_id tests/test_profile_id.cpp)
+target_link_libraries(test_mod_profile_id PRIVATE mod_profile_id_logic)
+set_target_properties(test_mod_profile_id PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/mod
+)
+add_test(NAME mod_profileid COMMAND test_mod_profile_id)

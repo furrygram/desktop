@@ -481,7 +481,6 @@ PreviewRow SetupExperimental(
 			u"Profile"_q,
 			{
 				Window::kOptionViewProfileInChatsListContextMenu,
-				Info::Profile::kOptionShowPeerIdBelowAbout,
 				Info::Profile::kOptionShowChannelJoinedBelowAbout,
 				Info::Profile::kOptionProfileMediaTabs,
 				Info::Profile::kOptionProfileMediaTabsExpanded,

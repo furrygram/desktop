@@ -77,6 +77,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "menu/menu_mute.h"
+#include "mod/profileid/mod_profile_id.h"
 #include "mod/usernamespoiler/mod_username_spoiler.h"
 #include "settings/settings_common.h"
 #include "support/support_helper.h"
@@ -242,7 +243,8 @@ base::options::toggle ShowChannelJoinedBelowAbout({
 	return AboutValue(
 		peer
 	) | rpl::map([=](TextWithEntities &&value) {
-		if (ShowPeerIdBelowAbout.value()) {
+		if (Mod::ProfileId::LegacyBelowAboutEnabled()
+			&& ShowPeerIdBelowAbout.value()) {
 			using namespace Ui::Text;
 			if (!value.empty()) {
 				value.append("\n\n");
@@ -257,7 +259,8 @@ base::options::toggle ShowChannelJoinedBelowAbout({
 			if (const auto channel = peer->asChannel()) {
 				if (!channel->amCreator() && channel->inviteDate) {
 					if (!value.empty()) {
-						if (ShowPeerIdBelowAbout.value()) {
+						if (Mod::ProfileId::LegacyBelowAboutEnabled()
+							&& ShowPeerIdBelowAbout.value()) {
 							value.append("\n");
 						} else {
 							value.append("\n\n");
@@ -284,7 +287,8 @@ base::options::toggle ShowChannelJoinedBelowAbout({
 void SetupAboutPeerIdDrag(
 		not_null<Ui::FlatLabel*> label,
 		not_null<PeerData*> peer) {
-	if (!ShowPeerIdBelowAbout.value()) {
+	if (!Mod::ProfileId::LegacyBelowAboutEnabled()
+		|| !ShowPeerIdBelowAbout.value()) {
 		return;
 	}
 	const auto id = QString::number(peer->id.value & PeerId::kChatTypeMask);
@@ -1598,6 +1602,12 @@ BlockPart DetailsFiller::makeInfo() {
 		result.text->setContextCopyText(contextCopyText);
 		return result;
 	};
+	const auto addProfileIdRow = [&](not_null<PeerData*> peer) {
+		addInfoOneLine(
+			rpl::single(u"ID"_q),
+			Mod::ProfileId::ValueForPeer(peer),
+			Mod::ProfileId::CopyIdText());
+	};
 	const auto fitLabelToButton = [&](
 			not_null<Ui::RpWidget*> button,
 			not_null<Ui::FlatLabel*> label,
@@ -1727,6 +1737,7 @@ BlockPart DetailsFiller::makeInfo() {
 			AboutWithAdvancedValue(user));
 		setupAboutContextMenu(about.text, AboutWithAdvancedValue(user));
 		SetupAboutPeerIdDrag(about.text, user);
+		addProfileIdRow(user);
 
 		const auto usernameLine = addInfoOneLine(
 			UsernamesSubtext(_peer, tr::lng_info_username_label()),
@@ -1913,6 +1924,7 @@ BlockPart DetailsFiller::makeInfo() {
 		if (!_topic) {
 			setupAboutContextMenu(about.text, AboutWithAdvancedValue(_peer));
 			SetupAboutPeerIdDrag(about.text, _peer);
+			addProfileIdRow(_peer);
 		}
 	}
 	raw->toggleOn(tracker.atLeastOneShownValue());

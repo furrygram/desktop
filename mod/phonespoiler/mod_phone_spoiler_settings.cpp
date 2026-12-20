@@ -32,6 +32,12 @@ using namespace Settings::Builder;
 constexpr auto kTitle = "Hide phone numbers";
 constexpr auto kCounterTotal = 3;
 
+[[nodiscard]] style::margins CheckboxPadding() {
+	auto padding = st::settingsCheckboxPadding;
+	padding.setLeft(padding.left() + st::settingsCheckboxesSkip);
+	return padding;
+}
+
 [[nodiscard]] TextWithEntities HeaderText(Logic::Selection selection) {
 	auto result = tr::marked(QString::fromLatin1(kTitle));
 	const auto count = u"  "_q
@@ -199,7 +205,7 @@ void AddSettings(SectionBuilder &builder) {
 				u"My phone number"_q,
 				Logic::Selected(CurrentSelection(), Logic::Category::MyNumber),
 				st::settingsCheckbox),
-			st::settingsCheckboxPadding);
+			CheckboxPadding());
 		auto othersCheckbox = inner->add(
 			object_ptr<Ui::Checkbox>(
 				inner,
@@ -208,7 +214,7 @@ void AddSettings(SectionBuilder &builder) {
 					CurrentSelection(),
 					Logic::Category::OtherNumbers),
 				st::settingsCheckbox),
-			st::settingsCheckboxPadding);
+			CheckboxPadding());
 		auto sharedCheckbox = inner->add(
 			object_ptr<Ui::Checkbox>(
 				inner,
@@ -217,7 +223,7 @@ void AddSettings(SectionBuilder &builder) {
 					CurrentSelection(),
 					Logic::Category::SharedContacts),
 				st::settingsCheckbox),
-			st::settingsCheckboxPadding);
+			CheckboxPadding());
 
 		const auto addRowClick = [&](not_null<Ui::Checkbox*> checkbox,
 				Logic::Category category) {
@@ -255,9 +261,6 @@ void AddSettings(SectionBuilder &builder) {
 			const auto selectAll = !Logic::Any(CurrentSelection());
 			SetSelection(
 				selectAll ? Logic::All() : Logic::None());
-			if (selectAll) {
-				wrapRaw->toggle(true, anim::type::normal);
-			}
 		});
 		wrapRaw->toggledValue(
 		) | rpl::on_next([=](bool expanded) {

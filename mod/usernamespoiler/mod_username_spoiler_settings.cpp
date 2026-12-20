@@ -33,6 +33,12 @@ using namespace Settings::Builder;
 constexpr auto kTitle = "Hide usernames";
 constexpr auto kCounterTotal = 2;
 
+[[nodiscard]] style::margins CheckboxPadding() {
+	auto padding = st::settingsCheckboxPadding;
+	padding.setLeft(padding.left() + st::settingsCheckboxesSkip);
+	return padding;
+}
+
 [[nodiscard]] TextWithEntities HeaderText(Logic::Selection selection) {
 	auto result = tr::marked(QString::fromLatin1(kTitle));
 	const auto count = u"  "_q
@@ -192,7 +198,7 @@ void AddSettings(SectionBuilder &builder) {
 					CurrentSelection(),
 					Logic::Category::MyUsername),
 				st::settingsCheckbox),
-			st::settingsCheckboxPadding);
+			CheckboxPadding());
 		auto othersCheckbox = inner->add(
 			object_ptr<Ui::Checkbox>(
 				inner,
@@ -201,7 +207,7 @@ void AddSettings(SectionBuilder &builder) {
 					CurrentSelection(),
 					Logic::Category::OtherUsernames),
 				st::settingsCheckbox),
-			st::settingsCheckboxPadding);
+			CheckboxPadding());
 
 		const auto addRowClick = [&](not_null<Ui::Checkbox*> checkbox,
 				Logic::Category category) {
@@ -237,9 +243,6 @@ void AddSettings(SectionBuilder &builder) {
 		toggleArea->setClickedCallback([=] {
 			const auto selectAll = !Logic::Any(CurrentSelection());
 			SetSelection(selectAll ? Logic::All() : Logic::None());
-			if (selectAll) {
-				wrapRaw->toggle(true, anim::type::normal);
-			}
 		});
 		wrapRaw->toggledValue(
 		) | rpl::on_next([=](bool expanded) {
