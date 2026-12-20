@@ -33,6 +33,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
 #include "mod/phonespoiler/mod_phone_spoiler.h"
+#include "mod/usernamespoiler/mod_username_spoiler.h"
 #include "ui/text/format_values.h" // Ui::FormatPhone
 #include "ui/text/text_utilities.h"
 
@@ -179,7 +180,7 @@ void CopyPhoneToClipboard(rpl::producer<TextWithEntities> phone) {
 rpl::producer<TextWithEntities> UsernameValue(
 		not_null<PeerData*> peer,
 		bool primary) {
-	return (primary
+	auto value = (primary
 		? PlainPrimaryUsernameValue(peer)
 		: (PlainUsernameValue(peer) | rpl::type_erased)
 	) | rpl::map([](QString &&username) {
@@ -187,6 +188,7 @@ rpl::producer<TextWithEntities> UsernameValue(
 			? tr::marked()
 			: tr::marked('@' + username);
 	});
+	return Mod::UsernameSpoiler::DecorateUsernameValue(peer, std::move(value));
 }
 
 QString UsernameUrl(

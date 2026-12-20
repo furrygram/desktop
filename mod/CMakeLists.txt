@@ -28,8 +28,15 @@ add_library(mod_phone_spoiler_logic STATIC
 target_compile_features(mod_phone_spoiler_logic PUBLIC cxx_std_20)
 target_include_directories(mod_phone_spoiler_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
+add_library(mod_username_spoiler_logic STATIC
+    usernamespoiler/mod_username_spoiler_logic.cpp
+    usernamespoiler/mod_username_spoiler_logic.h
+)
+target_compile_features(mod_username_spoiler_logic PUBLIC cxx_std_20)
+target_include_directories(mod_username_spoiler_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
+
 if (TARGET Telegram)
-    target_link_libraries(Telegram PRIVATE tdesktop::mod_accounts mod_lastseen_logic mod_phone_spoiler_logic)
+    target_link_libraries(Telegram PRIVATE tdesktop::mod_accounts mod_lastseen_logic mod_phone_spoiler_logic mod_username_spoiler_logic)
     target_sources(Telegram PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/lastseen/mod_lastseen.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/lastseen/mod_lastseen.h
@@ -38,6 +45,11 @@ if (TARGET Telegram)
         ${CMAKE_CURRENT_SOURCE_DIR}/phonespoiler/mod_phone_spoiler_logic.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/phonespoiler/mod_phone_spoiler_logic.h
         ${CMAKE_CURRENT_SOURCE_DIR}/phonespoiler/mod_phone_spoiler_settings.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/usernamespoiler/mod_username_spoiler.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/usernamespoiler/mod_username_spoiler.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/usernamespoiler/mod_username_spoiler_logic.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/usernamespoiler/mod_username_spoiler_logic.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/usernamespoiler/mod_username_spoiler_settings.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/vibegram/mod_vibegram.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/vibegram/mod_vibegram.h
         ${CMAKE_CURRENT_SOURCE_DIR}/vibegram/mod_vibegram.qrc
@@ -66,3 +78,10 @@ set_target_properties(test_mod_phonespoiler PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/mod
 )
 add_test(NAME mod_phonespoiler COMMAND test_mod_phonespoiler)
+
+add_executable(test_mod_usernamespoiler tests/test_username_spoiler.cpp)
+target_link_libraries(test_mod_usernamespoiler PRIVATE mod_username_spoiler_logic)
+set_target_properties(test_mod_usernamespoiler PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/mod
+)
+add_test(NAME mod_usernamespoiler COMMAND test_mod_usernamespoiler)

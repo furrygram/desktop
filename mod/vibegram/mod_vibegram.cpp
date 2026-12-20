@@ -6,6 +6,7 @@ It is kept outside the official Telegram source tree.
 
 #include "mod/lastseen/mod_lastseen.h"
 #include "mod/phonespoiler/mod_phone_spoiler.h"
+#include "mod/usernamespoiler/mod_username_spoiler.h"
 
 #include "core/version.h"
 #include "lang/lang_keys.h"
@@ -175,6 +176,7 @@ void BuildCategories(SectionBuilder &builder) {
 	});
 
 	Mod::PhoneSpoiler::AddSettings(builder);
+	Mod::UsernameSpoiler::AddSettings(builder);
 }
 
 void BuildLinks(SectionBuilder &builder) {

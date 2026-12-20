@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "media/streaming/media_streaming_instance.h"
 #include "media/streaming/media_streaming_player.h"
 #include "mod/phonespoiler/mod_phone_spoiler.h"
+#include "mod/usernamespoiler/mod_username_spoiler.h"
 #include "ui/effects/radial_animation.h"
 #include "ui/image/image_prepare.h"
 #include "ui/widgets/menu/menu_add_action_callback.h"
@@ -816,7 +817,9 @@ void PeerShortInfoBox::prepareRows() {
 	addInfoLine(std::move(label), aboutValue(), _st.labeled);
 	addInfoOneLine(
 		tr::lng_info_username_label(),
-		usernameValue(),
+		Mod::UsernameSpoiler::DecorateSelectedUsernameValue(
+			_type == PeerShortInfoType::Self,
+			usernameValue()),
 		tr::lng_context_copy_mention(tr::now));
 	addInfoOneLine(
 		birthdayLabel(),

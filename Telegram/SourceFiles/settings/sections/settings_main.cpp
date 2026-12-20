@@ -278,8 +278,8 @@ void Cover::initViewers() {
 		_user
 	) | rpl::on_next([=](const TextWithEntities &value) {
 		_username->setMarkedText(tr::link(value.text.isEmpty()
-			? tr::lng_settings_username_add(tr::now)
-			: value.text));
+			? tr::marked(tr::lng_settings_username_add(tr::now))
+			: value));
 		refreshUsernameGeometry(width());
 	}, lifetime());
 

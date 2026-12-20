@@ -77,6 +77,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "menu/menu_mute.h"
+#include "mod/usernamespoiler/mod_username_spoiler.h"
 #include "settings/settings_common.h"
 #include "support/support_helper.h"
 #include "ui/boxes/peer_qr_box.h"
@@ -159,7 +160,7 @@ base::options::toggle ShowChannelJoinedBelowAbout({
 [[nodiscard]] rpl::producer<TextWithEntities> UsernamesSubtext(
 		not_null<PeerData*> peer,
 		rpl::producer<QString> fallback) {
-	return rpl::combine(
+	auto result = rpl::combine(
 		UsernamesValue(peer),
 		std::move(fallback)
 	) | rpl::map([](std::vector<TextWithEntities> usernames, QString text) {
@@ -184,6 +185,9 @@ base::options::toggle ShowChannelJoinedBelowAbout({
 			return result;
 		}
 	});
+	return Mod::UsernameSpoiler::DecorateUsernamesSubtextValue(
+		peer,
+		std::move(result));
 }
 
 [[nodiscard]] rpl::producer<TextWithEntities> TopicSubtext(

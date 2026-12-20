@@ -16,6 +16,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "info/profile/info_profile_values.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
+#include "mod/usernamespoiler/mod_username_spoiler.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/layers/show.h"
 #include "ui/toast/toast.h"
@@ -70,7 +71,8 @@ public:
 		const Data::Username &data,
 		std::shared_ptr<Ui::Show> show,
 		QString status,
-		QString link);
+		QString link,
+		bool self);
 
 	[[nodiscard]] const Data::Username &username() const;
 	[[nodiscard]] not_null<Ui::RpWidget*> rightAction() const;
@@ -97,7 +99,8 @@ UsernamesList::Row::Row(
 	const Data::Username &data,
 	std::shared_ptr<Ui::Show> show,
 	QString status,
-	QString link)
+	QString link,
+	bool self)
 : Ui::SettingsButton(parent, rpl::never<QString>())
 , _st(st::inviteLinkListItem)
 , _data(data)
@@ -109,7 +112,11 @@ UsernamesList::Row::Row(
 	_st.photoSize - st::inviteLinkIconSkip * 2,
 	_st.photoSize - st::inviteLinkIconSkip * 2)
 , _show(show)
-, _title(_st.nameStyle, '@' + data.username) {
+, _title(
+	_st.nameStyle,
+	Mod::UsernameSpoiler::DecorateSelectedUsernameNow(
+		self,
+		tr::marked('@' + data.username))) {
 	base::install_event_filter(this, [=](not_null<QEvent*> e) {
 		if (e->type() != QEvent::ContextMenu) {
 			return base::EventFilterResult::Continue;
@@ -276,7 +283,13 @@ void UsernamesList::rebuild(const Data::Usernames &usernames) {
 			? tr::lng_usernames_active(tr::now)
 			: tr::lng_usernames_non_active(tr::now);
 		const auto row = content->add(
-			object_ptr<Row>(content, username, _show, status, link));
+			object_ptr<Row>(
+				content,
+				username,
+				_show,
+				status,
+				link,
+				_peer->isSelf()));
 		_rows.push_back(row);
 		row->addClickHandler([=] {
 			if (_reordering

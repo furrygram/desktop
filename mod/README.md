@@ -13,6 +13,10 @@ constants and tests stay here.
 - `phonespoiler/` - TG-spoiler hiding of own/other/shared-contact phone numbers
   (`mod_phone_spoiler_logic` is pure C++, `mod_phone_spoiler` and
   `mod_phone_spoiler_settings` are the Qt/tdesktop adapter and toggle widget).
+- `usernamespoiler/` - TG-spoiler hiding of own/other usernames in profiles,
+  settings and menus (`mod_username_spoiler_logic` is pure C++,
+  `mod_username_spoiler` and `mod_username_spoiler_settings` are the
+  Qt/tdesktop adapter and toggle widget).
 - `tests/` - standalone module tests.
 - `CMakeLists.txt` — builds the modules, links them into `Telegram` and
   registers the tests.
@@ -173,6 +177,50 @@ The pure selection logic lives in
 `phonespoiler/mod_phone_spoiler_logic.{h,cpp}` and is tested without Qt in
 `tests/test_phone_spoiler.cpp`.
 
+## Username spoiler module
+
+`usernamespoiler/` hides `@username` mentions with the same native TG
+spoiler while keeping the leading `@` visible; only the username text after
+`@` is covered. It applies to profiles, settings and menus — not chat
+messages. The collapsible VibeGram Settings group mirrors the phone toggle:
+
+- **My username** - own username in the settings cover, VibeGram/Telegram
+  settings Edit Profile row, own profile page, own short-info popup, username
+  management list, own QR auth/link labels, etc.
+- **Other users' usernames** - other users' usernames in their profile page,
+  profile short-info popup, profile secondary usernames subtext, QR labels and
+  similar non-chat info surfaces.
+
+The header shows `Hide usernames  0/2`; the master toggle selects both
+categories when turned on and clears them when turned off; clicking the row
+expands/collapses the two checkbox rows. All categories are off by default and
+persisted in `tdata/vibegram_username_spoiler.ini` (QSettings INI) in the
+working directory. Reactive values refresh open widgets immediately when the
+selection changes.
+
+Official hooks (thin, all delegate to `Mod::UsernameSpoiler`):
+
+- `info/profile/info_profile_values.cpp`: `UsernameValue` wraps its producer
+  through `DecorateUsernameValue(peer, value)`, covering profile rows, Edit
+  Profile settings, settings cover, QR labels and other `UsernameValue`
+  consumers without double-spoiling.
+- `info/profile/info_profile_actions.cpp`: `UsernamesSubtext` wraps its
+  result through `DecorateUsernamesSubtextValue(peer, result)` so secondary
+  usernames shown under the profile username are covered too.
+- `settings/sections/settings_main.cpp`: the settings cover username now
+  passes `value` as `TextWithEntities` to `tr::link` (with
+  `tr::marked` for the empty "add username" branch), preserving its spoiler
+  entities instead of rebuilding from plain `value.text`.
+- `boxes/peers/peer_short_info_box.cpp`: the short-info username row uses
+  `DecorateSelectedUsernameValue(_type == PeerShortInfoType::Self, usernameValue())`.
+- `boxes/peers/edit_peer_usernames_list.cpp`: `UsernamesList::Row` takes a
+  `self` flag from `_peer->isSelf()` and builds its drawn title through
+  `DecorateSelectedUsernameNow(self, tr::marked('@' + data.username))`.
+
+The pure selection logic lives in
+`usernamespoiler/mod_username_spoiler_logic.{h,cpp}` and is tested without Qt
+in `tests/test_username_spoiler.cpp`.
+
 ## Tests
 
 The module tests are standalone and only require a C++20 compiler (keep the
@@ -192,8 +240,9 @@ clearing it, local pseudo-online activity/expiry, new online cycles, unknown
 users falling back, the list of recorded users for refresh, and the
 next-change timeout boundaries. `mod_phonespoiler` covers three-category
 selection, counts, individual toggles and master select-all/clear-all
-behavior. They do not replace an application-level smoke test with real
-accounts.
+behavior. `mod_usernamespoiler` covers its two-category selection, counts,
+individual toggles and master select-all/clear-all behavior. They do not
+replace an application-level smoke test with real accounts.
 
 ## Updating upstream
 
