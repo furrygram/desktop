@@ -275,8 +275,13 @@ photo/video overlay tooltip shows the infinite-viewing note.
 Saving/downloading menus for TTL media are enabled as in AyuGram:
 `forbidsSaving()` no longer blocks TTL media, `ItemHasTtl` is disabled while
 the module is enabled, and the overlay allows creating a sticker from TTL
-photos/videos. TTL media remains non-forwardable (`MediaPhoto` and
-`MediaFile` `allowsForward()` are unchanged), so Forward is not offered.
+photos/videos. TTL documents no longer get `setForbidsFileSave()` while the
+module is enabled, so "Save as..." on an unopened TTL video downloads and saves
+it. An unopened TTL photo is resolved from the message media when the link
+carries no photo properties, so its context menu also offers "Save image" and
+"Copy image"; both load the full image on demand first, like video save.
+TTL media remains non-forwardable (`MediaPhoto` and `MediaFile`
+`allowsForward()` are unchanged), so Forward is not offered.
 
 Translations are embedded in the client module (`mod_ttlmedia.cpp`): `ru`
 (including ru-RU/ru_RU) uses Russian, `en` uses English, and every other
@@ -305,8 +310,18 @@ Official hooks (thin, all delegate to `Mod::TtlMedia`):
   `Mod::TtlMedia::AddBurnAction` in `AddMessageActions`; `ItemHasTtl`
   returns false while the module is enabled, enabling Save sound/Save as for
   TTL voice/round messages without enabling Forward.
+- `data/data_media_types.cpp`: skips `setForbidsFileSave()` for TTL
+  `MediaFile` documents while the module is enabled, unblocking "Save as..."
+  for unopened TTL videos.
 - `history/history_inner_widget.cpp`: calls `AddBurnAction` from the chat
-  right-click context menu.
+  right-click context menu; resolves TTL photo/document media from the message
+  for the link context menu, and offers load-on-demand Save image/Copy image
+  for TTL photos whose large size is not loaded yet.
+- `history/view/history_view_context_menu.cpp`: alongside the Burn/Save-sound
+  hooks above, photo Save image/Copy image go through
+  `Mod::TtlMedia::SavePhotoWithDialog` / `CopyPhotoToClipboard` so unloaded
+  TTL photos are fetched before saving/copying, and FillContextMenuItems
+  resolves TTL photo/document media from the message.
 
 The pure rules (language resolution, skip-mark-read and burn eligibility) live
 in `ttlmedia/mod_ttlmedia_logic.{h,cpp}` and are tested in

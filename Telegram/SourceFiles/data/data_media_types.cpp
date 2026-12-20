@@ -64,6 +64,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history_location_manager.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
+#include "mod/ttlmedia/mod_ttlmedia.h"
 #include "storage/file_upload.h"
 #include "storage/localstorage.h"
 #include "storage/storage_shared_media.h"
@@ -1104,7 +1105,7 @@ MediaFile::MediaFile(
 , _spoiler(args.spoiler) {
 	parent->history()->owner().registerDocumentItem(_document, parent);
 
-	if (_ttlSeconds) {
+	if (_ttlSeconds && !Mod::TtlMedia::Enabled()) {
 		_document->setForbidsFileSave();
 	}
 

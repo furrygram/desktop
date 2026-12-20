@@ -8,15 +8,24 @@ It is kept outside the official Telegram source tree.
 
 #include "apiwrap.h"
 #include "base/weak_ptr.h"
+#include "core/application.h"
+#include "core/file_utilities.h"
+#include "data/data_document.h"
+#include "data/data_file_origin.h"
 #include "data/data_media_types.h"
+#include "data/data_photo.h"
+#include "data/data_photo_media.h"
 #include "data/data_session.h"
 #include "history/history.h"
 #include "history/history_item.h"
 #include "lang/lang_instance.h"
+#include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "ui/widgets/popup_menu.h"
 
 #include "styles/style_menu_icons.h"
+
+#include <memory>
 
 namespace Mod::TtlMedia {
 
@@ -56,6 +65,90 @@ QString Text(StringId id) {
 
 rpl::producer<TextWithEntities> RichText(StringId id) {
 	return rpl::single(TextWithEntities{ Text(id) });
+}
+
+void ResolveContextMedia(
+		HistoryItem *item,
+		PhotoData *&photo,
+		DocumentData *&document) {
+	if (!Enabled() || !item || photo || document) {
+		return;
+	}
+	const auto media = item->media();
+	if (!media || media->ttlSeconds() <= 0) {
+		return;
+	}
+	photo = media->photo();
+	if (!photo) {
+		document = media->document();
+	}
+}
+
+namespace {
+
+void WithLoadedPhoto(
+		not_null<PhotoData*> photo,
+		FullMsgId origin,
+		Fn<void(not_null<Data::PhotoMedia*>)> done) {
+	auto media = photo->activeMediaView();
+	if (!media) {
+		media = photo->createMediaView();
+	}
+	if (!media) {
+		return;
+	}
+	if (media->loaded()) {
+		done(media.get());
+		return;
+	}
+	auto lifetime = std::make_shared<rpl::lifetime>();
+	photo->session().data().photoLoadProgress(
+	) | rpl::on_next([=](not_null<PhotoData*> loadedPhoto) {
+		if (loadedPhoto.get() != photo.get()) {
+			return;
+		}
+		if (photo->failed(Data::PhotoSize::Large)) {
+			lifetime->destroy();
+			return;
+		}
+		if (!media->loaded()) {
+			return;
+		}
+		const auto rawMedia = media.get();
+		lifetime->destroy();
+		done(rawMedia);
+	}, *lifetime);
+	photo->load(Data::PhotoSize::Large, origin);
+}
+
+} // namespace
+
+void SavePhotoWithDialog(
+		not_null<PhotoData*> photo,
+		FullMsgId origin) {
+	WithLoadedPhoto(photo, origin, [=](not_null<Data::PhotoMedia*> media) {
+		const auto filter = u"JPEG Image (*.jpg);;"_q
+			+ FileDialog::AllFilesFilter();
+		const auto session = &media->owner()->session();
+		FileDialog::GetWritePath(
+			Core::App().getFileDialogParent(),
+			tr::lng_save_photo(tr::now),
+			filter,
+			filedialogDefaultName(u"photo"_q, u".jpg"_q),
+			crl::guard(session, [=](const QString &result) {
+				if (!result.isEmpty()) {
+					media->saveToFile(result);
+				}
+			}));
+	});
+}
+
+void CopyPhotoToClipboard(
+		not_null<PhotoData*> photo,
+		FullMsgId origin) {
+	WithLoadedPhoto(photo, origin, [](not_null<Data::PhotoMedia*> media) {
+		media->setToClipboard();
+	});
 }
 
 void AddBurnAction(

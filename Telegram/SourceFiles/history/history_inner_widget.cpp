@@ -3156,12 +3156,26 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 	const auto addPhotoActions = [&](not_null<PhotoData*> photo, HistoryItem *item) {
 		const auto media = photo->activeMediaView();
 		const auto itemId = item ? item->fullId() : FullMsgId();
-		if (!photo->isNull() && media && media->loaded() && !hasCopyMediaRestriction(item)) {
+		const auto isTtl = item && item->media() && item->media()->ttlSeconds() > 0;
+		if (!photo->isNull()
+			&& !hasCopyMediaRestriction(item)
+			&& ((media && media->loaded())
+				|| (isTtl && Mod::TtlMedia::Enabled()))) {
 			_menu->addAction(tr::lng_context_save_image(tr::now), base::fn_delayed(st::defaultDropdownMenu.menu.ripple.hideDuration, this, [=] {
-				savePhotoToFile(photo);
+				const auto view = photo->activeMediaView();
+				if (view && view->loaded()) {
+					savePhotoToFile(photo);
+				} else {
+					Mod::TtlMedia::SavePhotoWithDialog(photo, itemId);
+				}
 			}), &st::menuIconSaveImage);
 			_menu->addAction(tr::lng_context_copy_image(tr::now), [=] {
-				copyContextImage(photo, itemId);
+				const auto view = photo->activeMediaView();
+				if (view && view->loaded()) {
+					copyContextImage(photo, itemId);
+				} else {
+					Mod::TtlMedia::CopyPhotoToClipboard(photo, itemId);
+				}
 			}, &st::menuIconCopy);
 		}
 		if (photo->hasAttachedStickers()) {
@@ -3460,14 +3474,15 @@ void HistoryInner::showContextMenu(QContextMenuEvent *e, bool showFromTouch) {
 			}),
 			&st::menuIconAdd);
 	};
-	const auto lnkPhoto = link
+	auto lnkPhoto = link
 		? reinterpret_cast<PhotoData*>(
 			link->property(kPhotoLinkMediaProperty).toULongLong())
 		: nullptr;
-	const auto lnkDocument = link
+	auto lnkDocument = link
 		? reinterpret_cast<DocumentData*>(
 			link->property(kDocumentLinkMediaProperty).toULongLong())
 		: nullptr;
+	Mod::TtlMedia::ResolveContextMedia(_dragStateItem, lnkPhoto, lnkDocument);
 	if (lnkPhoto || lnkDocument) {
 		const auto item = _dragStateItem;
 		const auto itemId = item ? item->fullId() : FullMsgId();

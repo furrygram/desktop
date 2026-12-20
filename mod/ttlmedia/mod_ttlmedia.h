@@ -5,10 +5,13 @@ It is kept outside the official Telegram source tree.
 #pragma once
 
 #include "base/basic_types.h"
+#include "data/data_msg_id.h"
 #include "rpl/rpl.h"
 #include "ui/text/text_entity.h"
 
+class DocumentData;
 class HistoryItem;
+class PhotoData;
 
 namespace Ui {
 class PopupMenu;
@@ -33,6 +36,17 @@ enum class StringId {
 
 [[nodiscard]] QString Text(StringId id);
 [[nodiscard]] rpl::producer<TextWithEntities> RichText(StringId id);
+
+void ResolveContextMedia(
+	HistoryItem *item,
+	PhotoData *&photo,
+	DocumentData *&document);
+void SavePhotoWithDialog(
+	not_null<PhotoData*> photo,
+	FullMsgId origin);
+void CopyPhotoToClipboard(
+	not_null<PhotoData*> photo,
+	FullMsgId origin);
 
 void AddBurnAction(
 	not_null<Ui::PopupMenu*> menu,

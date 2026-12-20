@@ -368,12 +368,12 @@ void AddPhotoActions(
 			base::fn_delayed(
 				st::defaultDropdownMenu.menu.ripple.hideDuration,
 				&photo->session(),
-				[=] { SavePhotoToFile(photo); }),
+				[=] { Mod::TtlMedia::SavePhotoWithDialog(photo, contextId); }),
 			&st::menuIconSaveImage);
 		menu->addAction(tr::lng_context_copy_image(tr::now), [=] {
 			const auto item = photo->owner().message(contextId);
 			if (item && !list->showCopyMediaRestriction(item)) {
-				CopyImage(photo);
+				Mod::TtlMedia::CopyPhotoToClipboard(photo, contextId);
 			}
 		}, &st::menuIconCopy);
 	}
@@ -1855,14 +1855,15 @@ void FillContextMenuItems(
 	const auto view = request.view;
 	const auto item = request.item;
 	const auto itemId = item ? item->fullId() : FullMsgId();
-	const auto lnkPhoto = link
+	auto lnkPhoto = link
 		? reinterpret_cast<PhotoData*>(
 			link->property(kPhotoLinkMediaProperty).toULongLong())
 		: nullptr;
-	const auto lnkDocument = link
+	auto lnkDocument = link
 		? reinterpret_cast<DocumentData*>(
 			link->property(kDocumentLinkMediaProperty).toULongLong())
 		: nullptr;
+	Mod::TtlMedia::ResolveContextMedia(item, lnkPhoto, lnkDocument);
 	const auto poll = item
 		? (item->media() ? item->media()->poll() : nullptr)
 		: nullptr;
