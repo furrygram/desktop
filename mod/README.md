@@ -350,7 +350,10 @@ text; clicking it copies the Telegram ID through the existing internal
 `~peer_id~:copy:` handler with its toast. Beside the block is an icon button
 with the bot icon (`st::menuIconBot` on the profile QR-button geometry) that
 copies the Bot API ID and shows a “Bot API ID copied” toast; its localized
-tooltip/accessible name is “Копировать Bot API ID” / “Copy Bot API ID”. With
+tooltip/accessible name is “Копировать Bot API ID” / “Copy Bot API ID”.
+Both the normal and hover icon states use `st::menuIconBot`, tinted with
+`st::windowActiveTextFg` (the same blue as the QR button), so hovering never
+falls back to the QR icon. With
 `Spoiler` enabled the Telegram ID text is wrapped in an
 `EntityType::Spoiler` range: the first click reveals it, and once revealed a
 click copies the Telegram ID. The block is reactive to setting changes and
