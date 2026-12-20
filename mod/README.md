@@ -563,8 +563,9 @@ from this table; no official language resources are modified.
   `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` (fallback
   `WDA_MONITOR`), so real pixels are excluded from screen capture;
 - a click-through `Qt::Tool` backdrop window is placed directly below in
-  z-order and refreshed every 200 ms with a downscaled/upscaled blurred
-  snapshot of the window;
+  z-order, sized to the visible window frame inside the shadow margins (title
+  + body) and rounded to `st::callRadius`; it is refreshed every 200 ms with
+  a downscaled/upscaled blurred snapshot of that inner frame;
 - when disabled, hidden, minimized or closed, the backdrop is hidden/removed
   and the previous display affinity is restored.
 
