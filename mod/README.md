@@ -20,7 +20,7 @@ constants and tests stay here.
 - `ttlmedia/` - always-on viewing of self-destructing photos, videos, video
   messages (circles) and voice messages, plus the localized Burn/«Сжечь»
   context-menu action (`mod_ttlmedia_logic` is pure C++, `mod_ttlmedia` is
-  the Qt/tdesktop adapter and embedded ru/en localization).
+  the Qt/tdesktop adapter; strings come from the shared localization module).
 - `updates/` - always-on blocking of the official Telegram Desktop updater:
   `Mod::Updates::Disabled()` returns true, so update UI is never shown and
   the client never downloads or installs an official update.
@@ -32,15 +32,20 @@ constants and tests stay here.
   button, copy callback data for callback buttons, copy link for URL/WebApp
   buttons; rich callback buttons get a standalone two-item menu
   (`mod_button_copy_logic` is pure C++, `mod_button_copy` is the Qt adapter).
-- `profileid/` - optional profile ID row in user/bot/channel/group profiles
-  with the VibeGram Settings `Show profile ID` toggle and Telegram API /
-  Bot API mode choice (`mod_profile_id_logic` is pure C++,
-  `mod_profile_id` and `mod_profile_id_settings` are the Qt adapter and UI).
+- `profileid/` - profile ID row in user/bot/channel/group profiles with a
+  VibeGram Settings selector (Hide / Telegram API / Bot API), spoiler
+  checkbox and join-date calendar button for chats/channels
+  (`mod_profile_id_logic` is pure C++, `mod_profile_id` and
+  `mod_profile_id_settings` are the Qt adapter and UI).
 - `messagedetails/` - localized message info item at the bottom of the
   message context menu and a details box with message IDs, sender, dates,
   forwarding, flags, media metadata and text stats
   (`mod_message_details_logic` is pure C++, `mod_message_details` is the
-  Qt/tdesktop adapter and embedded ru/en localization).
+  Qt/tdesktop adapter; strings come from the shared localization module).
+- `localization/` - shared ru/en string table (`Mod::Localization::Tr`):
+  Russian for any `ru`/`ru-*`/`ru_*` language id, English for every other
+  language. All user-facing module strings live in
+  `localization/mod_localization_strings.cpp`.
 - `tests/` - standalone module tests.
 - `CMakeLists.txt` — builds the modules, links them into `Telegram` and
   registers the tests.
@@ -89,9 +94,15 @@ settings menu and its own settings section:
   (stored as `vibegram/logo.svg`, embedded through `vibegram/mod_vibegram.qrc`),
   rendered with `QSvgRenderer` at the device-pixel size with antialiasing and
   clipped to a circle; version title and short description;
-- `Categories` section with a placeholder row (`No categories yet`, `soon`);
-- `Links` section with placeholder rows for Channel, Chats, Translate and
-  Documentation; clicks show a toast until real links are configured.
+- localized `Categories` section with the `Approximate last seen` toggle
+  (no leading icon), `Hide phone numbers`, `Hide usernames` and the
+  `Show dialog ID` selector;
+- localized `Links` section with placeholder rows for Channel, Chats,
+  Translate and Documentation; clicks show a localized toast until real links
+  are configured.
+
+All visible labels and toasts are translated through the shared localization
+module (Russian for Russian clients, English for every other language).
 
 The source and qrc are compiled as part of the `Telegram` target from
 `mod/CMakeLists.txt`. Upstream hooks are thin:
@@ -111,7 +122,8 @@ new process have an approximation, and unknown hidden users keep the official
 "last seen recently / within a week / within a month" text.
 
 The feature is controlled by the `Approximate last seen` toggle, the first
-function row in the `Categories` section of VibeGram Settings. It is off by
+function row in the `Categories` section of VibeGram Settings; the row uses
+the no-icon settings style and has no leading clock icon. It is off by
 default and stored in `tdata/vibegram_lastseen_enabled` inside the working
 directory. The toggle controls only display: status observation and RAM
 recording keep running while it is off, so enabling it immediately shows the
@@ -312,9 +324,9 @@ so the updater target is not built at all. No settings toggle exists.
 - Rich CopyText buttons keep their stock copy action after the name action;
   buttons without copyable payload still get the name action.
 
-Translations are embedded in the adapter: `ru` (including ru-RU/ru_RU) uses
-Russian, `en` and every other language fall back to English; the link label
-uses the standard `tr::lng_context_copy_link` key.
+Module strings come from the shared localization table: `ru` (including
+ru-RU/ru_RU) uses Russian, `en` and every other language fall back to
+English; the link label uses the standard `tr::lng_context_copy_link` key.
 
 Official hooks (thin, all delegate to `Mod::ButtonCopy`):
 
@@ -342,36 +354,39 @@ in `tests/test_button_copy.cpp`.
 ## Profile ID module
 
 `profileid/` shows a profile's ID below the bio/description for users, bots,
-channels, groups and other peers. The `Show profile ID` row in VibeGram
-Settings has a toggle and a collapsible list containing only the independent
-`Spoiler` checkbox, shifted right like the other spoiler lists. Settings are
-stored in `tdata/vibegram_profile_id.ini` (`enabled`, `spoiler`); stale
-mode/API keys are cleaned up on save. The list is collapsed initially and
-never opens on toggling — only clicking the header expands it.
+channels, groups and other peers. The `Show dialog ID` / `Показывать ID диалога`
+row in VibeGram Settings is a selector button with the current value on the
+right (Hide / Telegram API / Bot API); clicking it opens a `SingleChoiceBox`.
+When a non-hidden mode is selected, a localized `Spoiler` checkbox row appears
+under it and wraps the ID text in `EntityType::Spoiler` (first click reveals,
+next click copies). Settings are stored in `tdata/vibegram_profile_id.ini`
+(`display_mode`, `spoiler`); the old `enabled` key is migrated to Telegram API
+mode, and stale `mode`/`telegram_api`/`bot_api` keys are removed on save.
 
-- `Telegram API`: bare positive ID for users, chats and channels
-  (`peer->id.value & PeerId::kChatTypeMask`).
-- `Bot API`: users stay positive, basic groups get a `-` prefix, channels and
-  supergroups get the `-(10^12 + channelId)` (visible `-100...`) form.
+- `Hidden`: the ID block is empty and collapsed.
+- `Telegram API`: single positive ID everywhere: users, basic groups and
+  channels all display bare `peer->id.value & PeerId::kChatTypeMask`.
+- `Bot API`: users keep the positive ID; basic groups get `-<id>`; channels and
+  supergroups get `-(10^12 + channelId)` (visible `-100...`).
 
-A single `ID` block shows the Telegram API ID as code-styled clickable
-text; clicking it copies the Telegram ID through the existing internal
-`~peer_id~:copy:` handler with its toast. Beside the block is an icon button
-with the bot icon (`st::menuIconBot` on the profile QR-button geometry) that
-copies the Bot API ID and shows a “Bot API ID copied” toast; its localized
-tooltip/accessible name is “Копировать Bot API ID” / “Copy Bot API ID”.
-Both the normal and hover icon states use `st::menuIconBot`, tinted with
-`st::windowActiveTextFg` (the same blue as the QR button), so hovering never
-falls back to the QR icon. With
-`Spoiler` enabled the Telegram ID text is wrapped in an
-`EntityType::Spoiler` range: the first click reveals it, and once revealed a
-click copies the Telegram ID. The block is reactive to setting changes and
-hides via the standard `SlideWrap` empty-text behaviour.
+A single `ID` block shows the selected ID as code-styled clickable text;
+clicking it copies that ID through the internal `~peer_id~:copy:` handler
+with a localized toast. For chats/channels/groups (not users/bots) a calendar
+icon button replaces the old bot-copy button beside the block. Clicking it
+shows an `ImportantTooltip` with:
+
+- subscription date from `ChannelData::inviteDate` for channels/supergroups
+  when loaded and the user is not the creator;
+- creation date (`ChannelData::date` / `ChatData::date`) as fallback,
+  including basic groups and channels without a loaded invite date.
+
+The date text is localized (Russian for Russian clients, English otherwise;
+dates use the matching locale). Users and bots keep no calendar button.
 
 The old upstream experimental option `Show Peer IDs in Profile`
 (`Info::Profile::kOptionShowPeerIdBelowAbout`) remains as a navigation row in
 Experimental Settings, but without a toggle: clicking the row opens
-VibeGram Settings with the `Show profile ID` block highlighted (same pattern
+VibeGram Settings with the `Show dialog ID` block highlighted (same pattern
 as AyuGram referrer rows). Its legacy below-about ID text and drag hook are
 gated off through `Mod::ProfileId::LegacyBelowAboutEnabled()` (always false),
 so it cannot duplicate the new block even if the old option was persisted.
@@ -412,10 +427,10 @@ carries no photo properties, so its context menu also offers "Save image" and
 TTL media remains non-forwardable (`MediaPhoto` and `MediaFile`
 `allowsForward()` are unchanged), so Forward is not offered.
 
-Translations are embedded in the client module (`mod_ttlmedia.cpp`): `ru`
-(including ru-RU/ru_RU) uses Russian, `en` uses English, and every other
-language (including Ukrainian) falls back to English. No custom keys are added
-to the official language resources.
+Module strings come from the shared localization table: `ru` (including
+ru-RU/ru_RU) uses Russian, `en` and every other language (including
+Ukrainian) fall back to English. No custom keys are added to the official
+language resources.
 
 Official hooks (thin, all delegate to `Mod::TtlMedia`):
 
@@ -475,9 +490,10 @@ of the message context menu (single message only) and opens a
 
 Values are selectable and right-click copies the value; the "Скопировать всё"
 / "Copy all" button copies the full plain-text dump and shows a toast.
-Russian/English texts follow the current language with English fallback
-(`mod_message_details_logic`); the same pure file formats bytes, duration and
-truncated text.
+Module texts come from the shared localization table: Russian for Russian
+clients and English for every other language (`mod_message_details_logic`
+still handles language detection, byte/duration formatting and text
+truncation).
 
 Official integration points (thin hooks):
 
@@ -512,6 +528,18 @@ places through thin official hooks:
   sending `feed.getSponsoredMessages` (same approach as AyuGram commit
   `184c28d`), so no NewsAd widgets appear in For You or Added news.
 
+## Localization module
+
+`localization/` stores all user-facing strings for the custom modules in one
+file, `mod_localization_strings.cpp` (parallel Russian/English table).
+`mod_localization.h` declares the `String` keys and `Mod::Localization::Tr`;
+`mod_localization.cpp` resolves the language from
+`Lang::GetInstance().id()`: `ru`, `ru-*` and `ru_*` (case-insensitive) use
+Russian, every other language uses English. `vibegram`, `phonespoiler`,
+`usernamespoiler`, `profileid`, `ttlmedia`, `buttoncopy` and
+`messagedetails` take their labels, menu items and toasts from this table;
+no official language resources are modified.
+
 ## Tests
 
 The module tests are standalone and only require a C++20 compiler (keep the
@@ -537,9 +565,9 @@ covers Russian/English language resolution with English fallback for other
 languages, skip-mark-read rules for incoming TTL media, and Burn action
 eligibility. `mod_buttoncopy` covers language resolution, callback/link
 classification, rich callback menu detection, and action ordering.
-`mod_profileid` covers language resolution, Telegram API vs Bot API ID
-formatting for users/chats/channels, spoiler flag, hidden/visible state and
-defaults. `mod_messagedetails` covers Russian/English language resolution and
+`mod_profileid` covers language resolution, Hidden / Telegram API / Bot API
+mode formatting for users/chats/channels, combined ID rules and the spoiler
+flag. `mod_messagedetails` covers Russian/English language resolution and
 English fallback, byte/duration formatting and text truncation. They
 do not replace an application-level smoke test with real accounts.
 
