@@ -4,7 +4,7 @@ Audit log of changes made to official Telegram Desktop source files.
 
 - Upstream source: tdesktop, tag v7.5.3 (2ace1e8945), branch mod
 - Baseline for comparison: v7.5.3
-- Current HEAD when verified: f4e23019e3 (2026-12-20)
+- Current HEAD when verified: 08e5f3b048 (2026-12-20)
 - Rule: official files are upstream; every change below is a thin hook that
   delegates to D:\VibeGram\desktop\tdesktop\mod. All implementation,
   resources and tests live in mod/.
@@ -584,6 +584,9 @@ Audit log of changes made to official Telegram Desktop source files.
   hardcoded English literal.
 - Purpose: localize the toast shown after copying a profile ID in Russian and
   other-language clients (Russian for Russian clients, English otherwise).
+- Later change (commit 4a6a453cb1): added include "mod/idlookup/mod_idlookup.h";
+  InternalUrlHandlers() maps "^user:([0-9]{1,11})$" to
+  Mod::IdLookup::OpenByLocalUrl, opening the numeric ID preview popup.
 - Introduced in commit: e00457b97e
 
 ### 42. Telegram/SourceFiles/window/window_controller.cpp
@@ -617,6 +620,8 @@ Audit log of changes made to official Telegram Desktop source files.
   switch; toggling it persists tdata/vibegram_streamer_capture and matches
   the "Hide windows from streams" switch in VibeGram Settings -> Streamer
   Mode.
+- Later localization change: the sidebar row label is now "Capture Guard" /
+  "Защита от захвата" (mod/localization only; the hook is unchanged).
 - Introduced in commit: 283cd4b189
 
 ### 44. Telegram/SourceFiles/{boxes/peers/edit_contact_box.cpp, boxes/peers/edit_peer_usernames_list.cpp, boxes/peers/peer_short_info_box.cpp, history/view/history_view_contact_status.cpp, history/view/media/history_view_contact.cpp, info/profile/info_profile_actions.cpp, info/profile/info_profile_values.cpp, settings/sections/settings_main.cpp}
@@ -630,6 +635,47 @@ Audit log of changes made to official Telegram Desktop source files.
   suite; open profiles/settings/shared contacts to confirm phone and username
   spoilers still hide/reveal as before.
 - Introduced in commit: d7b0fe2ece
+
+### 45. Telegram/SourceFiles/history/view/history_view_element.cpp
+- Change: added include "mod/idlookup/mod_idlookup.h"; in
+  Element::validateText() the non-service branch now copies
+  _textItem->translatedTextWithLocalEntities() into a local variable, calls
+  Mod::IdLookup::EnhanceTextEntities(text) and passes it to
+  setTextWithLinks(text).
+- Purpose: add blue clickable CustomUrl entities
+  (internal:~vibegram~:user:<id>) to 5-11 digit numeric Telegram IDs in message
+  text without touching server entities, skipping phones, existing links, code,
+  mentions and other protected entities; an overlapping server Phone entity
+  for the same exact span is replaced.
+- Verification: send a message with a numeric ID and click it; the preview
+  resolves via cache -> API -> ResolveUsername, while real phone numbers stay
+  unlinked.
+- Introduced in commit: 4a6a453cb1
+
+### 46. Telegram/SourceFiles/history/view/media/history_view_media.cpp
+- Change: added include "mod/idlookup/mod_idlookup.h"; Media::createCaption()
+  now copies item->translatedTextWithLocalEntities(), calls
+  Mod::IdLookup::EnhanceTextEntities(caption) and passes the copy to
+  result.setMarkedText(...).
+- Purpose: make the same clickable numeric IDs work in media captions.
+- Verification: send a photo/video captioned with a numeric ID and click it.
+- Introduced in commit: 4a6a453cb1
+
+### 47. Telegram/SourceFiles/boxes/sticker_set_box.cpp
+- Change: added include "mod/packowner/mod_pack_owner.h"; in
+  StickerSetBox::updateButtons(), after fillSetCreatorFooter(raw), for
+  Data::StickersType::Stickers and Data::StickersType::Emoji packs calls
+  Mod::PackOwner::AddMenuActions(raw, _session, _inner->setId(), _show).
+- Purpose: append "Владелец"/"Pack Owner" and (when VibeGram "Show dialog ID"
+  is not Hidden) "Копировать ID"/"Copy ID" to the three-dot pack menu. Owner
+  action decodes the owner user ID from the pack ID with corrected
+  getUserIdFromPackId bit rules, resolves cache -> GET /api/v1/user/{id} ->
+  contacts.ResolveUsername with peer-ID verification, opens the profile on a
+  match, and on failure copies the owner ID with the "ID скопирован в буфер
+  обмена." toast; Copy ID copies the pack set ID with the same toast.
+- Verification: open an emoji or sticker pack, click three dots; both items
+  appear and behave as described; masks do not get the items.
+- Introduced in commit: 4a6a453cb1 (sticker/emoji type guard in 4abef4319c)
 
 ## Custom code location
 
@@ -645,9 +691,11 @@ All custom implementation is outside the upstream source paths above:
 - mod/buttoncopy/ (copy name/callback/link context actions for inline, URL/WebApp and rich message buttons; pure logic plus Qt adapter)
 - mod/profileid/ (profile ID row with Hide / Telegram API / Bot API mode selector, spoiler and join-date calendar button; pure logic plus Qt adapter/UI)
 - mod/localization/ (shared Russian/English string table for all custom modules; Russian for ru locales, English otherwise)
-- mod/streamermode/ (Streamer Mode module: Windows-only capture hiding toggle excluding visible top-level Telegram process windows via display affinity, with no backdrop, localized sidebar "Hide from stream" / "Скрыть в стриме" toggle, plus nested phonespoiler and usernamespoiler masking submodules; isolated for easy rollback)
+- mod/streamermode/ (Streamer Mode module: Windows-only capture hiding toggle excluding visible top-level Telegram process windows via display affinity, with no backdrop, localized sidebar "Capture Guard" / "Защита от захвата" toggle, plus nested phonespoiler and usernamespoiler masking submodules; isolated for easy rollback)
 - mod/messagedetails/ (message context-menu info action and details box with IDs, dates, sender/forward/reply data, flags, media metadata, text summary and copy-all; pure logic plus Qt/tdesktop adapter)
-- mod/tests/ (standalone account, lastseen, phone-spoiler, username-spoiler, ttlmedia, button-copy, profile-id and message-details tests)
+- mod/idlookup/ (clickable numeric Telegram IDs in message text and media captions: digit scanner with phone/length filtering, CustomUrl internal links, preview popup with cached userpics, and shared resolver cache -> API -> ResolveUsername with peer-ID verification; pure logic plus Qt adapter)
+- mod/packowner/ (sticker/emoji pack menu Owner and Copy ID actions; corrected owner-ID decoding from pack ID, cache/API/ResolveUsername lookup with copy-ID fallback and toast, gated Copy ID; pure logic plus Qt adapter)
+- mod/tests/ (standalone account, lastseen, phone-spoiler, username-spoiler, ttlmedia, button-copy, profile-id, message-details, id-lookup and pack-owner tests)
 - mod/CMakeLists.txt, mod/README.md
 
 Re-check this file whenever an official file is touched or a hook is removed.

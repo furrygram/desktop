@@ -533,6 +533,66 @@ Official integration points (thin hooks):
   calls `Mod::MessageDetails::AddAction(...)` next to the existing TTL Burn
   action for the single-message case.
 
+## Numeric ID lookup module
+
+`idlookup/` makes bare numeric Telegram user IDs (5-11 digits, as in AyuGram)
+clickable in message text and media captions. Pure rules live in
+`idlookup/mod_idlookup_logic.{h,cpp}` and are tested in `tests/test_idlookup.cpp`.
+
+- `history/view/history_view_element.cpp`: `Element::validateText()` enriches
+  the display copy with `Mod::IdLookup::EnhanceTextEntities(text)` before
+  `setTextWithLinks(text)`.
+- `history/view/media/history_view_media.cpp`: `Media::createCaption()`
+  enriches the caption copy the same way.
+- `core/local_url_handlers.cpp`: `InternalUrlHandlers()` maps
+  `^user:([0-9]{1,11})$` to `Mod::IdLookup::OpenByLocalUrl`.
+
+The scanner accepts 5-11 ASCII digits with word/mention boundaries, rejects
+leading zero/zero and phone-like windows (11 digits starting with 7/8, leading
++, parentheses, or two or more hyphens with 10+ digits), and skips URL,
+CustomUrl, email, hashtag, cashtag, mention, custom emoji, bot command,
+timestamp, bank card, TON, code, pre and date entities. An exact overlapping
+server `Phone` entity for a valid ID is replaced with a `CustomUrl` entity
+`internal:~vibegram~:user:<id>`.
+
+Clicking an ID opens a single-item popup preview (no copy/add-contact buttons):
+`Загрузка...` / `Loading...` while resolving, then avatar + name +
+`Показать профиль` (via official `tr::lng_context_view_profile`, opens the
+profile) or `Профиль не найден` / `Profile not found` when no user matched or
+`Не удалось загрузить профиль` / `Failed to load profile` on request errors.
+
+Resolution order (`Mod::IdLookup::ResolveUserById`) is local cache
+(`session.data().userLoaded(UserId)`), then `GET /api/v1/user/{id}` (default
+base `https://vibegram.tsf.sh/api/v1`, override with `VIBEGRAM_API_BASE`), then
+`contacts.ResolveUsername` with a strict peer-ID match. The API `registered`
+field is currently ignored by the client. Preview avatars are kept in a
+64-entry LRU cache of `PeerUserpicView` so userpics are not re-fetched between
+popup openings.
+
+## Sticker/emoji pack owner module
+
+`packowner/` appends `Владелец` / `Pack Owner` and (when the VibeGram "Show
+dialog ID" mode is not Hidden) `Копировать ID` / `Copy ID` to the three-dot
+menu of sticker and emoji packs; masks are excluded like in AyuGram. Official
+hook: `boxes/sticker_set_box.cpp` calls
+`Mod::PackOwner::AddMenuActions(raw, _session, _inner->setId(), _show)` after
+`fillSetCreatorFooter(raw)` for `Data::StickersType::Stickers` and
+`Data::StickersType::Emoji`.
+
+- The owner user ID is decoded from the pack ID with corrected
+  `getUserIdFromPackId` bit rules (`Logic::OwnerIdFromPackId` in
+  `packowner/mod_pack_owner_logic.{h,cpp}`, tested in
+  `tests/test_pack_owner.cpp`). AyuGram's pack menu still used the naive
+  `setId >> 32`; we use its corrected helper.
+- `Владелец` / `Pack Owner` (`st::menuIconProfile`) resolves the owner via the
+  shared `ResolveUserById` (local cache -> API -> `ResolveUsername` + peer-ID
+  check). On success it opens the profile (`showPeerInfo`); a cached user
+  without a username still opens from cache. On any failure it copies the
+  owner ID to the clipboard and shows `ID скопирован в буфер обмена.` / `ID
+  copied to clipboard.`.
+- `Копировать ID` / `Copy ID` (`st::menuIconCopy`) copies the pack set ID and
+  shows the same toast; it is hidden while "Show dialog ID" is Hidden.
+
 ## Ads module
 
 `ads/mod_ads.{h,cpp}` is an always-on ad blocker. `Mod::Ads::Hidden()` returns
@@ -565,9 +625,9 @@ file, `mod_localization_strings.cpp` (parallel Russian/English table).
 `Lang::GetInstance().id()`: `ru`, `ru-*` and `ru_*` (case-insensitive) use
 Russian, every other language uses English. `vibegram`, `streamermode`
 (including its nested `phonespoiler` and `usernamespoiler` submodules),
-`profileid`, `ttlmedia`, `buttoncopy` and `messagedetails` take their labels,
-menu items and toasts from this table; no official language resources are
-modified.
+`profileid`, `ttlmedia`, `buttoncopy`, `messagedetails`, `idlookup` and
+`packowner` take their labels, menu items and toasts from this table; no
+official language resources are modified.
 
 ## Streamer Mode module
 
@@ -589,8 +649,8 @@ category page. Its toggle `Hide windows from streams` / `Скрывать окн
 - the previous affinity of every tracked window is saved and restored when
   the toggle is turned off (or when the last controller window unregisters);
 - `AddMainMenuToggle` is hooked into the left main menu (`window_main_menu.cpp`)
-  right after the Night Mode row: a localized `Hide from stream` /
-  `Скрыть в стриме` toggle (`st::menuIconStealth`, `st::mainMenuButton`)
+  right after the Night Mode row: a localized `Capture Guard` /
+  `Защита от захвата` toggle (`st::menuIconStealth`, `st::mainMenuButton`)
   bound live to `CaptureBlurValue()` and writing back through
   `SetCaptureBlurEnabled`, so the sidebar and Settings switches stay in sync
   and share the same persisted state.
@@ -637,8 +697,11 @@ classification, rich callback menu detection, and action ordering.
 `mod_profileid` covers language resolution, Hidden / Telegram API / Bot API
 mode formatting for users/chats/channels, combined ID rules and the spoiler
 flag. `mod_messagedetails` covers Russian/English language resolution and
-English fallback, byte/duration formatting and text truncation. They
-do not replace an application-level smoke test with real accounts.
+English fallback, byte/duration formatting and text truncation. `mod_idlookup`
+covers digit span scanning, length bounds, phone filtering, API URL building
+and resolved-ID matching. `mod_packowner` covers owner ID decoding from pack
+IDs including the high-bit marker corrections. They do not replace an
+application-level smoke test with real accounts.
 
 ## Updating upstream
 
