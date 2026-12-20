@@ -43,8 +43,9 @@ constants and tests stay here.
   (`mod_message_details_logic` is pure C++, `mod_message_details` is the
   Qt/tdesktop adapter; strings come from the shared localization module).
 - `streamermode/` - experimental Streamer Mode capture hiding: optional
-  Windows-only toggle excluding Telegram main windows from screen capture and
-  drawing a black fill frame behind them (off by default; state in
+  Windows-only toggle excluding every top-level Telegram window (main and
+  separate windows, media viewer, mini apps, dialogs, menus and popups) from
+  screen capture with no overlay/backdrop (off by default; state in
   `tdata/vibegram_streamer_capture`).
 - `localization/` - shared ru/en string table (`Mod::Localization::Tr`):
   Russian for any `ru`/`ru-*`/`ru_*` language id, English for every other
@@ -103,8 +104,8 @@ settings menu and its own settings section:
   `Approximate last seen` toggle (no leading icon) and the `Show dialog ID` /
   `Показывать ID диалога` selector (Hide / Telegram API / Bot API);
   `Streamer Mode` / `Режим стримера` opens a page with the experimental
-  `Black fill in screen capture` / `Чёрная заливка в захвате экрана` toggle,
-  then the common `Masking` / `Маскировка` heading and the toggles
+  `Hide windows in screen capture` / `Скрывать окна в захвате экрана`
+  toggle, then the common `Masking` / `Маскировка` heading and the toggles
   `Phone numbers` / `Номера телефонов`, `Usernames` / `Юзернеймы` and
   `Dialog ID` / `ID диалога`;
 - localized `Links` section with placeholder rows for Channel, Chats,
@@ -555,41 +556,35 @@ from this table; no official language resources are modified.
 ## Streamer Mode capture module
 
 `streamermode/` is an experimental, off-by-default feature shown on the
-`Streamer Mode` category page. Its toggle `Black fill in screen capture` /
-`Чёрная заливка в захвате экрана` persists in
+`Streamer Mode` category page. Its toggle `Hide windows in screen capture` /
+`Скрывать окна в захвате экрана` persists in
 `tdata/vibegram_streamer_capture`. While enabled:
 
-- each visible Telegram main window gets
-  `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` (fallback
-  `WDA_MONITOR`), so real pixels are excluded from screen capture;
-- a click-through `Qt::Tool` backdrop window is placed directly below in
-  z-order, sized to the visible window frame inside the shadow margins (title
-  + body), rounded to `st::callRadius` and filled with solid black;
-- its geometry follows window moves without waiting for Qt events: an
-  application `QAbstractNativeEventFilter` handles the main window's
-  `WM_WINDOWPOSCHANGING` / `WM_WINDOWPOSCHANGED` (plus `WM_MOVE` /
-  `WM_SIZE`) and repositions/resizes the backdrop HWND with a direct
-  `SetWindowPos` in the same call, using cached frame insets measured between
-  the native window and backdrop rectangles; `WM_ENTERSIZEMOVE` /
-  `WM_EXITSIZEMOVE` keep the 200 ms safety tick from recomputing Qt geometry
-  mid-drag, while Qt events handle show/hide/minimize/state/radius changes;
-- when disabled, hidden, minimized or closed, the backdrop is hidden/removed
-  and the previous display affinity is restored;
+- every top-level window of the Telegram process (main and separate windows,
+  media viewer windows, mini app windows, dialogs, menus and popups) is
+  excluded from screen capture with `SetWindowDisplayAffinity(
+  WDA_EXCLUDEFROMCAPTURE)` (fallback `WDA_MONITOR`), while staying completely
+  normal on the local screen; there is no backdrop or overlay window;
+- a `SetWinEventHook(EVENT_OBJECT_CREATE..EVENT_OBJECT_SHOW)` callback applies
+  the affinity to newly created or shown windows immediately, and a 250 ms
+  `EnumWindows` scan catches anything missed and drops destroyed windows;
+- the previous affinity of every tracked window is saved and restored when
+  the toggle is turned off (or when the last controller window unregisters);
 - `AddMainMenuToggle` is hooked into the left main menu (`window_main_menu.cpp`)
   right after the Night Mode row: a `Hider` toggle (temporary test label,
   `st::menuIconStealth`, `st::mainMenuButton`) bound live to
   `CaptureBlurValue()` and writing back through `SetCaptureBlurEnabled`, so the
   sidebar and Settings switches stay in sync and share the same persisted state.
 
-For Discord this is intended for full-screen sharing: locally Telegram looks
-normal, while the stream sees a black fill inside the frame instead of the
-real window. Window-specific capture or capture APIs that do not reveal
-windows underneath may show the excluded area as empty/black too. The module
-is Windows-only (`Supported()` is false elsewhere). It is deliberately
-isolated: to revert, remove `mod/streamermode/`, its entries in
-`mod/CMakeLists.txt` and `mod/localization/`, and the
-`Mod::StreamerMode::AddSettings` / `AddMainMenuToggle` / `RegisterWindow` /
-`UnregisterWindow` calls (plus the `window_main_menu.cpp` hook).
+In a full-screen capture (for example Discord screen share) the Telegram
+windows disappear completely, and the captured area shows whatever is behind
+them (desktop or other windows); capture APIs that treat display affinity
+differently may show an empty/black area instead. The module is Windows-only
+(`Supported()` is false elsewhere). It is deliberately isolated: to revert,
+remove `mod/streamermode/`, its entries in `mod/CMakeLists.txt` and
+`mod/localization/`, and the `Mod::StreamerMode::AddSettings` /
+`AddMainMenuToggle` / `RegisterWindow` / `UnregisterWindow` calls (plus the
+`window_main_menu.cpp` hook).
 
 ## Tests
 
