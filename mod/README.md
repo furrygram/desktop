@@ -674,10 +674,13 @@ category page. Its toggle `Hide windows from streams` / `Скрывать окн
 
 The masking submodules `streamermode/phonespoiler/` and
 `streamermode/usernamespoiler/` live inside the same module directory and are
-shown in Streamer Mode under the `Masking` / `Маскировка` section. Their
-expandable header, arrow animation, toggle area, counter text, checkbox
-padding and ripple row click are shared in
-`streamermode/masking_settings_ui.{h,cpp}`.
+shown in Streamer Mode under the `Masking` / `Маскировка` section. Their whole
+expandable settings panel scaffold (header/toggle/arrow/widget subscription,
+counter text, checkbox rows and ripple clicks) is built by
+`streamermode/masking_settings_ui.{h,cpp}` (`MaskingUi::AddSettings`), and the
+shared `HasSpoiler` entity check lives in `streamermode/masking_utils.h`;
+each spoiler module only supplies its title, categories, state mapping and
+callbacks.
 
 In a full-screen capture (for example Discord screen share) the Telegram
 windows disappear completely, and the captured area shows whatever is behind
