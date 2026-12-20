@@ -560,14 +560,17 @@ from this table; no official language resources are modified.
 `Скрывать окна в захвате экрана` persists in
 `tdata/vibegram_streamer_capture`. While enabled:
 
-- every top-level window of the Telegram process (main and separate windows,
-  media viewer windows, mini app windows, dialogs, menus and popups) is
-  excluded from screen capture with `SetWindowDisplayAffinity(
+- every visible top-level window of the Telegram process (main and separate
+  windows, media viewer windows, mini app windows, dialogs, menus and popups)
+  is excluded from screen capture with `SetWindowDisplayAffinity(
   WDA_EXCLUDEFROMCAPTURE)` (fallback `WDA_MONITOR`), while staying completely
   normal on the local screen; there is no backdrop or overlay window;
-- a `SetWinEventHook(EVENT_OBJECT_CREATE..EVENT_OBJECT_SHOW)` callback applies
-  the affinity to newly created or shown windows immediately, and a 250 ms
-  `EnumWindows` scan catches anything missed and drops destroyed windows;
+- hidden internal Qt windows (tray message window, theme/screen observers,
+  IME windows, etc.) are deliberately never touched: `ApplyWindow` requires
+  `IsWindowVisible`, and a `SetWinEventHook(EVENT_OBJECT_CREATE..
+  EVENT_OBJECT_HIDE)` callback applies affinity to visible windows as they
+  show, restores it on `EVENT_OBJECT_HIDE` / destroy, and a 250 ms
+  `EnumWindows` scan catches anything missed and restores vanished windows;
 - the previous affinity of every tracked window is saved and restored when
   the toggle is turned off (or when the last controller window unregisters);
 - `AddMainMenuToggle` is hooked into the left main menu (`window_main_menu.cpp`)

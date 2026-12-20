@@ -110,7 +110,9 @@ struct State {
 }
 
 void ApplyWindow(State &state, HWND hwnd) {
-	if (!state.enabled.current() || !IsTopLevelWindow(hwnd)) {
+	if (!state.enabled.current()
+		|| !IsTopLevelWindow(hwnd)
+		|| !IsWindowVisible(hwnd)) {
 		return;
 	}
 	const auto tracked = std::find_if(
@@ -166,12 +168,16 @@ void Refresh(State &state) {
 	if (!state.enabled.current()) {
 		return;
 	}
-	state.entries.erase(
-		std::remove_if(
-			state.entries.begin(),
-			state.entries.end(),
-			[](const Entry &entry) { return !IsWindow(entry.hwnd); }),
-		state.entries.end());
+	for (auto i = state.entries.begin(); i != state.entries.end();) {
+		if (!IsWindow(i->hwnd)) {
+			i = state.entries.erase(i);
+		} else if (!IsWindowVisible(i->hwnd)) {
+			RestoreWindow(*i);
+			i = state.entries.erase(i);
+		} else {
+			++i;
+		}
+	}
 	EnumWindows(&EnumWindowsProc, reinterpret_cast<LPARAM>(&state));
 }
 
@@ -190,13 +196,17 @@ void CALLBACK WinEventProc(
 		|| idChild != CHILDID_SELF) {
 		return;
 	}
-	if (event == EVENT_OBJECT_DESTROY) {
-		state.entries.erase(
-			std::remove_if(
-				state.entries.begin(),
-				state.entries.end(),
-				[&](const Entry &entry) { return entry.hwnd == hwnd; }),
-			state.entries.end());
+	if (event == EVENT_OBJECT_DESTROY || event == EVENT_OBJECT_HIDE) {
+		const auto tracked = std::find_if(
+			state.entries.begin(),
+			state.entries.end(),
+			[&](const Entry &entry) { return entry.hwnd == hwnd; });
+		if (tracked != state.entries.end()) {
+			if (event == EVENT_OBJECT_HIDE) {
+				RestoreWindow(*tracked);
+			}
+			state.entries.erase(tracked);
+		}
 		return;
 	}
 	ApplyWindow(state, hwnd);
@@ -224,7 +234,7 @@ void StartTracking(State &state) {
 	if (!state.hook) {
 		state.hook = SetWinEventHook(
 			EVENT_OBJECT_CREATE,
-			EVENT_OBJECT_SHOW,
+			EVENT_OBJECT_HIDE,
 			nullptr,
 			&WinEventProc,
 			GetCurrentProcessId(),
