@@ -78,7 +78,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "menu/menu_mute.h"
 #include "mod/profileid/mod_profile_id.h"
-#include "mod/usernamespoiler/mod_username_spoiler.h"
+#include "mod/streamermode/usernamespoiler/mod_username_spoiler.h"
 #include "settings/settings_common.h"
 #include "support/support_helper.h"
 #include "ui/boxes/peer_qr_box.h"

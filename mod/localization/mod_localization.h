@@ -30,7 +30,7 @@ enum class String {
 	CategoryStreamerMode,
 	StreamerCaptureTitle,
 	StreamerCaptureAbout,
-	MainMenuHiderTitle,
+	MainMenuHideFromStreamTitle,
 	MaskingTitle,
 	ApproximateLastSeen,
 	Links,

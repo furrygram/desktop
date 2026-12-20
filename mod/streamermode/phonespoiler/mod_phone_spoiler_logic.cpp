@@ -2,7 +2,7 @@
 This file is part of a custom tdesktop modification.
 It is kept outside the official Telegram source tree.
 */
-#include "mod/phonespoiler/mod_phone_spoiler_logic.h"
+#include "mod/streamermode/phonespoiler/mod_phone_spoiler_logic.h"
 
 namespace Mod::PhoneSpoiler::Logic {
 

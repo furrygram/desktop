@@ -32,8 +32,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
-#include "mod/phonespoiler/mod_phone_spoiler.h"
-#include "mod/usernamespoiler/mod_username_spoiler.h"
+#include "mod/streamermode/phonespoiler/mod_phone_spoiler.h"
+#include "mod/streamermode/usernamespoiler/mod_username_spoiler.h"
 #include "ui/text/format_values.h" // Ui::FormatPhone
 #include "ui/text/text_utilities.h"
 

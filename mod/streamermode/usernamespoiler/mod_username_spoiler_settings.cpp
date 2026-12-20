@@ -2,7 +2,7 @@
 This file is part of a custom tdesktop modification.
 It is kept outside the official Telegram source tree.
 */
-#include "mod/phonespoiler/mod_phone_spoiler.h"
+#include "mod/streamermode/usernamespoiler/mod_username_spoiler.h"
 
 #include "mod/localization/mod_localization.h"
 
@@ -25,16 +25,17 @@ It is kept outside the official Telegram source tree.
 #include <QtCore/QString>
 
 #include <algorithm>
+#include <optional>
 
-namespace Mod::PhoneSpoiler {
+namespace Mod::UsernameSpoiler {
 namespace {
 
 using namespace Settings::Builder;
 
-constexpr auto kCounterTotal = 3;
+constexpr auto kCounterTotal = 2;
 
 [[nodiscard]] QString Title() {
-	return Localization::Tr(Localization::String::HidePhoneNumbers);
+	return Localization::Tr(Localization::String::HideUsernames);
 }
 
 [[nodiscard]] style::margins CheckboxPadding() {
@@ -60,8 +61,20 @@ public:
 		setAttribute(Qt::WA_TransparentForMouseEvents);
 	}
 
-	void setExpanded(bool expanded);
-	void finishAnimating();
+	void setExpanded(bool expanded) {
+		if (_expanded == expanded) {
+			return;
+		}
+		const auto from = _expanded ? 1. : 0.;
+		const auto to = expanded ? 1. : 0.;
+		_expanded = expanded;
+		_animation.start(
+			[=] { update(); },
+			from,
+			to,
+			st::slideWrapDuration,
+			anim::easeOutCubic);
+	}
 
 protected:
 	void paintEvent(QPaintEvent *) override {
@@ -85,31 +98,9 @@ private:
 	bool _expanded = false;
 };
 
-void ExpandArrow::setExpanded(bool expanded) {
-	if (_expanded == expanded) {
-		return;
-	}
-	const auto from = _expanded ? 1. : 0.;
-	const auto to = expanded ? 1. : 0.;
-	_expanded = expanded;
-	_animation.start(
-		[=] { update(); },
-		from,
-		to,
-		st::slideWrapDuration,
-		anim::easeOutCubic);
-}
-
-void ExpandArrow::finishAnimating() {
-	_animation.stop();
-	update();
-}
-
 class ToggleArea final : public Ui::AbstractButton {
 public:
-	ToggleArea(
-		QWidget *parent,
-		not_null<Ui::AbstractCheckView*> view)
+	ToggleArea(QWidget *parent, not_null<Ui::AbstractCheckView*> view)
 	: Ui::AbstractButton(parent)
 	, _view(view) {
 		setPointerCursor(true);
@@ -208,28 +199,20 @@ void AddSettings(SectionBuilder &builder) {
 			object_ptr<Ui::Checkbox>(
 				inner,
 				Localization::Tr(
-					Localization::String::MyPhoneNumber),
-				Logic::Selected(CurrentSelection(), Logic::Category::MyNumber),
+					Localization::String::MyUsername),
+				Logic::Selected(
+					CurrentSelection(),
+					Logic::Category::MyUsername),
 				st::settingsCheckbox),
 			CheckboxPadding());
 		auto othersCheckbox = inner->add(
 			object_ptr<Ui::Checkbox>(
 				inner,
 				Localization::Tr(
-					Localization::String::OtherUsersPhoneNumbers),
+					Localization::String::OtherUsersUsernames),
 				Logic::Selected(
 					CurrentSelection(),
-					Logic::Category::OtherNumbers),
-				st::settingsCheckbox),
-			CheckboxPadding());
-		auto sharedCheckbox = inner->add(
-			object_ptr<Ui::Checkbox>(
-				inner,
-				Localization::Tr(
-					Localization::String::SharedContacts),
-				Logic::Selected(
-					CurrentSelection(),
-					Logic::Category::SharedContacts),
+					Logic::Category::OtherUsernames),
 				st::settingsCheckbox),
 			CheckboxPadding());
 
@@ -254,9 +237,8 @@ void AddSettings(SectionBuilder &builder) {
 					!Logic::Selected(selection, category)));
 			});
 		};
-		addRowClick(myCheckbox, Logic::Category::MyNumber);
-		addRowClick(othersCheckbox, Logic::Category::OtherNumbers);
-		addRowClick(sharedCheckbox, Logic::Category::SharedContacts);
+		addRowClick(myCheckbox, Logic::Category::MyUsername);
+		addRowClick(othersCheckbox, Logic::Category::OtherUsernames);
 
 		wrapRaw->hide(anim::type::instant);
 		layout->add(std::move(header));
@@ -267,8 +249,7 @@ void AddSettings(SectionBuilder &builder) {
 		});
 		toggleArea->setClickedCallback([=] {
 			const auto selectAll = !Logic::Any(CurrentSelection());
-			SetSelection(
-				selectAll ? Logic::All() : Logic::None());
+			SetSelection(selectAll ? Logic::All() : Logic::None());
 		});
 		wrapRaw->toggledValue(
 		) | rpl::on_next([=](bool expanded) {
@@ -281,13 +262,10 @@ void AddSettings(SectionBuilder &builder) {
 				Logic::Any(selection),
 				anim::type::normal);
 			myCheckbox->setChecked(
-				selection.myNumber,
+				selection.myUsername,
 				Ui::Checkbox::NotifyAboutChange::DontNotify);
 			othersCheckbox->setChecked(
-				selection.otherNumbers,
-				Ui::Checkbox::NotifyAboutChange::DontNotify);
-			sharedCheckbox->setChecked(
-				selection.sharedContacts,
+				selection.otherUsernames,
 				Ui::Checkbox::NotifyAboutChange::DontNotify);
 			placeArrow();
 		}, headerRaw->lifetime());
@@ -299,11 +277,11 @@ void AddSettings(SectionBuilder &builder) {
 		};
 	}, [] {
 		return SearchEntry{
-			.id = u"vibegram/hide_phone_numbers"_q,
+			.id = u"vibegram/hide_usernames"_q,
 			.title = Title(),
 			.keywords = {
-				u"phone"_q,
-				u"number"_q,
+				u"username"_q,
+				u"nickname"_q,
 				u"spoiler"_q,
 				u"hide"_q,
 				u"vibegram"_q,
@@ -312,4 +290,4 @@ void AddSettings(SectionBuilder &builder) {
 	});
 }
 
-} // namespace Mod::PhoneSpoiler
+} // namespace Mod::UsernameSpoiler

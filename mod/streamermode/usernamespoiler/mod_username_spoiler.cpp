@@ -2,7 +2,7 @@
 This file is part of a custom tdesktop modification.
 It is kept outside the official Telegram source tree.
 */
-#include "mod/usernamespoiler/mod_username_spoiler.h"
+#include "mod/streamermode/usernamespoiler/mod_username_spoiler.h"
 
 #include "data/data_peer.h"
 #include "settings.h"

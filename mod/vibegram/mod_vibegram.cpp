@@ -6,10 +6,10 @@ It is kept outside the official Telegram source tree.
 
 #include "mod/lastseen/mod_lastseen.h"
 #include "mod/localization/mod_localization.h"
-#include "mod/phonespoiler/mod_phone_spoiler.h"
+#include "mod/streamermode/phonespoiler/mod_phone_spoiler.h"
 #include "mod/profileid/mod_profile_id.h"
 #include "mod/streamermode/mod_streamermode.h"
-#include "mod/usernamespoiler/mod_username_spoiler.h"
+#include "mod/streamermode/usernamespoiler/mod_username_spoiler.h"
 
 #include "core/version.h"
 #include "lang/lang_keys.h"

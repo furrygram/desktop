@@ -308,7 +308,7 @@ void AddMainMenuToggle(not_null<Ui::VerticalLayout*> menu) {
 	const auto button = Settings::AddButtonWithIcon(
 		menu,
 		rpl::single(Localization::Tr(
-			Localization::String::MainMenuHiderTitle)),
+			Localization::String::MainMenuHideFromStreamTitle)),
 		st::mainMenuButton,
 		{ &st::menuIconStealth });
 	button->toggleOn(CaptureBlurValue());
@@ -377,6 +377,8 @@ void AddSettings(Settings::Builder::SectionBuilder &builder) {
 			u"streamer"_q,
 			u"stream"_q,
 			u"discord"_q,
+			u"twitch"_q,
+			u"obs"_q,
 			u"capture"_q,
 			u"hide"_q,
 			u"screen"_q,

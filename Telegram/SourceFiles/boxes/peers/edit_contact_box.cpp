@@ -35,7 +35,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lottie/lottie_common.h"
 #include "lottie/lottie_frame_generator.h"
 #include "main/main_session.h"
-#include "mod/phonespoiler/mod_phone_spoiler.h"
+#include "mod/streamermode/phonespoiler/mod_phone_spoiler.h"
 #include "settings/settings_common.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/controls/emoji_button.h"

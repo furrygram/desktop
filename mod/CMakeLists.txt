@@ -22,15 +22,15 @@ target_compile_features(mod_lastseen_logic PUBLIC cxx_std_20)
 target_include_directories(mod_lastseen_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
 add_library(mod_phone_spoiler_logic STATIC
-    phonespoiler/mod_phone_spoiler_logic.cpp
-    phonespoiler/mod_phone_spoiler_logic.h
+    streamermode/phonespoiler/mod_phone_spoiler_logic.cpp
+    streamermode/phonespoiler/mod_phone_spoiler_logic.h
 )
 target_compile_features(mod_phone_spoiler_logic PUBLIC cxx_std_20)
 target_include_directories(mod_phone_spoiler_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
 add_library(mod_username_spoiler_logic STATIC
-    usernamespoiler/mod_username_spoiler_logic.cpp
-    usernamespoiler/mod_username_spoiler_logic.h
+    streamermode/usernamespoiler/mod_username_spoiler_logic.cpp
+    streamermode/usernamespoiler/mod_username_spoiler_logic.h
 )
 target_compile_features(mod_username_spoiler_logic PUBLIC cxx_std_20)
 target_include_directories(mod_username_spoiler_logic PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/..)
@@ -81,21 +81,21 @@ if (TARGET Telegram)
         ${CMAKE_CURRENT_SOURCE_DIR}/localization/mod_localization_strings.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/streamermode/mod_streamermode.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/streamermode/mod_streamermode.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/phonespoiler/mod_phone_spoiler.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/phonespoiler/mod_phone_spoiler.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/phonespoiler/mod_phone_spoiler_logic.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/phonespoiler/mod_phone_spoiler_logic.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/streamermode/phonespoiler/mod_phone_spoiler.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/streamermode/phonespoiler/mod_phone_spoiler.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/streamermode/phonespoiler/mod_phone_spoiler_logic.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/streamermode/phonespoiler/mod_phone_spoiler_logic.h
         ${CMAKE_CURRENT_SOURCE_DIR}/messagedetails/mod_message_details.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/messagedetails/mod_message_details.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/phonespoiler/mod_phone_spoiler_settings.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/streamermode/phonespoiler/mod_phone_spoiler_settings.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/profileid/mod_profile_id.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/profileid/mod_profile_id.h
         ${CMAKE_CURRENT_SOURCE_DIR}/profileid/mod_profile_id_settings.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/usernamespoiler/mod_username_spoiler.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/usernamespoiler/mod_username_spoiler.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/usernamespoiler/mod_username_spoiler_logic.cpp
-        ${CMAKE_CURRENT_SOURCE_DIR}/usernamespoiler/mod_username_spoiler_logic.h
-        ${CMAKE_CURRENT_SOURCE_DIR}/usernamespoiler/mod_username_spoiler_settings.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/streamermode/usernamespoiler/mod_username_spoiler.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/streamermode/usernamespoiler/mod_username_spoiler.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/streamermode/usernamespoiler/mod_username_spoiler_logic.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/streamermode/usernamespoiler/mod_username_spoiler_logic.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/streamermode/usernamespoiler/mod_username_spoiler_settings.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/ttlmedia/mod_ttlmedia.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/ttlmedia/mod_ttlmedia.h
         ${CMAKE_CURRENT_SOURCE_DIR}/ttlmedia/mod_ttlmedia_logic.cpp

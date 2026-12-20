@@ -4,7 +4,7 @@ It is kept outside the official Telegram source tree.
 */
 #pragma once
 
-#include "mod/usernamespoiler/mod_username_spoiler_logic.h"
+#include "mod/streamermode/usernamespoiler/mod_username_spoiler_logic.h"
 
 #include "base/basic_types.h"
 #include "rpl/rpl.h"
