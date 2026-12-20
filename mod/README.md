@@ -564,9 +564,15 @@ from this table; no official language resources are modified.
   `WDA_MONITOR`), so real pixels are excluded from screen capture;
 - a click-through `Qt::Tool` backdrop window is placed directly below in
   z-order, sized to the visible window frame inside the shadow margins (title
-  + body), rounded to `st::callRadius` and filled with solid black; its
-  geometry and z-order are updated synchronously from a window event filter on
-  move/resize/show/hide/state changes, with a 200 ms geometry safety tick;
+  + body), rounded to `st::callRadius` and filled with solid black;
+- its geometry follows window moves without waiting for Qt events: an
+  application `QAbstractNativeEventFilter` handles the main window's
+  `WM_WINDOWPOSCHANGING` / `WM_WINDOWPOSCHANGED` (plus `WM_MOVE` /
+  `WM_SIZE`) and repositions/resizes the backdrop HWND with a direct
+  `SetWindowPos` in the same call, using cached frame insets measured between
+  the native window and backdrop rectangles; `WM_ENTERSIZEMOVE` /
+  `WM_EXITSIZEMOVE` keep the 200 ms safety tick from recomputing Qt geometry
+  mid-drag, while Qt events handle show/hide/minimize/state/radius changes;
 - when disabled, hidden, minimized or closed, the backdrop is hidden/removed
   and the previous display affinity is restored;
 - `AddMainMenuToggle` is hooked into the left main menu (`window_main_menu.cpp`)
