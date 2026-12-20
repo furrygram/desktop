@@ -32,6 +32,11 @@ constants and tests stay here.
   with the VibeGram Settings `Show profile ID` toggle and Telegram API /
   Bot API mode choice (`mod_profile_id_logic` is pure C++,
   `mod_profile_id` and `mod_profile_id_settings` are the Qt adapter and UI).
+- `messagedetails/` - localized message info item at the bottom of the
+  message context menu and a details box with message IDs, sender, dates,
+  forwarding, flags, media metadata and text stats
+  (`mod_message_details_logic` is pure C++, `mod_message_details` is the
+  Qt/tdesktop adapter and embedded ru/en localization).
 - `tests/` - standalone module tests.
 - `CMakeLists.txt` — builds the modules, links them into `Telegram` and
   registers the tests.
@@ -447,6 +452,39 @@ The pure rules (language resolution, skip-mark-read and burn eligibility) live
 in `ttlmedia/mod_ttlmedia_logic.{h,cpp}` and are tested in
 `tests/test_ttlmedia.cpp`.
 
+## Message details module
+
+`messagedetails/mod_message_details.{h,cpp}` adds a localized "Информация о
+сообщении" / "Message info" action with `st::menuIconInfo` at the very bottom
+of the message context menu (single message only) and opens a
+`Ui::GenericBox` with details grouped into sections:
+
+- General: message ID, full ID (`peer:msg`), chat name/type and Telegram API /
+  Bot API chat IDs, raw peer ID, sender and sender ID, author, via-bot, date,
+  edit date, forwarded-from/original date/original ID, reply/topic,
+  direction, message kind, flags (pinned, silent, scheduled, post, ephemeral,
+  spoiler), views/replies, direct link, expiry date, media TTL and inline
+  button count;
+- Media: media kind, photo/document IDs, filename, MIME, dimensions, file
+  size, duration, web-page title/URL and shared-contact name/phone;
+- Content: text length, entity count and a truncated text preview.
+
+Values are selectable and right-click copies the value; the "Скопировать всё"
+/ "Copy all" button copies the full plain-text dump and shows a toast.
+Russian/English texts follow the current language with English fallback
+(`mod_message_details_logic`); the same pure file formats bytes, duration and
+truncated text.
+
+Official integration points (thin hooks):
+
+- `history/view/history_view_context_menu.cpp`: `FillContextMenuItems()`
+  appends `Mod::MessageDetails::AddAction(...)` after
+  `MaybeAddWhenEditedForwardedAction(...)` when `item` is set and no
+  multi-selection is active.
+- `history/history_inner_widget.cpp`: `HistoryInner::showContextMenu()`
+  calls `Mod::MessageDetails::AddAction(...)` next to the existing TTL Burn
+  action for the single-message case.
+
 ## Tests
 
 The module tests are standalone and only require a C++20 compiler (keep the
@@ -474,7 +512,8 @@ eligibility. `mod_buttoncopy` covers language resolution, callback/link
 classification, rich callback menu detection, and action ordering.
 `mod_profileid` covers language resolution, Telegram API vs Bot API ID
 formatting for users/chats/channels, spoiler flag, hidden/visible state and
-defaults. They
+defaults. `mod_messagedetails` covers Russian/English language resolution and
+English fallback, byte/duration formatting and text truncation. They
 do not replace an application-level smoke test with real accounts.
 
 ## Updating upstream
