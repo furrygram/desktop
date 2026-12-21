@@ -4,6 +4,7 @@ It is kept outside the official Telegram source tree.
 */
 #include "mod/vibegram/mod_vibegram.h"
 
+#include "mod/ads/mod_ads.h"
 #include "mod/auth/mod_auth.h"
 #include "mod/lastseen/mod_lastseen.h"
 #include "mod/localization/mod_localization.h"
@@ -161,12 +162,16 @@ void BuildAuthStatus(SectionBuilder &builder) {
 	const auto controller = builder.controller();
 	builder.add([controller](const WidgetContext &ctx) -> SectionBuilder::WidgetToAdd {
 		const auto session = controller ? &controller->session() : nullptr;
-		const auto text = Localization::Tr(Localization::String::AuthStatusTitle)
-			+ u": "_q
-			+ Mod::Auth::StatusText(session);
+		auto text = Mod::Auth::StatusTextValue(session)
+			| rpl::map([](QString status) {
+				return Localization::Tr(
+					Localization::String::AuthStatusTitle)
+					+ u": "
+					+ std::move(status);
+			});
 		auto label = object_ptr<Ui::FlatLabel>(
 			ctx.container,
-			rpl::single(text),
+			std::move(text),
 			st::settingsSearchNoResults);
 		label->setTryMakeSimilarLines(true);
 		return {
@@ -199,10 +204,30 @@ void BuildApproximateLastSeen(SectionBuilder &builder) {
 	});
 }
 
+void BuildHideAds(SectionBuilder &builder) {
+	builder.addButton({
+		.id = u"vibegram/hide_ads"_q,
+		.title = rpl::single(Localization::Tr(
+			Localization::String::HideAds)),
+		.st = &st::settingsButtonNoIcon,
+		.toggled = rpl::single(Mod::Ads::Hidden()),
+		.onClick = [] {
+			Mod::Ads::SetHidden(!Mod::Ads::Hidden());
+		},
+		.keywords = {
+			u"ads"_q,
+			u"sponsored"_q,
+			u"promo"_q,
+			u"vibegram"_q,
+		},
+	});
+}
+
 void BuildNotSortedContent(SectionBuilder &builder) {
 	builder.addSkip();
 	BuildApproximateLastSeen(builder);
 	Mod::ProfileId::AddDisplaySettings(builder);
+	BuildHideAds(builder);
 	builder.addSkip();
 }
 

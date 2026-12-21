@@ -54,6 +54,14 @@ int main() {
 	Expect(ResolvedUserMatches(42, 42), "matching id");
 	Expect(!ResolvedUserMatches(42, 43), "mismatched id");
 	Expect(!ResolvedUserMatches(0, 0), "zero id");
+	Expect(Mod::Auth::Logic::kMaxFailures == 5, "max auth failures");
+	Expect(Mod::Auth::Logic::RetryDelayMs(0) == 0, "no delay for zero");
+	Expect(Mod::Auth::Logic::RetryDelayMs(1) == 3000, "first retry 3s");
+	Expect(Mod::Auth::Logic::RetryDelayMs(2) == 5000, "second retry 5s");
+	Expect(Mod::Auth::Logic::RetryDelayMs(3) == 10000, "third retry 10s");
+	Expect(Mod::Auth::Logic::RetryDelayMs(4) == 30000, "fourth retry 30s");
+	Expect(Mod::Auth::Logic::RetryDelayMs(5) == 0, "stop after 5 failures");
+	Expect(Mod::Auth::Logic::RetryDelayMs(6) == 0, "no retry beyond cap");
 
 	if (Failures) {
 		std::cerr << Failures << " failure(s)\n";

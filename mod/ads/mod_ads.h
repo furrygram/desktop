@@ -7,5 +7,6 @@ It is kept outside the official Telegram source tree.
 namespace Mod::Ads {
 
 [[nodiscard]] bool Hidden();
+void SetHidden(bool hidden);
 
 } // namespace Mod::Ads

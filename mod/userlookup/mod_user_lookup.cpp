@@ -19,6 +19,7 @@ It is kept outside the official Telegram source tree.
 #include <QtCore/QJsonObject>
 #include <QtCore/QJsonValue>
 #include <QtCore/QString>
+#include <QtCore/QTimer>
 #include <QtCore/QUrl>
 #include <QtNetwork/QNetworkAccessManager>
 #include <QtNetwork/QNetworkReply>
@@ -30,6 +31,7 @@ namespace {
 constexpr auto kDefaultApiBase = "https://vibegram.tsf.sh/api/v1";
 constexpr auto kUserAgent = "VibeGram Desktop";
 constexpr auto kApiTimeoutMs = 5000;
+constexpr auto kRpcTimeoutMs = 8000;
 
 [[nodiscard]] QString ApiBase() {
 	const auto override = QString::fromUtf8(
@@ -135,11 +137,16 @@ void ResolveUsername(
 	if (!strong) {
 		return;
 	}
-	strong->api().request(MTPcontacts_ResolveUsername(
+	const auto completed = std::make_shared<bool>(false);
+	const auto requestId = strong->api().request(MTPcontacts_ResolveUsername(
 		MTP_flags(0),
 		MTP_string(username),
 		MTP_string()
 	)).done([=](const MTPcontacts_ResolvedPeer &result) {
+		if (*completed) {
+			return;
+		}
+		*completed = true;
 		const auto strong = weak.get();
 		if (!strong) {
 			return;
@@ -164,6 +171,10 @@ void ResolveUsername(
 			done(LookupResult::Found, user);
 		});
 	}).fail([=](const MTP::Error &error) {
+		if (*completed) {
+			return;
+		}
+		*completed = true;
 		if (!weak.get()) {
 			return;
 		}
@@ -172,6 +183,18 @@ void ResolveUsername(
 			: LookupResult::Failed,
 			nullptr);
 	}).send();
+	QTimer::singleShot(kRpcTimeoutMs, [weak, completed, requestId, done] {
+		if (*completed) {
+			return;
+		}
+		*completed = true;
+		const auto strong = weak.get();
+		if (!strong) {
+			return;
+		}
+		strong->api().request(requestId).cancel();
+		done(LookupResult::Timeout, nullptr);
+	});
 }
 
 void RequestApi(
@@ -214,6 +237,7 @@ void RequestApi(
 			return;
 		}
 		if (result.status == 401) {
+			Mod::Auth::ClearToken(strong);
 			done(LookupResult::AuthError, nullptr);
 			return;
 		}

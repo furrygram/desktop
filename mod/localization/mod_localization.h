@@ -250,6 +250,8 @@ enum class String {
 	IdLookupAuthError,
 	IdLookupRateLimited,
 
+	HideAds,
+
 	Count,
 };
 

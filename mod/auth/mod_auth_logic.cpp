@@ -4,6 +4,8 @@ It is kept outside the official Telegram source tree.
 */
 #include "mod/auth/mod_auth_logic.h"
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -105,6 +107,19 @@ bool Expired(std::int64_t expiresAt, std::int64_t now, std::int64_t skewSeconds)
 
 bool ResolvedUserMatches(std::uint64_t requestedId, std::uint64_t resolvedId) {
 	return requestedId != 0 && resolvedId == requestedId;
+}
+
+int RetryDelayMs(int failureCount) {
+	constexpr auto delays = std::array<int, kMaxFailures - 1>{
+		3000,
+		5000,
+		10000,
+		30000,
+	};
+	if (failureCount <= 0 || failureCount >= kMaxFailures) {
+		return 0;
+	}
+	return delays[std::size_t(failureCount - 1)];
 }
 
 } // namespace Mod::Auth::Logic

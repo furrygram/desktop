@@ -5,6 +5,7 @@ It is kept outside the official Telegram source tree.
 #pragma once
 
 #include "base/basic_types.h"
+#include "rpl/rpl.h"
 
 #include <QtCore/QString>
 
@@ -39,8 +40,11 @@ void AcquireToken(Main::Session *session, TokenCallback done);
 void InvalidateAndAcquire(Main::Session *session, TokenCallback done);
 void MarkBlocked(Main::Session *session);
 
+void ClearToken(Main::Session *session);
+
 [[nodiscard]] Status CurrentStatus(Main::Session *session);
 [[nodiscard]] QString StatusText(Main::Session *session);
+[[nodiscard]] rpl::producer<QString> StatusTextValue(Main::Session *session);
 [[nodiscard]] QString DeviceId();
 [[nodiscard]] QString DeviceHeader();
 

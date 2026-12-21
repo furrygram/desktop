@@ -8,7 +8,7 @@ namespace Mod::Localization {
 
 extern const Translation kTranslations[] = {
 	{ u"Настройки VibeGram", u"VibeGram Settings" },
-	{ u"Кастомный форк Telegram Desktop с собственными модулями и настройками.", u"Custom Telegram Desktop fork with its own modules and settings." },
+	{ u"Кастомный форк Telegram с собственными модулями и настройками.", u"Custom Telegram fork with its own modules and settings." },
 	{ u"Категории", u"Categories" },
 	{ u"Без сортировки", u"Not Sorted" },
 	{ u"Режим стримера", u"Streamer Mode" },
@@ -229,6 +229,7 @@ extern const Translation kTranslations[] = {
 	{ u"Таймаут", u"Timeout" },
 	{ u"Ошибка авторизации", u"Authorization failed" },
 	{ u"Слишком много запросов", u"Too many requests" },
+	{ u"Скрывать рекламу", u"Hide ads" },
 };
 
 static_assert(

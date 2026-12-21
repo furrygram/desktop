@@ -10,6 +10,8 @@ It is kept outside the official Telegram source tree.
 
 namespace Mod::Auth::Logic {
 
+constexpr auto kMaxFailures = 5;
+
 [[nodiscard]] std::string AuthEndpoint(std::string_view baseUrl);
 [[nodiscard]] std::string MiniAppUrl(std::string_view baseUrl);
 [[nodiscard]] std::string ExtractInitData(std::string_view url);
@@ -17,5 +19,6 @@ namespace Mod::Auth::Logic {
 [[nodiscard]] bool ResolvedUserMatches(
 	std::uint64_t requestedId,
 	std::uint64_t resolvedId);
+[[nodiscard]] int RetryDelayMs(int failureCount);
 
 } // namespace Mod::Auth::Logic

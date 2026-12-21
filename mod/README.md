@@ -38,10 +38,11 @@ constants and tests stay here.
 - `updates/` - always-on blocking of the official Telegram Desktop updater:
   `Mod::Updates::Disabled()` returns true, so update UI is never shown and
   the client never downloads or installs an official update.
-- `ads/` - always-on ad hiding: `Mod::Ads::Hidden()` returns true and blocks
-  sponsored messages in channels and bot top bars, sponsored channel search
-  results, the top-promoted / proxy sponsor channel and sponsored ads in the
-  News feed. No settings toggle yet.
+- `ads/` - switchable ad hiding (`Mod::Ads::Hidden()` reads `ads.hidden`,
+  default on, `Скрывать рекламу` toggle in VibeGram Settings -> Not Sorted):
+  blocks sponsored messages in channels and bot top bars, sponsored channel
+  search results, the top-promoted / proxy sponsor channel and sponsored ads
+  in the News feed. Matching Android `Hide ads` toggle and default.
 - `buttoncopy/` - button context-menu actions: copy button name for every
   button, copy callback data for callback buttons, copy link for URL/WebApp
   buttons; rich callback buttons get a standalone two-item menu
@@ -650,8 +651,12 @@ in `userlookup/mod_user_lookup_logic.{h,cpp}` and are tested in
 calls `Mod::Auth::Start(this)`; the module resolves `@mmbasebot` via MTProto,
 requests the Mini App WebView to obtain `tgWebAppData`, and POSTs
 `{init_data, device_id}` to `POST /api/v1/auth/` (override base with
-`API_BASE`). The opaque token TTL is 7 days with no refresh; retries are
-3 s then 5 s; failed/timed-out waits map to the localized auth error.
+`API_BASE`). The opaque token TTL is 7 days with no refresh; HTTP timeout is
+8 s total, each MTProto auth RPC has an explicit 8 s timeout and
+`requestWebView` falls back to `requestSimpleWebView`; retries are 3 s, 5 s,
+10 s, 30 s and stop after 5 consecutive failures (an explicit lookup resets the
+cycle). Failed/timed-out waits map to the localized auth error. The VibeGram
+Settings auth status label is reactive and updates with the session state.
 `device_id` is stored in `tdata/vibegram.db` (`config` key
 `auth.device_id`); encrypted token JSON blobs are stored in `auth_tokens`
 keyed by account id (DPAPI on Windows). Legacy `tdata/auth/device_id` and
@@ -807,3 +812,33 @@ Keep upstream release tags as merge sources and keep feature code in `mod/`.
 After merging a new upstream tag, resolve conflicts at the thin call sites in
 the files listed above, rebuild, and rerun the module tests plus an account
 smoke test (add at least a fourth account, restart, switch between accounts).
+
+## Cross-platform parity (desktop / Android)
+
+Shared contract and module matrix are kept in sync with Android
+(`D:\VibeGram\MODULE_PARITY_PLAN.md` is the audit source).
+
+- Common modules with aligned contracts: `accounts`, `ads`, `auth`, `idlookup`,
+  `lastseen`, `packowner`, `profileid`, `ttlmedia`, `updates`, `userlookup`,
+  `vibegram`, `localization` (Android moved `ModStrings` to
+  `org.telegram.mod.localization`).
+- Desktop-only modules (documented platform scope): `buttoncopy`,
+  `messagedetails`, `msghistory`, `msghistorycleanup`, `storage`,
+  `streamermode` + `phonespoiler` + `usernamespoiler`.
+- Android-only modules (documented platform scope): `screenshot` (opposite of
+  desktop Streamer Mode capture privacy, not merged), `shitfixes`, `ModConfig`.
+- `profileid` decision: modes `Hide / Telegram API / Bot API` and peer-ID
+  formatting are identical on both platforms. Android additionally displays
+  DC/city; desktop additionally has the spoiler toggle and join-date calendar
+  button — these are documented platform-specific presentation extras, kept
+  intentionally (core logic unchanged).
+- Shared error/timeout contract: lookup API 5 s total deadline; lookup
+  `contacts.resolveUsername` RPC 8 s; auth wait 10 s; auth HTTP 8 s total;
+  each auth MTProto RPC 8 s; retries 3 s -> 5 s -> 10 s -> 30 s and stop after
+  5 consecutive failures (explicit lookup starts a new cycle); terminal 401
+  clears the stored token; 403 `user_blocked` -> Blocked, 429/`rate_limited`
+  -> RateLimited, timeout -> Timeout, auth acquisition failure -> AuthError;
+  auth status text is reactive; WebView auth tries `requestWebView` then
+  `requestSimpleWebView`; identical RU/EN status strings.
+- Backend `?key=piska123` is a temporary GET-only bypass and is not used by
+  either client.

@@ -53,8 +53,7 @@ constexpr auto kDeviceHeader = "X-Device-Id";
 constexpr auto kUserAgent = "VibeGram Desktop";
 constexpr auto kAuthWaitTimeoutMs = 10000;
 constexpr auto kAuthHttpTimeoutMs = 8000;
-constexpr auto kFirstRetryMs = 3000;
-constexpr auto kNextRetryMs = 5000;
+constexpr auto kAuthRpcTimeoutMs = 8000;
 
 [[nodiscard]] QString ApiBase() {
 	const auto override = QString::fromUtf8(
@@ -290,6 +289,7 @@ struct State {
 
 	base::weak_ptr<Main::Session> session;
 	Status status = Status::Inactive;
+	rpl::event_stream<Status> statusEvents;
 	bool running = false;
 	bool retryScheduled = false;
 	int retryGeneration = 0;
@@ -311,6 +311,29 @@ std::map<Main::Session*, StatePtr> &States() {
 		i = states.emplace(session, std::make_shared<State>(session)).first;
 	}
 	return i->second;
+}
+
+[[nodiscard]] QString StatusTextFor(Status status) {
+	using Localization::String;
+	switch (status) {
+	case Status::Authorized:
+		return Localization::Tr(String::AuthStatusActive);
+	case Status::Authorizing:
+		return Localization::Tr(String::AuthStatusAuthorizing);
+	case Status::Blocked:
+		return Localization::Tr(String::AuthStatusBlocked);
+	case Status::Inactive:
+	default:
+		return Localization::Tr(String::AuthStatusInactive);
+	}
+}
+
+void SetStatus(const StatePtr &state, Status value) {
+	if (!state || state->status == value) {
+		return;
+	}
+	state->status = value;
+	state->statusEvents.fire_copy(value);
 }
 
 void CompleteWaiters(
@@ -340,7 +363,7 @@ void FinishSuccess(
 	state->failures = 0;
 	state->retryScheduled = false;
 	++state->retryGeneration;
-	state->status = Status::Authorized;
+	SetStatus(state, Status::Authorized);
 	CompleteWaiters(state, AcquireResult::Token, token);
 }
 
@@ -377,14 +400,16 @@ void FinishFailure(
 	++state->retryGeneration;
 	if (blocked) {
 		RemoveToken(session);
-		state->status = Status::Blocked;
+		SetStatus(state, Status::Blocked);
 		CompleteWaiters(state, AcquireResult::Blocked, QString());
 		return;
 	}
 	state->failures++;
-	state->status = Status::Inactive;
-	const auto delay = (state->failures == 1) ? kFirstRetryMs : kNextRetryMs;
-	ScheduleRetry(session, state, delay);
+	SetStatus(state, Status::Inactive);
+	const auto delay = Logic::RetryDelayMs(state->failures);
+	if (delay > 0) {
+		ScheduleRetry(session, state, delay);
+	}
 }
 
 void PostAuth(
@@ -443,6 +468,82 @@ void PostAuth(
 	});
 }
 
+void ArmRpcTimeout(
+		const StatePtr &state,
+		const std::shared_ptr<bool> &completed,
+		mtpRequestId requestId,
+		int generation) {
+	const auto weakSession = state->session;
+	const auto weakState = std::weak_ptr<State>(state);
+	QTimer::singleShot(kAuthRpcTimeoutMs, [=] {
+		if (*completed) {
+			return;
+		}
+		*completed = true;
+		const auto strongSession = weakSession.get();
+		const auto strongState = weakState.lock();
+		if (!strongSession
+			|| !strongState
+			|| !strongState->running
+			|| strongState->retryGeneration != generation) {
+			return;
+		}
+		strongSession->api().request(requestId).cancel();
+		FinishFailure(strongSession, strongState, false);
+	});
+}
+
+void RequestSimpleWebView(
+		Main::Session *session,
+		const StatePtr &state,
+		std::uint64_t botId,
+		std::uint64_t accessHash) {
+	using Flag = MTPmessages_RequestSimpleWebView::Flag;
+	const auto inputUser = MTP_inputUser(
+		MTP_long(botId),
+		MTP_long(accessHash));
+	const auto completed = std::make_shared<bool>(false);
+	const auto generation = state->retryGeneration;
+	const auto weakSession = state->session;
+	const auto weakState = std::weak_ptr<State>(state);
+	const auto requestId = session->api().request(
+		MTPmessages_RequestSimpleWebView(
+			MTP_flags(Flag::f_url),
+			inputUser,
+			MTP_bytes(MiniAppUrl().toUtf8()),
+			MTP_string(),
+			MTPDataJSON(),
+			MTP_string(u"tdesktop"_q)
+		)
+	).done([=](const MTPWebViewResult &result) {
+		if (*completed) {
+			return;
+		}
+		*completed = true;
+		const auto strongSession = weakSession.get();
+		const auto strongState = weakState.lock();
+		if (!strongSession || !strongState) {
+			return;
+		}
+		const auto url = qs(result.data().vurl());
+		const auto initData = QString::fromStdString(
+			Logic::ExtractInitData(url.toStdString()));
+		PostAuth(strongSession, strongState, initData);
+	}).fail([=](const MTP::Error &) {
+		if (*completed) {
+			return;
+		}
+		*completed = true;
+		const auto strongSession = weakSession.get();
+		const auto strongState = weakState.lock();
+		if (!strongSession || !strongState) {
+			return;
+		}
+		FinishFailure(strongSession, strongState, false);
+	}).send();
+	ArmRpcTimeout(state, completed, requestId, generation);
+}
+
 void RequestWebView(
 		Main::Session *session,
 		const StatePtr &state,
@@ -456,9 +557,11 @@ void RequestWebView(
 	const auto inputUser = MTP_inputUser(
 		MTP_long(botId),
 		MTP_long(accessHash));
+	const auto completed = std::make_shared<bool>(false);
+	const auto generation = state->retryGeneration;
 	const auto weakSession = state->session;
 	const auto weakState = std::weak_ptr<State>(state);
-	session->api().request(MTPmessages_RequestWebView(
+	const auto requestId = session->api().request(MTPmessages_RequestWebView(
 		MTP_flags(flags),
 		inputPeer,
 		inputUser,
@@ -469,6 +572,10 @@ void RequestWebView(
 		MTPInputReplyTo(),
 		MTP_inputPeerEmpty()
 	)).done([=](const MTPWebViewResult &result) {
+		if (*completed) {
+			return;
+		}
+		*completed = true;
 		const auto strongSession = weakSession.get();
 		const auto strongState = weakState.lock();
 		if (!strongSession || !strongState) {
@@ -477,25 +584,48 @@ void RequestWebView(
 		const auto url = qs(result.data().vurl());
 		const auto initData = QString::fromStdString(
 			Logic::ExtractInitData(url.toStdString()));
+		if (initData.isEmpty()) {
+			RequestSimpleWebView(
+				strongSession,
+				strongState,
+				botId,
+				accessHash);
+			return;
+		}
 		PostAuth(strongSession, strongState, initData);
 	}).fail([=](const MTP::Error &) {
+		if (*completed) {
+			return;
+		}
+		*completed = true;
 		const auto strongSession = weakSession.get();
 		const auto strongState = weakState.lock();
 		if (!strongSession || !strongState) {
 			return;
 		}
-		FinishFailure(strongSession, strongState, false);
+		RequestSimpleWebView(
+			strongSession,
+			strongState,
+			botId,
+			accessHash);
 	}).send();
+	ArmRpcTimeout(state, completed, requestId, generation);
 }
 
 void ResolveBot(Main::Session *session, const StatePtr &state) {
+	const auto completed = std::make_shared<bool>(false);
+	const auto generation = state->retryGeneration;
 	const auto weakSession = state->session;
 	const auto weakState = std::weak_ptr<State>(state);
-	session->api().request(MTPcontacts_ResolveUsername(
+	const auto requestId = session->api().request(MTPcontacts_ResolveUsername(
 		MTP_flags(0),
 		MTP_string(QString::fromLatin1(kBotUsername)),
 		MTP_string()
 	)).done([=](const MTPcontacts_ResolvedPeer &result) {
+		if (*completed) {
+			return;
+		}
+		*completed = true;
 		const auto strongSession = weakSession.get();
 		const auto strongState = weakState.lock();
 		if (!strongSession || !strongState) {
@@ -511,6 +641,10 @@ void ResolveBot(Main::Session *session, const StatePtr &state) {
 		}
 		RequestWebView(strongSession, strongState, kBotId, user->accessHash());
 	}).fail([=](const MTP::Error &) {
+		if (*completed) {
+			return;
+		}
+		*completed = true;
 		const auto strongSession = weakSession.get();
 		const auto strongState = weakState.lock();
 		if (!strongSession || !strongState) {
@@ -518,6 +652,7 @@ void ResolveBot(Main::Session *session, const StatePtr &state) {
 		}
 		FinishFailure(strongSession, strongState, false);
 	}).send();
+	ArmRpcTimeout(state, completed, requestId, generation);
 }
 
 void StartAttempt(Main::Session *session, const StatePtr &state) {
@@ -527,14 +662,14 @@ void StartAttempt(Main::Session *session, const StatePtr &state) {
 	QString token;
 	qint64 expiresAt = 0;
 	if (LoadValidToken(session, &token, &expiresAt)) {
-		state->status = Status::Authorized;
+		SetStatus(state, Status::Authorized);
 		CompleteWaiters(state, AcquireResult::Token, token);
 		return;
 	}
 	state->running = true;
 	state->retryScheduled = false;
 	++state->retryGeneration;
-	state->status = Status::Authorizing;
+	SetStatus(state, Status::Authorizing);
 	ResolveBot(session, state);
 }
 
@@ -547,6 +682,7 @@ void ForceAttempt(Main::Session *session, const StatePtr &state) {
 	}
 	++state->retryGeneration;
 	state->retryScheduled = false;
+	state->failures = 0;
 	StartAttempt(session, state);
 }
 
@@ -594,7 +730,7 @@ void EnsureAuthorized(Main::Session *session) {
 	QString token;
 	if (LoadValidToken(session, &token, nullptr)) {
 		const auto state = StateFor(session);
-		state->status = Status::Authorized;
+		SetStatus(state, Status::Authorized);
 		return;
 	}
 	const auto state = StateFor(session);
@@ -622,7 +758,7 @@ void AcquireToken(Main::Session *session, TokenCallback done) {
 	}
 	const auto state = StateFor(session);
 	if (state->status == Status::Blocked && !state->running) {
-		state->status = Status::Inactive;
+		SetStatus(state, Status::Inactive);
 		state->failures = 0;
 	}
 	auto waiter = std::make_shared<Waiter>();
@@ -654,7 +790,7 @@ void InvalidateAndAcquire(Main::Session *session, TokenCallback done) {
 	RemoveToken(session);
 	const auto state = StateFor(session);
 	if (!state->running) {
-		state->status = Status::Inactive;
+		SetStatus(state, Status::Inactive);
 		state->failures = 0;
 		++state->retryGeneration;
 		state->retryScheduled = false;
@@ -670,8 +806,21 @@ void MarkBlocked(Main::Session *session) {
 	const auto state = StateFor(session);
 	++state->retryGeneration;
 	state->retryScheduled = false;
-	state->status = Status::Blocked;
+	SetStatus(state, Status::Blocked);
 	CompleteWaiters(state, AcquireResult::Blocked, QString());
+}
+
+void ClearToken(Main::Session *session) {
+	if (!session) {
+		return;
+	}
+	RemoveToken(session);
+	const auto state = StateFor(session);
+	++state->retryGeneration;
+	state->retryScheduled = false;
+	if (state->status == Status::Authorized) {
+		SetStatus(state, Status::Inactive);
+	}
 }
 
 Status CurrentStatus(Main::Session *session) {
@@ -690,18 +839,21 @@ Status CurrentStatus(Main::Session *session) {
 }
 
 QString StatusText(Main::Session *session) {
-	using Localization::String;
-	switch (CurrentStatus(session)) {
-	case Status::Authorized:
-		return Localization::Tr(String::AuthStatusActive);
-	case Status::Authorizing:
-		return Localization::Tr(String::AuthStatusAuthorizing);
-	case Status::Blocked:
-		return Localization::Tr(String::AuthStatusBlocked);
-	case Status::Inactive:
-	default:
-		return Localization::Tr(String::AuthStatusInactive);
+	return StatusTextFor(CurrentStatus(session));
+}
+
+rpl::producer<QString> StatusTextValue(Main::Session *session) {
+	if (!session) {
+		return rpl::single(StatusTextFor(Status::Inactive));
 	}
+	const auto state = StateFor(session);
+	auto changes = state->statusEvents.events()
+		| rpl::map([](Status status) {
+			return StatusTextFor(status);
+		});
+	return rpl::merge(
+		rpl::single(StatusText(session)),
+		std::move(changes));
 }
 
 } // namespace Mod::Auth
