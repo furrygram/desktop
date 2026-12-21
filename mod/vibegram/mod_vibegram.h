@@ -6,6 +6,8 @@ It is kept outside the official Telegram source tree.
 
 #include "settings/settings_type.h"
 
+class QImage;
+
 namespace Settings::Builder {
 class SectionBuilder;
 } // namespace Settings::Builder
@@ -14,6 +16,7 @@ namespace Mod::VibeGram {
 
 void AddSettingsMenuEntry(Settings::Builder::SectionBuilder &builder);
 
+[[nodiscard]] const QImage &WindowLogo();
 [[nodiscard]] Settings::Type SettingsSectionId();
 [[nodiscard]] Settings::Type NotSortedSectionId();
 [[nodiscard]] Settings::Type MessageHistorySectionId();

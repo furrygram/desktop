@@ -47,11 +47,10 @@ using namespace Settings;
 using namespace Settings::Builder;
 
 [[nodiscard]] QString VersionTitle() {
-	return u"VibeGram Desktop v"_q + QString::fromLatin1(AppVersionStr);
+	return u"Furrygram Desktop v"_q + QString::fromLatin1(AppVersionStr);
 }
 
-// Render the official vector Telegram logo at the final device-pixel resolution.
-[[nodiscard]] QImage RenderTelegramLogo(int pixelSide) {
+[[nodiscard]] QImage RenderBrandLogo(int pixelSide) {
 	if (pixelSide <= 0) {
 		return {};
 	}
@@ -69,16 +68,13 @@ using namespace Settings::Builder;
 	result.fill(Qt::transparent);
 	auto p = QPainter(&result);
 	p.setRenderHint(QPainter::Antialiasing);
-	auto circle = QPainterPath();
-	circle.addEllipse(QRectF(0, 0, pixelSide, pixelSide));
-	p.setClipPath(circle);
 	renderer.render(&p, QRectF(0, 0, pixelSide, pixelSide));
 	return result;
 }
 
-class TelegramLogo final : public Ui::RpWidget {
+class BrandLogo final : public Ui::RpWidget {
 public:
-	explicit TelegramLogo(QWidget *parent) : Ui::RpWidget(parent) {
+	explicit BrandLogo(QWidget *parent) : Ui::RpWidget(parent) {
 		const auto side = st::settingsCloudPasswordIconSize;
 		setFixedSize(side, side);
 	}
@@ -90,13 +86,9 @@ protected:
 			return;
 		}
 		const auto ratio = style::DevicePixelRatio();
-		const auto padding = std::max(
-			1,
-			int(std::round(side * 12.0 / 256.0)));
-		const auto diameter = std::max(1, side - 2 * padding);
-		const auto scaledSide = diameter * ratio;
+		const auto scaledSide = int(std::round(side * ratio));
 		if (_scaled.isNull() || _scaledSide != scaledSide) {
-			_scaled = RenderTelegramLogo(scaledSide);
+			_scaled = RenderBrandLogo(scaledSide);
 			_scaledSide = scaledSide;
 		}
 		if (_scaled.isNull()) {
@@ -104,9 +96,7 @@ protected:
 		}
 		auto p = QPainter(this);
 		p.setRenderHint(QPainter::SmoothPixmapTransform);
-		p.drawImage(
-			QRectF(padding, padding, diameter, diameter),
-			_scaled);
+		p.drawImage(QRectF(0, 0, side, side), _scaled);
 	}
 
 private:
@@ -117,7 +107,7 @@ private:
 void BuildLogo(SectionBuilder &builder) {
 	builder.add([](const WidgetContext &ctx) -> SectionBuilder::WidgetToAdd {
 		auto logo = object_ptr<Ui::RpWidget>(
-			object_ptr<TelegramLogo>(ctx.container));
+			object_ptr<BrandLogo>(ctx.container));
 		return {
 			.widget = std::move(logo),
 			.align = style::al_top,
@@ -517,6 +507,11 @@ Settings::Type MessageHistorySettingsId() {
 
 } // namespace
 
+const QImage &WindowLogo() {
+	static const auto result = RenderBrandLogo(512);
+	return result;
+}
+
 Settings::Type SettingsSectionId() {
 	return VibeGramSection::Id();
 }
@@ -539,7 +534,7 @@ void AddSettingsMenuEntry(Settings::Builder::SectionBuilder &builder) {
 			Localization::String::VibeGramSettingsEntry)),
 		.targetSection = VibeGramSection::Id(),
 		.icon = { &st::menuIconSettings },
-		.keywords = { u"vibegram"_q, u"mod"_q, u"modules"_q },
+		.keywords = { u"mod"_q, u"modules"_q },
 	});
 	builder.addSkip();
 	builder.addDivider();

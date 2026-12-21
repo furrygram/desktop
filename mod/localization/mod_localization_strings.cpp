@@ -7,7 +7,7 @@ It is kept outside the official Telegram source tree.
 namespace Mod::Localization {
 
 extern const Translation kTranslations[] = {
-	{ u"Настройки VibeGram", u"VibeGram Settings" },
+	{ u"Настройки Furrygram", u"Furrygram Settings" },
 	{ u"Кастомный форк Telegram с собственными модулями и настройками.", u"Custom Telegram fork with its own modules and settings." },
 	{ u"Категории", u"Categories" },
 	{ u"Без сортировки", u"Not Sorted" },
@@ -23,7 +23,7 @@ extern const Translation kTranslations[] = {
 	{ u"Чаты", u"Chats" },
 	{ u"Перевод", u"Translate" },
 	{ u"Документация", u"Documentation" },
-	{ u"Ссылки VibeGram пока не настроены.", u"VibeGram links are not configured yet." },
+	{ u"Ссылки пока не настроены.", u"Links are not configured yet." },
 	{ u"Номера телефонов", u"Phone numbers" },
 	{ u"Мой номер телефона", u"My phone number" },
 	{ u"Номера других пользователей", u"Other users' phone numbers" },

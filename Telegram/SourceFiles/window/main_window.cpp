@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_domain.h"
 #include "main/main_session.h"
 #include "mainwidget.h" // session->content()->windowShown().
+#include "mod/vibegram/mod_vibegram.h"
 #include "platform/platform_specific.h"
 #include "platform/platform_window_title.h"
 #include "storage/localstorage.h"
@@ -147,11 +148,17 @@ const char kOptionDisableTouchbar[] = "touchbar-disabled";
 
 const QImage &Logo() {
 	static const auto result = QImage(u":/gui/art/logo_256.png"_q);
+	if (const auto &custom = Mod::VibeGram::WindowLogo(); !custom.isNull()) {
+		return custom;
+	}
 	return result;
 }
 
 const QImage &LogoNoMargin() {
 	static const auto result = QImage(u":/gui/art/logo_256_no_margin.png"_q);
+	if (const auto &custom = Mod::VibeGram::WindowLogo(); !custom.isNull()) {
+		return custom;
+	}
 	return result;
 }
 
