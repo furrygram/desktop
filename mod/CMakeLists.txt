@@ -3,7 +3,58 @@
 cmake_minimum_required(VERSION 3.25...3.31)
 
 if (CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-    project(tdesktop_mod LANGUAGES CXX)
+    project(tdesktop_mod LANGUAGES C CXX)
+endif()
+
+set(MOD_SQLITE_DIR "" CACHE PATH "Directory containing the SQLite amalgamation")
+if (NOT MOD_SQLITE_DIR)
+    foreach(_candidate
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../Libraries/win64/tde2e/sqlite/sqlite"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../Libraries/tde2e/sqlite/sqlite"
+        "${CMAKE_CURRENT_SOURCE_DIR}/../../deps/Libraries/win64/tde2e/sqlite/sqlite"
+    )
+        if (EXISTS "${_candidate}/sqlite3.c")
+            set(MOD_SQLITE_DIR "${_candidate}")
+            break()
+        endif()
+    endforeach()
+endif()
+if (NOT EXISTS "${MOD_SQLITE_DIR}/sqlite3.c")
+    message(FATAL_ERROR "SQLite amalgamation not found; pass -DMOD_SQLITE_DIR=<dir>")
+endif()
+
+add_library(mod_sqlite STATIC "${CMAKE_CURRENT_SOURCE_DIR}/storage/sqlite_build.c")
+target_include_directories(mod_sqlite PUBLIC "${MOD_SQLITE_DIR}")
+target_compile_definitions(mod_sqlite PRIVATE
+    SQLITE_THREADSAFE=1
+    SQLITE_OMIT_LOAD_EXTENSION=1
+    SQLITE_DEFAULT_FOREIGN_KEYS=1
+    SQLITE_DQS=0
+    SQLITE_HAS_CODEC=1
+)
+get_filename_component(_mod_libs_dir "${CMAKE_CURRENT_SOURCE_DIR}/../../Libraries" ABSOLUTE)
+if (EXISTS "${_mod_libs_dir}/win64/openssl3/include")
+    target_include_directories(mod_sqlite PRIVATE "${_mod_libs_dir}/win64/openssl3/include")
+endif()
+if (EXISTS "${_mod_libs_dir}/win64/zlib")
+    target_include_directories(mod_sqlite PRIVATE "${_mod_libs_dir}/win64/zlib")
+endif()
+if (TARGET desktop-app::external_openssl)
+    target_link_libraries(mod_sqlite PRIVATE
+        desktop-app::external_openssl
+        desktop-app::external_zlib
+    )
+else()
+    target_link_libraries(mod_sqlite PRIVATE
+        "${_mod_libs_dir}/win64/openssl3/out/libcrypto.lib"
+        "${_mod_libs_dir}/win64/zlib/Release/zlibstatic.lib"
+    )
+endif()
+if (WIN32)
+    target_link_libraries(mod_sqlite PRIVATE ws2_32 mswsock Crypt32)
+endif()
+if (MSVC)
+    target_compile_options(mod_sqlite PRIVATE /w)
 endif()
 
 function(mod_add_logic_library target)
@@ -78,10 +129,27 @@ mod_add_logic_library(mod_pack_owner_logic
     packowner/mod_pack_owner_logic.h
 )
 
+mod_add_logic_library(mod_auth_logic
+    auth/mod_auth_logic.cpp
+    auth/mod_auth_logic.h
+)
+
+mod_add_logic_library(mod_storage
+    storage/mod_storage.cpp
+    storage/mod_storage.h
+)
+target_link_libraries(mod_storage PUBLIC mod_sqlite)
+
 mod_add_logic_library(mod_msg_history_logic
     msghistory/mod_msg_history_logic.cpp
     msghistory/mod_msg_history_logic.h
 )
+
+mod_add_logic_library(mod_msg_history_storage
+    msghistory/mod_msg_history_storage.cpp
+    msghistory/mod_msg_history_storage.h
+)
+target_link_libraries(mod_msg_history_storage PUBLIC mod_msg_history_logic mod_storage)
 mod_add_logic_library(mod_history_cleanup_logic
     msghistorycleanup/mod_history_cleanup_logic.cpp
     msghistorycleanup/mod_history_cleanup_logic.h
@@ -105,13 +173,22 @@ if (TARGET Telegram)
         mod_idlookup_logic
         mod_user_lookup_logic
         mod_pack_owner_logic
+        mod_auth_logic
+        mod_storage
         mod_msg_history_logic
+        mod_msg_history_storage
         mod_history_cleanup_logic
     )
     if (WIN32)
-        target_link_libraries(Telegram PRIVATE Dnsapi)
+        target_link_libraries(Telegram PRIVATE Dnsapi Crypt32)
     endif()
     target_sources(Telegram PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/storage/mod_storage_qt.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/storage/mod_storage_qt.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/auth/mod_auth.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/auth/mod_auth.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/auth/mod_auth_logic.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/auth/mod_auth_logic.h
         ${CMAKE_CURRENT_SOURCE_DIR}/ads/mod_ads.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/ads/mod_ads.h
         ${CMAKE_CURRENT_SOURCE_DIR}/buttoncopy/mod_button_copy.cpp
@@ -199,5 +276,7 @@ mod_add_test(messagedetails tests/test_message_details.cpp mod_message_details_l
 mod_add_test(idlookup tests/test_idlookup.cpp mod_idlookup_logic)
 mod_add_test(userlookup tests/test_user_lookup.cpp mod_user_lookup_logic)
 mod_add_test(packowner tests/test_pack_owner.cpp mod_pack_owner_logic)
+mod_add_test(auth tests/test_auth.cpp mod_auth_logic)
 mod_add_test(msghistory tests/test_msg_history.cpp mod_msg_history_logic)
+mod_add_test(storage tests/test_storage.cpp mod_msg_history_storage)
 mod_add_test(historycleanup tests/test_history_cleanup.cpp mod_history_cleanup_logic)

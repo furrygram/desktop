@@ -6,14 +6,18 @@ It is kept outside the official Telegram source tree.
 
 #include "mod/msghistory/mod_msg_history_logic.h"
 
+#include <QtCore/QByteArray>
 #include <QtCore/QString>
 
+#include <cstdint>
+#include <map>
 #include <vector>
 
 namespace Mod::MessageHistory::Store {
 
 [[nodiscard]] QString DatabasePath();
-[[nodiscard]] QString MediaDirectory();
+[[nodiscard]] QString PendingMediaDirectory();
+[[nodiscard]] QString BlobDirectoryPath();
 
 void EnsureLoaded();
 [[nodiscard]] const Logic::Database &GetDatabase();
@@ -42,8 +46,18 @@ void ClearDeleted(
 void RemoveDeleted(const Logic::Record &record);
 void RemoveRevision(const Logic::Record &record);
 void Compact();
+void PruneUnreferencedMedia();
 
-[[nodiscard]] QString MediaFilePath(const QString &relativePath);
-bool RemoveFile(const QString &relativePath);
+[[nodiscard]] std::map<std::u16string, std::uint64_t> MediaFileSizes();
+[[nodiscard]] std::uint64_t MediaTotalBytes();
+[[nodiscard]] bool PutMedia(
+	const QString &relativePath,
+	const QByteArray &data);
+[[nodiscard]] QByteArray MediaData(const QString &relativePath);
+[[nodiscard]] bool ImportPendingMedia(
+	const QString &relativePath,
+	std::uint64_t expectedSize);
+void ResumePendingMedia();
+[[nodiscard]] bool RemoveFile(const QString &relativePath);
 
 } // namespace Mod::MessageHistory::Store

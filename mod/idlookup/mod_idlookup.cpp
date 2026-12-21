@@ -265,6 +265,14 @@ void ResolveIdForPreview(
 				preview->setPeer(user);
 			} else if (result == UserLookup::LookupResult::NotFound) {
 				preview->setStatus(String::IdLookupNotFound);
+			} else if (result == UserLookup::LookupResult::Blocked) {
+				preview->setStatus(String::IdLookupBlocked);
+			} else if (result == UserLookup::LookupResult::Timeout) {
+				preview->setStatus(String::IdLookupTimeout);
+			} else if (result == UserLookup::LookupResult::AuthError) {
+				preview->setStatus(String::IdLookupAuthError);
+			} else if (result == UserLookup::LookupResult::RateLimited) {
+				preview->setStatus(String::IdLookupRateLimited);
 			} else {
 				preview->setStatus(String::IdLookupFailed);
 			}

@@ -1,4 +1,4 @@
-/*
+﻿/*
 This file is part of a custom tdesktop modification.
 It is kept outside the official Telegram source tree.
 */
@@ -220,6 +220,15 @@ extern const Translation kTranslations[] = {
 	{ u"Файлов: %1", u"Files: %1" },
 	{ u"Без текста", u"No text" },
 	{ u"В этой категории нет сохранённых записей.", u"No saved records in this category." },
+	{ u"Авторизация API", u"API authorization" },
+	{ u"Активна", u"Active" },
+	{ u"Не активна", u"Inactive" },
+	{ u"Авторизация...", u"Authorizing..." },
+	{ u"Доступ заблокирован", u"Access blocked" },
+	{ u"Доступ заблокирован", u"Access blocked" },
+	{ u"Таймаут", u"Timeout" },
+	{ u"Ошибка авторизации", u"Authorization failed" },
+	{ u"Слишком много запросов", u"Too many requests" },
 };
 
 static_assert(

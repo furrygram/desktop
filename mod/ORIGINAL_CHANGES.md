@@ -780,6 +780,18 @@ Audit log of changes made to official Telegram Desktop source files.
   duplicated).
 - Introduced in commit: c4f4df2373
 
+### 55. Telegram/SourceFiles/main/main_session.cpp
+- Date: 2026-12-21
+- Change: included "mod/auth/mod_auth.h"; added Mod::Auth::Start(this); at the
+  end of Main::Session::Session() constructor.
+- Purpose: start background per-device VibeGram API authorization after the
+  session is constructed; all logic lives in mod/auth/.
+- Verification: launch TelegramDev.exe; tdata/vibegram.db gets config
+  auth.device_id and an auth_tokens row, and API lookups use Bearer +
+  X-Device-Id. `git diff -- Telegram/SourceFiles/main/main_session.cpp` contains
+  only the include and the single Start call.
+- Introduced in commit: desktop auth/storage/blobs commit (2026-12-21)
+
 ## Custom code location
 
 All custom implementation is outside the upstream source paths above:
@@ -799,9 +811,13 @@ All custom implementation is outside the upstream source paths above:
 - mod/idlookup/ (clickable numeric Telegram IDs in message text and media captions: pure digit scanner with phone/length filtering, entity enrichment in mod_idlookup_text.cpp, CustomUrl internal links, and preview popup with cached userpics)
 - mod/userlookup/ (shared numeric user-ID resolver used by idlookup and packowner: local cache -> VibeGram API -> contacts.ResolveUsername with strict peer-ID verification; pure URL/matching helpers plus Qt/network adapter; API registered date currently ignored)
 - mod/packowner/ (sticker/emoji pack menu Owner and Copy ID actions; corrected owner-ID decoding from pack ID, shared userlookup resolution with copy-ID fallback and toast, gated Copy ID; pure logic plus Qt adapter)
-- mod/msghistory/ (persistent deleted/edited message history: pure logic database/serialization, tdata/vibedata.db append log, tdata/vibedata_files media capture, settings UI, AyuGram-style markers/menu icon, history/deleted screens with reply/copy actions; pure logic plus Qt/tdesktop adapter)
-- mod/msghistorycleanup/ (separate cleanup module for saved message history: pure logic for category usage/file attribution/deletion plans and tests, Android-style Storage Usage section with category/file selection and confirmation; storage removal/compaction stays delegated to Mod::MessageHistory::Store)
-- mod/tests/ (standalone account, lastseen, phone-spoiler, username-spoiler, ttlmedia, button-copy, profile-id, message-details, id-lookup, user-lookup, pack-owner and message-history tests)
+- mod/auth/ (desktop per-device API authorization: MTProto resolve mmbasebot + RequestWebView tgWebAppData, POST /api/v1/auth/, 7-day token, 3s/5s retries, auth status text; DPAPI-encrypted token blob and device id stored in tdata/vibegram.db)
+- mod/storage/ (central SQLite database tdata/vibegram.db: schema/meta, config KV for all custom settings, auth_tokens table, legacy file/auth/INI migration helpers; bundled tdsqlite via mod_sqlite)
+- `mod/ORIGINAL_CHANGES.md` records official-file hooks; `mod/msghistory`
+  stores media blobs content-addressed in `deleted_blobs` next to the
+  executable and keeps `media_files` only as `relative_path -> blob_hash, size`.
+- mod/msghistorycleanup/ (separate cleanup module for saved message history: pure logic for category usage/file attribution/deletion plans and tests, Android-style Storage Usage section with category/file selection and confirmation; storage removal/compaction stays delegated to Mod::MessageHistory::Store, Compact runs SQLite VACUUM)
+- mod/tests/ (standalone account, lastseen, phone-spoiler, username-spoiler, ttlmedia, button-copy, profile-id, message-details, id-lookup, user-lookup, pack-owner, auth, storage and message-history tests)
 - mod/CMakeLists.txt, mod/README.md
 
 Re-check this file whenever an official file is touched or a hook is removed.

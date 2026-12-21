@@ -1,9 +1,10 @@
-/*
+﻿/*
 This file is part of a custom tdesktop modification.
 It is kept outside the official Telegram source tree.
 */
 #include "mod/vibegram/mod_vibegram.h"
 
+#include "mod/auth/mod_auth.h"
 #include "mod/lastseen/mod_lastseen.h"
 #include "mod/localization/mod_localization.h"
 #include "mod/msghistory/mod_msg_history.h"
@@ -155,6 +156,26 @@ void BuildVersionInfo(SectionBuilder &builder) {
 [[nodiscard]] Settings::Type NotSortedSettingsId();
 [[nodiscard]] Settings::Type StreamerModeSettingsId();
 [[nodiscard]] Settings::Type MessageHistorySettingsId();
+
+void BuildAuthStatus(SectionBuilder &builder) {
+	const auto controller = builder.controller();
+	builder.add([controller](const WidgetContext &ctx) -> SectionBuilder::WidgetToAdd {
+		const auto session = controller ? &controller->session() : nullptr;
+		const auto text = Localization::Tr(Localization::String::AuthStatusTitle)
+			+ u": "_q
+			+ Mod::Auth::StatusText(session);
+		auto label = object_ptr<Ui::FlatLabel>(
+			ctx.container,
+			rpl::single(text),
+			st::settingsSearchNoResults);
+		label->setTryMakeSimilarLines(true);
+		return {
+			.widget = std::move(label),
+			.margin = st::boxRowPadding,
+			.align = style::al_top,
+		};
+	});
+}
 
 void BuildApproximateLastSeen(SectionBuilder &builder) {
 	builder.addButton({
@@ -318,6 +339,7 @@ const auto kMeta = BuildHelper({
 	BuildLogo(builder);
 	builder.addSkip();
 	BuildVersionInfo(builder);
+	BuildAuthStatus(builder);
 	BuildCategories(builder);
 	BuildLinks(builder);
 });

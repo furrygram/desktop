@@ -10,11 +10,14 @@ It is kept outside the official Telegram source tree.
 #include "data/data_peer.h"
 #include "data/data_peer_id.h"
 #include "mod/localization/mod_localization.h"
+#include "mod/storage/mod_storage_qt.h"
 #include "settings.h"
 #include "ui/text/text_utilities.h"
 
 #include <QtCore/QDate>
 #include <QtCore/QDir>
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QLocale>
 #include <QtCore/QSettings>
 #include <QtCore/QString>
@@ -24,36 +27,58 @@ It is kept outside the official Telegram source tree.
 namespace Mod::ProfileId {
 namespace {
 
-[[nodiscard]] QString SettingsPath() {
+constexpr auto kModeKey = "profileid.display_mode";
+constexpr auto kSpoilerKey = "profileid.spoiler";
+
+[[nodiscard]] QString LegacySettingsPath() {
 	return cWorkingDir() + u"tdata/vibegram_profile_id.ini"_q;
 }
 
-[[nodiscard]] Logic::State LoadState() {
-	auto settings = QSettings(SettingsPath(), QSettings::IniFormat);
-	auto result = Logic::State();
-	if (settings.contains(u"display_mode"_q)) {
-		const auto mode = settings.value(u"display_mode"_q, 0).toInt();
-		if (mode >= int(Logic::Mode::Hidden)
-			&& mode <= int(Logic::Mode::BotApi)) {
-			result.mode = static_cast<Logic::Mode>(mode);
-		}
-	} else if (settings.value(u"enabled"_q, false).toBool()) {
-		result.mode = Logic::Mode::Telegram;
+void MigrateLegacySettings() {
+	const auto path = LegacySettingsPath();
+	if (!QFileInfo::exists(path)) {
+		return;
 	}
-	result.spoiler = settings.value(u"spoiler"_q, false).toBool();
+	auto settings = QSettings(path, QSettings::IniFormat);
+	auto ok = true;
+	if (!Mod::Storage::ConfigContains(kModeKey)) {
+		auto mode = Logic::Mode::Hidden;
+		if (settings.contains(u"display_mode"_q)) {
+			const auto raw = settings.value(u"display_mode"_q, 0).toInt();
+			if (raw >= int(Logic::Mode::Hidden)
+				&& raw <= int(Logic::Mode::BotApi)) {
+				mode = static_cast<Logic::Mode>(raw);
+			}
+		} else if (settings.value(u"enabled"_q, false).toBool()) {
+			mode = Logic::Mode::Telegram;
+		}
+		ok = Mod::Storage::ConfigSet(kModeKey, qint64(mode)) && ok;
+	}
+	if (!Mod::Storage::ConfigContains(kSpoilerKey)) {
+		ok = Mod::Storage::ConfigSet(
+			kSpoilerKey,
+			settings.value(u"spoiler"_q, false).toBool()) && ok;
+	}
+	if (ok) {
+		QFile::remove(path);
+	}
+}
+
+[[nodiscard]] Logic::State LoadState() {
+	MigrateLegacySettings();
+	auto result = Logic::State();
+	const auto mode = Mod::Storage::ConfigInt(kModeKey, 0);
+	if (mode >= qint64(Logic::Mode::Hidden)
+		&& mode <= qint64(Logic::Mode::BotApi)) {
+		result.mode = static_cast<Logic::Mode>(mode);
+	}
+	result.spoiler = Mod::Storage::ConfigBool(kSpoilerKey, false);
 	return result;
 }
 
 void SaveState(Logic::State state) {
-	QDir().mkpath(cWorkingDir() + u"tdata"_q);
-	auto settings = QSettings(SettingsPath(), QSettings::IniFormat);
-	settings.setValue(u"display_mode"_q, int(state.mode));
-	settings.setValue(u"spoiler"_q, state.spoiler);
-	settings.remove(u"enabled"_q);
-	settings.remove(u"mode"_q);
-	settings.remove(u"telegram_api"_q);
-	settings.remove(u"bot_api"_q);
-	settings.sync();
+	Mod::Storage::ConfigSet(kModeKey, qint64(state.mode));
+	Mod::Storage::ConfigSet(kSpoilerKey, state.spoiler);
 }
 
 [[nodiscard]] rpl::variable<Logic::State> &StateVariable() {

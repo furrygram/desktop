@@ -5,6 +5,7 @@ It is kept outside the official Telegram source tree.
 #include "mod/streamermode/mod_streamermode.h"
 
 #include "mod/localization/mod_localization.h"
+#include "mod/storage/mod_storage_qt.h"
 #include "settings.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_common.h"
@@ -17,6 +18,7 @@ It is kept outside the official Telegram source tree.
 
 #include <QtCore/QDir>
 #include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QPointer>
 #include <QtCore/QTimer>
 #include <QtWidgets/QApplication>
@@ -57,24 +59,38 @@ namespace {
 
 constexpr auto kScanInterval = 250;
 
-[[nodiscard]] QString SettingsPath() {
-	return cWorkingDir() + u"tdata/vibegram_streamer_capture"_q;
+constexpr auto kCaptureEnabledKey = "streamermode.capture_enabled";
+
+void MigrateLegacyEnabled() {
+	const auto path = cWorkingDir()
+		+ u"tdata/vibegram_streamer_capture"_q;
+	if (!QFileInfo::exists(path)) {
+		return;
+	}
+	auto ok = true;
+	if (!Mod::Storage::ConfigContains(kCaptureEnabledKey)) {
+		auto file = QFile(path);
+		if (file.open(QIODevice::ReadOnly)) {
+			ok = Mod::Storage::ConfigSet(
+				kCaptureEnabledKey,
+				file.readAll().trimmed() == "1") && ok;
+			file.close();
+		} else {
+			ok = false;
+		}
+	}
+	if (ok) {
+		QFile::remove(path);
+	}
 }
 
 [[nodiscard]] bool LoadEnabled() {
-	auto file = QFile(SettingsPath());
-	if (!file.open(QIODevice::ReadOnly)) {
-		return false;
-	}
-	return file.readAll().trimmed() == "1";
+	MigrateLegacyEnabled();
+	return Mod::Storage::ConfigBool(kCaptureEnabledKey, false);
 }
 
 void SaveEnabled(bool enabled) {
-	QDir().mkpath(cWorkingDir() + u"tdata"_q);
-	auto file = QFile(SettingsPath());
-	if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-		file.write(enabled ? "1" : "0");
-	}
+	Mod::Storage::ConfigSet(kCaptureEnabledKey, enabled);
 }
 
 struct Entry {

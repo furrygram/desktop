@@ -4,6 +4,7 @@ It is kept outside the official Telegram source tree.
 */
 #include "mod/streamermode/masking_utils.h"
 #include "mod/streamermode/usernamespoiler/mod_username_spoiler.h"
+#include "mod/storage/mod_storage_qt.h"
 
 #include "data/data_peer.h"
 #include "settings.h"
@@ -11,6 +12,8 @@ It is kept outside the official Telegram source tree.
 #include "ui/widgets/labels.h"
 
 #include <QtCore/QDir>
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QSettings>
 #include <QtCore/QString>
 
@@ -19,26 +22,47 @@ It is kept outside the official Telegram source tree.
 namespace Mod::UsernameSpoiler {
 namespace {
 
-[[nodiscard]] QString SettingsPath() {
-	return cWorkingDir() + u"tdata/vibegram_username_spoiler.ini"_q;
+constexpr auto kMyUsernameKey = "username_spoiler.my_username";
+constexpr auto kOtherUsernamesKey = "username_spoiler.other_usernames";
+
+void MigrateLegacySettings() {
+	const auto path = cWorkingDir()
+		+ u"tdata/vibegram_username_spoiler.ini"_q;
+	if (!QFileInfo::exists(path)) {
+		return;
+	}
+	auto settings = QSettings(path, QSettings::IniFormat);
+	auto ok = true;
+	if (!Mod::Storage::ConfigContains(kMyUsernameKey)) {
+		ok = Mod::Storage::ConfigSet(
+			kMyUsernameKey,
+			settings.value(u"my_username"_q, false).toBool()) && ok;
+	}
+	if (!Mod::Storage::ConfigContains(kOtherUsernamesKey)) {
+		ok = Mod::Storage::ConfigSet(
+			kOtherUsernamesKey,
+			settings.value(
+				u"other_usernames"_q,
+				false).toBool()) && ok;
+	}
+	if (ok) {
+		QFile::remove(path);
+	}
 }
 
 [[nodiscard]] Logic::Selection LoadSelection() {
-	auto settings = QSettings(SettingsPath(), QSettings::IniFormat);
+	MigrateLegacySettings();
 	return Logic::Selection{
-		.myUsername = settings.value(u"my_username"_q, false).toBool(),
-		.otherUsernames = settings.value(
-			u"other_usernames"_q,
-			false).toBool(),
+		.myUsername = Mod::Storage::ConfigBool(kMyUsernameKey, false),
+		.otherUsernames = Mod::Storage::ConfigBool(
+			kOtherUsernamesKey,
+			false),
 	};
 }
 
 void SaveSelection(Logic::Selection selection) {
-	QDir().mkpath(cWorkingDir() + u"tdata"_q);
-	auto settings = QSettings(SettingsPath(), QSettings::IniFormat);
-	settings.setValue(u"my_username"_q, selection.myUsername);
-	settings.setValue(u"other_usernames"_q, selection.otherUsernames);
-	settings.sync();
+	Mod::Storage::ConfigSet(kMyUsernameKey, selection.myUsername);
+	Mod::Storage::ConfigSet(kOtherUsernamesKey, selection.otherUsernames);
 }
 
 [[nodiscard]] rpl::variable<Logic::Selection> &SelectionVariable() {

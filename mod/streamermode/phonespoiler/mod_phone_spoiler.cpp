@@ -4,6 +4,7 @@ It is kept outside the official Telegram source tree.
 */
 #include "mod/streamermode/masking_utils.h"
 #include "mod/streamermode/phonespoiler/mod_phone_spoiler.h"
+#include "mod/storage/mod_storage_qt.h"
 
 #include "data/data_user.h"
 #include "lang/lang_text_entity.h"
@@ -13,6 +14,8 @@ It is kept outside the official Telegram source tree.
 #include "ui/widgets/labels.h"
 
 #include <QtCore/QDir>
+#include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QSettings>
 #include <QtCore/QString>
 
@@ -21,26 +24,57 @@ It is kept outside the official Telegram source tree.
 namespace Mod::PhoneSpoiler {
 namespace {
 
-[[nodiscard]] QString SettingsPath() {
-	return cWorkingDir() + u"tdata/vibegram_phone_spoiler.ini"_q;
+constexpr auto kMyNumberKey = "phone_spoiler.my_number";
+constexpr auto kOtherNumbersKey = "phone_spoiler.other_numbers";
+constexpr auto kSharedContactsKey = "phone_spoiler.shared_contacts";
+
+void MigrateLegacySettings() {
+	const auto path = cWorkingDir()
+		+ u"tdata/vibegram_phone_spoiler.ini"_q;
+	if (!QFileInfo::exists(path)) {
+		return;
+	}
+	auto settings = QSettings(path, QSettings::IniFormat);
+	auto ok = true;
+	if (!Mod::Storage::ConfigContains(kMyNumberKey)) {
+		ok = Mod::Storage::ConfigSet(
+			kMyNumberKey,
+			settings.value(u"my_number"_q, false).toBool()) && ok;
+	}
+	if (!Mod::Storage::ConfigContains(kOtherNumbersKey)) {
+		ok = Mod::Storage::ConfigSet(
+			kOtherNumbersKey,
+			settings.value(u"other_numbers"_q, false).toBool()) && ok;
+	}
+	if (!Mod::Storage::ConfigContains(kSharedContactsKey)) {
+		ok = Mod::Storage::ConfigSet(
+			kSharedContactsKey,
+			settings.value(
+				u"shared_contacts"_q,
+				false).toBool()) && ok;
+	}
+	if (ok) {
+		QFile::remove(path);
+	}
 }
 
 [[nodiscard]] Logic::Selection LoadSelection() {
-	auto settings = QSettings(SettingsPath(), QSettings::IniFormat);
+	MigrateLegacySettings();
 	return Logic::Selection{
-		.myNumber = settings.value(u"my_number"_q, false).toBool(),
-		.otherNumbers = settings.value(u"other_numbers"_q, false).toBool(),
-		.sharedContacts = settings.value(u"shared_contacts"_q, false).toBool(),
+		.myNumber = Mod::Storage::ConfigBool(kMyNumberKey, false),
+		.otherNumbers = Mod::Storage::ConfigBool(
+			kOtherNumbersKey,
+			false),
+		.sharedContacts = Mod::Storage::ConfigBool(
+			kSharedContactsKey,
+			false),
 	};
 }
 
 void SaveSelection(Logic::Selection selection) {
-	QDir().mkpath(cWorkingDir() + u"tdata"_q);
-	auto settings = QSettings(SettingsPath(), QSettings::IniFormat);
-	settings.setValue(u"my_number"_q, selection.myNumber);
-	settings.setValue(u"other_numbers"_q, selection.otherNumbers);
-	settings.setValue(u"shared_contacts"_q, selection.sharedContacts);
-	settings.sync();
+	Mod::Storage::ConfigSet(kMyNumberKey, selection.myNumber);
+	Mod::Storage::ConfigSet(kOtherNumbersKey, selection.otherNumbers);
+	Mod::Storage::ConfigSet(kSharedContactsKey, selection.sharedContacts);
 }
 
 [[nodiscard]] rpl::variable<Logic::Selection> &SelectionVariable() {

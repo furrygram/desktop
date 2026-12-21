@@ -8,6 +8,7 @@ It is kept outside the official Telegram source tree.
 #include "mod/msghistory/mod_msg_history_icons.h"
 #include "mod/msghistory/history_section.h"
 #include "mod/msghistory/mod_msg_history_store.h"
+#include "mod/storage/mod_storage_qt.h"
 
 #include "base/unixtime.h"
 #include "data/data_changes.h"
@@ -40,12 +41,15 @@ It is kept outside the official Telegram source tree.
 #include <QtCore/QFile>
 #include <QtCore/QFileInfo>
 #include <QtCore/QSettings>
+#include <QtCore/QTimer>
 #include <QtGui/QImage>
 #include <QtGui/QPainter>
 #include <QtGui/QPainterPath>
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
+#include <memory>
 #include <unordered_set>
 
 namespace Mod::MessageHistory {
@@ -66,8 +70,83 @@ namespace {
 	return PeerId(PeerIdHelper{ raw });
 }
 
-[[nodiscard]] QString SettingsPath() {
+[[nodiscard]] QString LegacySettingsPath() {
 	return cWorkingDir() + u"tdata/vibegram_msghistory.ini"_q;
+}
+
+constexpr auto kSaveDeletedKey = "message_history.save_deleted";
+constexpr auto kSaveEditsKey = "message_history.save_edits";
+constexpr auto kSaveForBotsKey = "message_history.save_for_bots";
+constexpr auto kReplaceMarksKey = "message_history.replace_marks_with_icons";
+constexpr auto kTranslucentKey = "message_history.translucent_deleted";
+constexpr auto kDeletedMarkKey = "message_history.deleted_mark";
+constexpr auto kEditedMarkKey = "message_history.edited_mark";
+
+void MigrateLegacySettings() {
+	const auto path = LegacySettingsPath();
+	if (!QFileInfo::exists(path)) {
+		return;
+	}
+	auto settings = QSettings(path, QSettings::IniFormat);
+	settings.beginGroup(u"MessageHistory"_q);
+	auto ok = true;
+	const auto migrateBool = [&](
+			const char *key,
+			const char *legacyKey,
+			const QVariant &fallback) {
+		if (!Mod::Storage::ConfigContains(QString::fromLatin1(key))) {
+			ok = Mod::Storage::ConfigSet(
+				QString::fromLatin1(key),
+				settings.value(
+					QString::fromLatin1(legacyKey),
+					fallback).toBool()) && ok;
+		}
+	};
+	const auto migrateString = [&](
+			const char *key,
+			const char *legacyKey,
+			const QString &fallback) {
+		if (!Mod::Storage::ConfigContains(QString::fromLatin1(key))) {
+			ok = Mod::Storage::ConfigSet(
+				QString::fromLatin1(key),
+				settings.value(
+					QString::fromLatin1(legacyKey),
+					fallback).toString()) && ok;
+		}
+	};
+	const auto defaults = Settings();
+	migrateBool(
+		"message_history.save_deleted",
+		"saveDeleted",
+		defaults.saveDeleted);
+	migrateBool(
+		"message_history.save_edits",
+		"saveEdits",
+		defaults.saveEdits);
+	migrateBool(
+		"message_history.save_for_bots",
+		"saveForBots",
+		defaults.saveForBots);
+	migrateBool(
+		"message_history.replace_marks_with_icons",
+		"replaceMarksWithIcons",
+		defaults.replaceMarksWithIcons);
+	migrateBool(
+		"message_history.translucent_deleted",
+		"translucentDeleted",
+		defaults.translucentDeleted);
+	migrateString(
+		"message_history.deleted_mark",
+		"deletedMark",
+		defaults.deletedMark);
+	migrateString(
+		"message_history.edited_mark",
+		"editedMark",
+		defaults.editedMark);
+	settings.endGroup();
+	if (ok) {
+		QFile::remove(path);
+	}
 }
 
 struct SettingsState {
@@ -76,48 +155,44 @@ struct SettingsState {
 	}
 
 	static Settings Load() {
+		MigrateLegacySettings();
 		auto result = Settings();
-		auto settings = QSettings(SettingsPath(), QSettings::IniFormat);
-		settings.beginGroup(u"MessageHistory"_q);
-		result.saveDeleted = settings.value(
-			u"saveDeleted"_q,
-			result.saveDeleted).toBool();
-		result.saveEdits = settings.value(
-			u"saveEdits"_q,
-			result.saveEdits).toBool();
-		result.saveForBots = settings.value(
-			u"saveForBots"_q,
-			result.saveForBots).toBool();
-		result.replaceMarksWithIcons = settings.value(
-			u"replaceMarksWithIcons"_q,
-			result.replaceMarksWithIcons).toBool();
-		result.translucentDeleted = settings.value(
-			u"translucentDeleted"_q,
-			result.translucentDeleted).toBool();
-		result.deletedMark = settings.value(
-			u"deletedMark"_q,
-			result.deletedMark).toString();
-		result.editedMark = settings.value(
-			u"editedMark"_q,
-			result.editedMark).toString();
+		result.saveDeleted = Mod::Storage::ConfigBool(
+			kSaveDeletedKey,
+			result.saveDeleted);
+		result.saveEdits = Mod::Storage::ConfigBool(
+			kSaveEditsKey,
+			result.saveEdits);
+		result.saveForBots = Mod::Storage::ConfigBool(
+			kSaveForBotsKey,
+			result.saveForBots);
+		result.replaceMarksWithIcons = Mod::Storage::ConfigBool(
+			kReplaceMarksKey,
+			result.replaceMarksWithIcons);
+		result.translucentDeleted = Mod::Storage::ConfigBool(
+			kTranslucentKey,
+			result.translucentDeleted);
+		result.deletedMark = Mod::Storage::ConfigString(
+			kDeletedMarkKey,
+			result.deletedMark);
+		result.editedMark = Mod::Storage::ConfigString(
+			kEditedMarkKey,
+			result.editedMark);
 		return result;
 	}
 
 	static void Save(const Settings &settings) {
-		QDir().mkpath(cWorkingDir() + u"tdata"_q);
-		auto out = QSettings(SettingsPath(), QSettings::IniFormat);
-		out.beginGroup(u"MessageHistory"_q);
-		out.setValue(u"saveDeleted"_q, settings.saveDeleted);
-		out.setValue(u"saveEdits"_q, settings.saveEdits);
-		out.setValue(u"saveForBots"_q, settings.saveForBots);
-		out.setValue(
-			u"replaceMarksWithIcons"_q,
+		Mod::Storage::ConfigSet(kSaveDeletedKey, settings.saveDeleted);
+		Mod::Storage::ConfigSet(kSaveEditsKey, settings.saveEdits);
+		Mod::Storage::ConfigSet(kSaveForBotsKey, settings.saveForBots);
+		Mod::Storage::ConfigSet(
+			kReplaceMarksKey,
 			settings.replaceMarksWithIcons);
-		out.setValue(u"translucentDeleted"_q, settings.translucentDeleted);
-		out.setValue(u"deletedMark"_q, settings.deletedMark);
-		out.setValue(u"editedMark"_q, settings.editedMark);
-		out.endGroup();
-		out.sync();
+		Mod::Storage::ConfigSet(
+			kTranslucentKey,
+			settings.translucentDeleted);
+		Mod::Storage::ConfigSet(kDeletedMarkKey, settings.deletedMark);
+		Mod::Storage::ConfigSet(kEditedMarkKey, settings.editedMark);
 	}
 
 	void Update(Fn<void(Settings &)> change) {
@@ -337,6 +412,37 @@ void FillMedia(not_null<const HistoryItem*> item, Logic::MediaInfo &info) {
 	}
 }
 
+void WatchPendingMedia(const QString &relative, std::uint64_t expectedSize) {
+	const auto pending = Store::PendingMediaDirectory() + u'/' + relative;
+	auto lastSize = std::make_shared<qint64>(-1);
+	auto attempts = std::make_shared<int>(0);
+	auto tick = std::make_shared<std::function<void()>>();
+	*tick = [=] {
+		const auto info = QFileInfo(pending);
+		if (info.exists() && info.isFile()) {
+			const auto size = info.size();
+			auto ready = false;
+			if (expectedSize > 0) {
+				ready = (std::uint64_t(std::max<qint64>(size, 0))
+					== expectedSize);
+			} else if (size > 0) {
+				if (size == *lastSize) {
+					ready = true;
+				} else {
+					*lastSize = size;
+				}
+			}
+			if (ready && Store::ImportPendingMedia(relative, expectedSize)) {
+				return;
+			}
+		}
+		if (++(*attempts) < 240) {
+			QTimer::singleShot(500, [tick] { (*tick)(); });
+		}
+	};
+	QTimer::singleShot(500, [tick] { (*tick)(); });
+}
+
 void CaptureMediaFile(
 		not_null<const HistoryItem*> item,
 		Logic::Record &record) {
@@ -391,25 +497,31 @@ void CaptureMediaFile(
 		+ u'.'
 		+ extension;
 	const auto relative = directory + u'/' + name;
-	const auto fullDirectory = cWorkingDir() + u"tdata/"_q + directory;
-	const auto destination = cWorkingDir() + u"tdata/"_q + relative;
-	QDir().mkpath(fullDirectory);
-	if (!sourcePath.isEmpty()
-		&& QFileInfo::exists(sourcePath)
-		&& (QFileInfo::exists(destination)
-			|| QFile::copy(sourcePath, destination))) {
-		record.media.storage = Logic::MediaStorage::Stored;
-		record.media.relativePath = ToU16(relative);
-		return;
+	if (!sourcePath.isEmpty() && QFileInfo::exists(sourcePath)) {
+		auto source = QFile(sourcePath);
+		if (source.open(QIODevice::ReadOnly)) {
+			const auto bytes = source.readAll();
+			source.close();
+			if (!bytes.isEmpty() && Store::PutMedia(relative, bytes)) {
+				record.media.storage = Logic::MediaStorage::Stored;
+				record.media.relativePath = ToU16(relative);
+				return;
+			}
+		}
 	}
 	if (downloadable) {
+		const auto destination = Store::PendingMediaDirectory()
+			+ u'/' + relative;
+		QDir().mkpath(QFileInfo(destination).absolutePath());
 		record.media.storage = Logic::MediaStorage::Pending;
 		record.media.relativePath = ToU16(relative);
+		const auto expectedSize = record.media.size;
 		downloadable->save(
 			item->fullId(),
 			destination,
 			LoadFromCloudOrLocal,
 			true);
+		WatchPendingMedia(relative, expectedSize);
 	}
 }
 
@@ -817,12 +929,6 @@ void ClearDeletedForPeer(not_null<PeerData*> peer, MsgId topicId) {
 		topicId.bare);
 	auto toDestroy = std::vector<not_null<HistoryItem*>>();
 	for (const auto &record : records) {
-		if (record.media.storage == Logic::MediaStorage::Stored) {
-			const auto relative = FromU16(record.media.relativePath);
-			if (relative.startsWith(u"vibedata_files/"_q)) {
-				QFile::remove(cWorkingDir() + u"tdata/"_q + relative);
-			}
-		}
 		if (const auto item = session->data().message(
 				peer->id,
 				MsgId(record.msgId))) {

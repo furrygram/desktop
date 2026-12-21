@@ -20,6 +20,10 @@ enum class LookupResult {
 	Found,
 	NotFound,
 	Failed,
+	Blocked,
+	Timeout,
+	AuthError,
+	RateLimited,
 };
 
 void ResolveUserById(

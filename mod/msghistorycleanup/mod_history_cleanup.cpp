@@ -21,19 +21,12 @@ storage, builds a deletion plan and asks the storage API to apply it.
 #include "ui/text/format_values.h"
 #include "window/window_session_controller.h"
 
-#include <QtCore/QDir>
-#include <QtCore/QDirIterator>
 #include <QtCore/QFileInfo>
 
 #include "styles/style_settings.h"
 
 namespace Mod::MessageHistoryCleanup {
 namespace {
-
-[[nodiscard]] std::u16string ToU16(const QString &value) {
-	const auto data = reinterpret_cast<const char16_t*>(value.utf16());
-	return std::u16string(data, std::size_t(value.size()));
-}
 
 [[nodiscard]] QString FromU16(const std::u16string &value) {
 	return QString(
@@ -63,23 +56,7 @@ ScanResult ScanStorage() {
 	result.databaseFileBytes = databaseInfo.exists()
 		? std::uint64_t(std::max<qint64>(databaseInfo.size(), 0))
 		: 0;
-
-	const auto root = QDir(
-		MessageHistory::Store::MediaDirectory()).absolutePath();
-	auto iterator = QDirIterator(
-		root,
-		QDir::Files | QDir::Hidden | QDir::NoSymLinks,
-		QDirIterator::Subdirectories);
-	const auto relativeRoot = QDir(root);
-	while (iterator.hasNext()) {
-		iterator.next();
-		const auto info = iterator.fileInfo();
-		const auto relative = u"vibedata_files/"_q
-			+ relativeRoot.relativeFilePath(info.absoluteFilePath());
-		result.fileSizes.emplace(
-			ToU16(relative),
-			std::uint64_t(std::max<qint64>(info.size(), 0)));
-	}
+	result.fileSizes = MessageHistory::Store::MediaFileSizes();
 
 	result.usage = Logic::BuildUsage(
 		database.deleted(),
@@ -177,13 +154,13 @@ DeletionResult ExecuteDeletion(
 	for (const auto &record : plan.removeRevisions) {
 		MessageHistory::Store::RemoveRevision(record);
 	}
-	MessageHistory::Store::Compact();
 
 	for (const auto &path : plan.removeFiles) {
 		if (MessageHistory::Store::RemoveFile(FromU16(path))) {
 			++result.removedFiles;
 		}
 	}
+	MessageHistory::Store::Compact();
 
 	MessageHistory::ReloadCaches();
 	for (const auto &item : toDestroy) {

@@ -240,6 +240,16 @@ enum class String {
 	CleanupNoText,
 	CleanupCategoryEmpty,
 
+	AuthStatusTitle,
+	AuthStatusActive,
+	AuthStatusInactive,
+	AuthStatusAuthorizing,
+	AuthStatusBlocked,
+	IdLookupBlocked,
+	IdLookupTimeout,
+	IdLookupAuthError,
+	IdLookupRateLimited,
+
 	Count,
 };
 

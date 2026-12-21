@@ -33,6 +33,11 @@ void CopyId(
 	show->showToast(Localization::Tr(String::IdCopiedToast));
 }
 
+void CopyIdSilent(std::uint64_t id) {
+	TextUtilities::SetClipboardText(TextForMimeData::Simple(
+		QString::number(static_cast<qulonglong>(id))));
+}
+
 void ShowOwnerProfile(
 		Main::Session *session,
 		const std::shared_ptr<ChatHelpers::Show> &show,
@@ -76,7 +81,7 @@ void AddMenuActions(
 						if (result == UserLookup::LookupResult::Found && user) {
 							ShowOwnerProfile(strongNow, show, user);
 						} else {
-							CopyId(show, ownerId);
+							CopyIdSilent(ownerId);
 						}
 					});
 			},

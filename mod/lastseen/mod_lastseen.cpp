@@ -5,6 +5,7 @@ It is kept outside the official Telegram source tree.
 #include "mod/lastseen/mod_lastseen.h"
 
 #include "mod/lastseen/mod_lastseen_logic.h"
+#include "mod/storage/mod_storage_qt.h"
 
 #include "base/unixtime.h"
 #include "core/application.h"
@@ -21,6 +22,7 @@ It is kept outside the official Telegram source tree.
 #include <QtCore/QDateTime>
 #include <QtCore/QDir>
 #include <QtCore/QFile>
+#include <QtCore/QFileInfo>
 #include <QtCore/QLocale>
 #include <QtCore/QString>
 
@@ -49,9 +51,7 @@ namespace {
 	return FindTrackerForSession(&user->session());
 }
 
-[[nodiscard]] QString EnabledFilePath() {
-	return cWorkingDir() + u"tdata/vibegram_lastseen_enabled"_q;
-}
+constexpr auto kEnabledKey = "lastseen.enabled";
 
 struct EnabledState {
 	bool loaded = false;
@@ -63,16 +63,32 @@ struct EnabledState {
 	return state;
 }
 
+void MigrateLegacyEnabled() {
+	const auto path = cWorkingDir() + u"tdata/vibegram_lastseen_enabled"_q;
+	if (!QFileInfo::exists(path)) {
+		return;
+	}
+	if (!Mod::Storage::ConfigContains(kEnabledKey)) {
+		auto file = QFile(path);
+		if (file.open(QIODevice::ReadOnly)) {
+			const auto enabled = (file.readAll().trimmed() == "1");
+			file.close();
+			if (!Mod::Storage::ConfigSet(kEnabledKey, enabled)) {
+				return;
+			}
+		}
+	}
+	QFile::remove(path);
+}
+
 void EnsureEnabledLoaded() {
 	auto &state = EnabledStateRef();
 	if (state.loaded) {
 		return;
 	}
 	state.loaded = true;
-	auto file = QFile(EnabledFilePath());
-	if (file.open(QIODevice::ReadOnly)) {
-		state.enabled = (file.readAll().trimmed() == "1");
-	}
+	MigrateLegacyEnabled();
+	state.enabled = Mod::Storage::ConfigBool(kEnabledKey, false);
 }
 
 void RefreshDisplayedStatuses() {
@@ -214,11 +230,7 @@ void SetApproximateLastSeenEnabled(bool enabled) {
 		return;
 	}
 	state.enabled = enabled;
-	QDir().mkpath(cWorkingDir() + u"tdata"_q);
-	auto file = QFile(EnabledFilePath());
-	if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-		file.write(enabled ? "1" : "0");
-	}
+	Mod::Storage::ConfigSet(kEnabledKey, enabled);
 	RefreshDisplayedStatuses();
 }
 

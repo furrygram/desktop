@@ -70,10 +70,24 @@ constants and tests stay here.
   Russian for any `ru`/`ru-*`/`ru_*` language id, English for every other
   language. All user-facing module strings live in
   `localization/mod_localization_strings.cpp`.
-- `msghistory/` - persistent deleted/edited message history. Storage is
-  `tdata/vibedata.db` (append-only binary log with account id in records);
-  captioned media/files are copied or downloaded into `tdata/vibedata_files`.
-  Settings live under VibeGram Settings -> Message History: Save Deleted
+- `storage/` - central SQLite database `tdata/vibegram.db` (`Mod::Storage`):
+  the `config` KV table for all custom module settings, `auth_tokens` for
+  per-account DPAPI-encrypted tokens, and the message-history tables
+  (`deleted_messages`, `message_revisions`, `media_files`). On first start
+  legacy `tdata/vibedata.db`, module INI/flag files, `tdata/auth/*` and
+  `tdata/vibedata_files` are imported and removed. SQLite is linked through
+  the bundled `Libraries/win64/tde2e/sqlite` amalgamation (`mod_sqlite`).
+- `msghistory/` - persistent deleted/edited message history. Storage is the
+  SQLite database `tdata/vibegram.db` (`deleted_messages`, `message_revisions`,
+  and the `media_files` mapping `relative_path -> blob_hash, size`); legacy
+  `tdata/vibedata.db` logs and old in-DB BLOB data are imported and removed.
+  Captioned media/files live as content-addressed files in `deleted_blobs`
+  next to the executable (filename = SHA-256 of the bytes, deduplicated);
+  missing blob files remove their mapping and broken media record/reference
+  from the DB automatically. Pending downloads are staged in
+  `tdata/vibegram_media_pending` and imported before the temporary file is
+  deleted. Settings live in the `config` table under `message_history.*` keys (legacy
+  `vibegram_msghistory.ini` is migrated): Save Deleted
   Messages, Save Edits History, Save in Bot Dialogs, Replace with Icons,
   Deleted Mark / Edited Mark (editable with reset), Translucent Deleted
   Messages. Saving toggles only gate new records; previously saved records
@@ -91,12 +105,13 @@ constants and tests stay here.
   skips duplicate saving. Icons use AyuGram's clipboard, pencil and trash-bin
   PNGs compiled into `mod_msg_history_icons.cpp`; message menu History action
   sits after Copy before Forward/Delete per AyuGram. `mod_msg_history_logic`
-  is pure C++, `mod_msg_history_store` handles `tdata/vibedata.db`,
+  is pure C++, `mod_msg_history_store` handles SQLite persistence and the
+  in-memory UI mirror, `mod_msg_history_storage` holds the SQL queries,
   `history_section` / `history_inner` / `history_item` the section, and
   `mod_msg_history` the Qt/tdesktop adapter.
 - `msghistorycleanup/` - separate cleanup module for saved message history.
   It only reads/plans against `Mod::MessageHistory::Store` and asks that
-  storage to remove selected records/files and compact `tdata/vibedata.db`;
+  storage to remove selected records/files and vacuum `tdata/vibegram.db`;
   file ownership stays in `msghistory/`. The VibeGram Settings -> Message
   History page shows the current usage and opens a Telegram-Android-style
   Storage Usage screen: donut chart with percentages, categories sorted by
@@ -192,8 +207,8 @@ new process have an approximation, and unknown hidden users keep the official
 The feature is controlled by the `Approximate last seen` toggle, the first
 function row in the `Not Sorted` section of VibeGram Settings; the row uses
 the no-icon settings style and has no leading clock icon. It is off by
-default and stored in `tdata/vibegram_lastseen_enabled` inside the working
-directory. The toggle controls only display: status observation and RAM
+default and stored in `tdata/vibegram.db` (`config` key `lastseen.enabled`;
+legacy `tdata/vibegram_lastseen_enabled` is migrated). The toggle controls only display: status observation and RAM
 recording keep running while it is off, so enabling it immediately shows the
 time for already observed hidden users. On enabling/disabling, the module emits
 `OnlineStatus` peer updates for recorded users so open chat headers/profiles
@@ -261,9 +276,8 @@ categories:
 The header row shows the selected count (`Phone numbers  0/3`), the master
 toggle selects all three categories when turned on and clears them when turned
 off, and clicking the row expands/collapses the three checkbox rows. All
-categories are off by default and persisted in
-`tdata/vibegram_phone_spoiler.ini` (QSettings INI) in the working directory.
-Changing the selection updates open reactive widgets immediately.
+categories are off by default and persisted in `tdata/vibegram.db` (`config` keys `phone_spoiler.*`; legacy
+`tdata/vibegram_phone_spoiler.ini` is migrated). Changing the selection updates open reactive widgets immediately.
 
 Official hooks (thin, all delegate to `Mod::PhoneSpoiler`):
 
@@ -315,8 +329,8 @@ messages. The collapsible VibeGram Settings group mirrors the phone toggle:
 The header shows `Usernames  0/2`; the master toggle selects both
 categories when turned on and clears them when turned off; clicking the row
 expands/collapses the two checkbox rows. All categories are off by default and
-persisted in `tdata/vibegram_username_spoiler.ini` (QSettings INI) in the
-working directory. Reactive values refresh open widgets immediately when the
+persisted in `tdata/vibegram.db` (`config` keys `username_spoiler.*`; legacy
+`tdata/vibegram_username_spoiler.ini` is migrated). Reactive values refresh open widgets immediately when the
 selection changes.
 
 Official hooks (thin, all delegate to `Mod::UsernameSpoiler`):
@@ -429,9 +443,10 @@ Bot API); clicking it opens a `SingleChoiceBox`. The separate `Dialog ID` /
 `ID диалога` toggle row in `Streamer Mode` -> `Masking` enables ID masking:
 when on and an ID mode is selected, the ID text is wrapped in
 `EntityType::Spoiler` (first click reveals, next click copies). Settings are
-stored in `tdata/vibegram_profile_id.ini` (`display_mode`, `spoiler`); the old
-`enabled` key is migrated to Telegram API mode, and stale
-`mode`/`telegram_api`/`bot_api` keys are removed on save.
+stored in `tdata/vibegram.db` (`config` keys `profileid.display_mode`,
+`profileid.spoiler`; legacy `tdata/vibegram_profile_id.ini` is migrated with
+the old `enabled` key mapped to Telegram API mode); stale legacy keys are
+removed with the old file on migration.
 
 - `Hidden`: the ID block is empty and collapsed.
 - `Telegram API`: single positive ID everywhere: users, basic groups and
@@ -614,15 +629,34 @@ userpics are not re-fetched between popup openings.
 `userlookup/` is the shared numeric user-ID resolver used by both `idlookup`
 (ID preview) and `packowner` (pack owner menu).
 `Mod::UserLookup::ResolveUserById(session, id, callback)` checks local cache
-(`session.data().userLoaded(UserId)`), then `GET /api/v1/user/{id}` (default
-base `https://vibegram.tsf.sh/api/v1`, override with `VIBEGRAM_API_BASE`), then
-`contacts.ResolveUsername` with a strict peer-ID match. The callback receives
+(`session.data().userLoaded(UserId)`), then `GET /api/v1/user/{id}` (5-second transfer timeout, same as Android; default
+base `https://vibegram.tsf.sh/api/v1`, override with `API_BASE`),
+then `contacts.ResolveUsername` with a strict peer-ID match. Requests carry
+`Authorization: Bearer <token>` and `X-Device-Id`; on 401 the resolver asks
+`Mod::Auth::InvalidateAndAcquire` for a fresh token and retries once. The
+callback receives
 `LookupResult::Found` with `UserData*`, `NotFound` for a missing username,
-`USERNAME_*` error, mismatched peer or missing cached user, or `Failed` for
-network/HTTP/API/other MTP errors. The API `registered` field is currently
+`USERNAME_*` error, mismatched peer or missing cached user, `Blocked` for
+403 `user_blocked`, `Timeout` for an API timeout while authorized,
+`AuthError` when token acquisition fails/times out, `RateLimited` for
+429/`rate_limited`, or `Failed` for network/HTTP/API/other MTP errors. The API `registered` field is currently
 ignored by the client. Pure helpers `ApiUserUrl` / `ResolvedUserMatches` live
 in `userlookup/mod_user_lookup_logic.{h,cpp}` and are tested in
 `tests/test_user_lookup.cpp`.
+
+## Auth module
+
+`auth/` obtains and stores VibeGram API tokens on desktop. `Main::Session`
+calls `Mod::Auth::Start(this)`; the module resolves `@mmbasebot` via MTProto,
+requests the Mini App WebView to obtain `tgWebAppData`, and POSTs
+`{init_data, device_id}` to `POST /api/v1/auth/` (override base with
+`API_BASE`). The opaque token TTL is 7 days with no refresh; retries are
+3 s then 5 s; failed/timed-out waits map to the localized auth error.
+`device_id` is stored in `tdata/vibegram.db` (`config` key
+`auth.device_id`); encrypted token JSON blobs are stored in `auth_tokens`
+keyed by account id (DPAPI on Windows). Legacy `tdata/auth/device_id` and
+`tdata/auth/token_<uid>.bin` are migrated into the database on first use and
+removed. The VibeGram Settings page shows the current auth status text.
 
 ## Sticker/emoji pack owner module
 
@@ -688,7 +722,9 @@ official language resources are modified.
 
 `streamermode/` is a Streamer Mode feature shown on the `Streamer Mode`
 category page. Its toggle `Hide windows from streams` / `Скрывать окна в
-стримах` persists in `tdata/vibegram_streamer_capture`. While enabled:
+стримах` persists in `tdata/vibegram.db` (`config` key
+`streamermode.capture_enabled`; legacy `tdata/vibegram_streamer_capture` is
+migrated). While enabled:
 
 - every visible top-level window of the Telegram process (main and separate
   windows, media viewer windows, mini app windows, dialogs, menus and popups)
