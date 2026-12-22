@@ -2,15 +2,22 @@
 
 #include "mod/linkcleaner/mod_link_cleaner_logic.h"
 #include "mod/storage/mod_storage_qt.h"
+#include "mod/localization/mod_localization.h"
+#include "lang/lang_keys.h"
+#include "ui/toast/toast.h"
+#include <crl/crl_async.h>
 #include "ui/widgets/fields/input_field.h"
 #include "ui/text/text_entity.h"
 #include "ui/text/text_html_tags.h"
 
 #include <QtCore/QMimeData>
+#include <QtCore/QPointer>
 #include <QtCore/QUrl>
 #include <QtGui/QClipboard>
 #include <QtGui/QGuiApplication>
 #include <QtGui/QTextCursor>
+#include <QtGui/QTextDocument>
+#include <memory>
 
 namespace Mod::LinkCleaner {
 namespace {
@@ -18,6 +25,82 @@ namespace {
 bool &Setting() {
 	static auto enabled = Storage::ConfigBool(u"links.clean_tracking"_q, false);
 	return enabled;
+}
+
+void ShowRestoreToast(
+		Ui::InputField *field,
+		int from,
+		int till,
+		const QString &original) {
+	if (from >= till) return;
+	auto selection = field->textCursor();
+	selection.setPosition(from);
+	selection.setPosition(till, QTextCursor::KeepAnchor);
+	const auto expected = selection.selectedText();
+	const auto revision = selection.document()->revision();
+	const auto document = QPointer<QTextDocument>(selection.document());
+	const auto guard = QPointer<Ui::InputField>(field);
+	crl::on_main(field, [=] {
+		if (!guard || !document || !guard->isVisible()
+			|| guard->document().get() != document.data()
+			|| document->revision() != revision) {
+			return;
+		}
+		// Choose the nearest containing chat surface with space above the
+		// composer. Avoid parenting to the field itself (which clips to it).
+		auto parent = guard->parentWidget();
+		while (parent && guard->mapTo(parent, QPoint()).y()
+				< style::ConvertScale(68)) {
+			parent = parent->parentWidget();
+		}
+		if (!parent) return;
+		const auto top = guard->mapTo(parent, QPoint()).y();
+		const auto bottomOffset = parent->height() - top
+			+ style::ConvertScale(6);
+		using WeakToast = base::weak_ptr<Ui::Toast::Instance>;
+		const auto toast = std::make_shared<WeakToast>();
+		const auto russian = Localization::Russian();
+		auto label = TextWithEntities{ russian
+			? u"Ссылка очищена  ·  "_q
+			: u"Link cleaned  ·  "_q };
+		label.append(tr::link(tr::semibold(russian
+			? u"Вернуть оригинал"_q
+			: u"Restore original"_q)));
+		*toast = Ui::Toast::Show(parent, {
+			.text = std::move(label),
+			.filter = [=](const ClickHandlerPtr &, Qt::MouseButton button) {
+				if (button != Qt::LeftButton) return false;
+				if (const auto strong = toast->get()) {
+					strong->hideAnimated();
+				}
+				// Don't replace anything if the draft has been edited,
+				// sent, switched to another chat or otherwise changed.
+				if (!guard || !document || !guard->isVisible()
+					|| guard->document().get() != document.data()
+					|| document->revision() != revision
+					|| till >= document->characterCount()) {
+					return false;
+				}
+				auto cursor = guard->textCursor();
+				cursor.setPosition(from);
+				cursor.setPosition(till, QTextCursor::KeepAnchor);
+				if (cursor.selectedText() != expected) return false;
+				cursor.insertText(original);
+				guard->setTextCursor(cursor);
+				guard->ensureCursorVisible();
+				return false;
+			},
+			.maxlines = 2,
+			.attach = RectPart::Bottom,
+			.addToAttachSide = rpl::single(bottomOffset),
+			.duration = crl::time(5000),
+		});
+		if (const auto strong = toast->get()) {
+			guard->changes() | rpl::on_next([toast] {
+				if (const auto strong = toast->get()) strong->hideAnimated();
+			}, strong->widget()->lifetime());
+		}
+	});
 }
 
 } // namespace
@@ -76,8 +159,11 @@ bool TryPaste(Ui::InputField *field, const QMimeData *data) {
 	if (output == text) return false;
 	const auto offset = original.indexOf(text);
 	auto cursor = field->textCursor();
+	const auto from = cursor.selectionStart();
 	cursor.insertText(original.left(offset) + output + original.mid(offset + text.size()));
+	const auto till = cursor.position();
 	field->ensureCursorVisible();
+	ShowRestoreToast(field, from, till, original);
 	return true;
 }
 

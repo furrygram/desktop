@@ -918,7 +918,10 @@ Optional, disabled by default. In FurryGram settings, enable the tracking link
 toggle to clean pasted single plain-text HTTP(S) URLs. Only known tracking keys
 are removed. Equivalent browser HTML anchors are also supported. Signed/authentication URLs, formatted clipboard content, file
 attachments, typed links and drops retain their original behavior. The original
-clipboard is never changed. Unit tests cover exact query/fragment preservation.
+clipboard is never changed. A short animated message above the composer offers
+restoring the original link; changing or sending the draft dismisses it, and
+restoration validates the unchanged document and exact inserted text. Unit
+tests cover exact query/fragment preservation.
 
 ## Cross-platform parity (desktop / Android)
 
