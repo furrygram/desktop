@@ -304,6 +304,11 @@ void BuildSourceContent(
 	addOption(SourceMode::All, ModeAllTitle());
 	addOption(SourceMode::None, ModeNoneTitle());
 
+	Ui::AddSkip(
+		content,
+		st::defaultVerticalListSkip + st::settingsPrivacySkipTop);
+	Ui::AddDivider(content);
+
 	auto modeValue = RulesValue() | rpl::map([=](const Rules &rules) {
 		return RuleFor(rules, source).mode;
 	});
