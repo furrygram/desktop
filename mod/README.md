@@ -838,7 +838,7 @@ The window icon and the settings logo are independent.
 
 In Settings → FurryGram → Side Menu, drag rows to reorder them or drop
 shortcuts onto a folder. Drag a child between root rows to move it back.
-Double-click a name to edit it. Clearing an alias restores the localized name.
+Drag by the left handle. Right-click to rename. Clearing an alias restores the localized name.
 Deleting a folder promotes its children in order. Reset restores the default
 order, names and visibility. Settings is always visible at the root.
 

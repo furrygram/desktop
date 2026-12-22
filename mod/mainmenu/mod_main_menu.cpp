@@ -18,25 +18,31 @@
 #include <QtCore/QJsonDocument>
 #include <QtCore/QJsonObject>
 #include <QtCore/QSet>
-#include <QtGui/QDropEvent>
-#include <QtWidgets/QHBoxLayout>
-#include <QtWidgets/QPushButton>
-#include <QtWidgets/QTreeWidget>
+#include <QtCore/QPointer>
+#include <QtCore/QTimer>
+#include <QtWidgets/QApplication>
+#include <QtWidgets/QScrollArea>
+#include "ui/controls/button_context_menu.h"
+#include "ui/layers/generic_box.h"
+#include "ui/widgets/fields/input_field.h"
+#include "ui/widgets/popup_menu.h"
+#include "window/window_session_controller.h"
+#include "styles/style_boxes.h"
+#include "styles/style_chat.h"
 
 namespace Mod::MainMenu {
 namespace {
 
 using Localization::String;
 using Localization::Tr;
-using Item = QTreeWidgetItem;
 
 const auto kLayout = u"mainmenu.layout.v1"_q;
 
-struct Row {
+struct MenuRow {
 	QString id;
 	QString name;
 	bool visible = true;
-	std::vector<Row> children;
+	std::vector<MenuRow> children;
 };
 
 QString Clean(QString name) {
@@ -59,15 +65,15 @@ auto Defaults() {
 	};
 }
 
-std::vector<Row> Load(bool reset = false) {
+std::vector<MenuRow> Load(bool reset = false) {
 	const auto data = reset ? QString() : Storage::ConfigString(kLayout);
 	const auto defaults = Defaults();
 	auto remaining = QSet<QString>();
 	for (const auto &[id, title] : defaults) {
 		remaining.insert(id);
 	}
-	auto rows = std::vector<Row>();
-	const auto button = [&](QJsonObject obj, std::vector<Row> &to) {
+	auto rows = std::vector<MenuRow>();
+	const auto button = [&](QJsonObject obj, std::vector<MenuRow> &to) {
 		const auto id = obj.value(u"id"_q).toString();
 		if ((id == kSettings && &to != &rows) || !remaining.remove(id)) {
 			return;
@@ -85,7 +91,7 @@ std::vector<Row> Load(bool reset = false) {
 			button(obj, rows);
 			continue;
 		}
-		auto folder = Row{ {}, Clean(obj.value(u"name"_q).toString()) };
+		auto folder = MenuRow{ {}, Clean(obj.value(u"name"_q).toString()) };
 		if (folder.name.isEmpty()) {
 			folder.name = Tr(String::MainMenuFolder);
 		}
@@ -104,189 +110,335 @@ std::vector<Row> Load(bool reset = false) {
 	return rows;
 }
 
-QString Id(Item *item) {
-	return item->data(0, Qt::UserRole).toString();
-}
-
-QJsonArray Serialize(Item *parent) {
+QJsonArray Serialize(const std::vector<MenuRow> &rows) {
 	auto result = QJsonArray();
-	for (auto i = 0; i < parent->childCount(); ++i) {
-		const auto item = parent->child(i);
-		const auto id = Id(item);
+	for (const auto &row : rows) {
 		auto obj = QJsonObject();
-		if (id.isEmpty()) {
-			obj.insert(u"items"_q, Serialize(item));
+		if (row.id.isEmpty()) {
+			obj.insert(u"items"_q, Serialize(row.children));
 		} else {
-			obj.insert(u"id"_q, id);
-			obj.insert(u"visible"_q, id == kSettings
-				|| item->checkState(0) == Qt::Checked);
+			obj.insert(u"id"_q, row.id);
+			obj.insert(u"visible"_q, row.visible);
 		}
-		if (id.isEmpty() || item->text(0) != item->toolTip(0)) {
-			obj.insert(u"name"_q, item->text(0));
+		if (!row.name.isEmpty()) {
+			obj.insert(u"name"_q, row.name);
 		}
 		result.append(obj);
 	}
 	return result;
 }
 
-class Tree final : public QTreeWidget {
+struct Position {
+	int parent = -1;
+	int index = 0;
+};
+
+auto &List(std::vector<MenuRow> &rows, int parent) {
+	return (parent < 0) ? rows : rows[parent].children;
+}
+
+// The destination is an insertion point before removing the source.
+void Move(std::vector<MenuRow> &rows, Position from, Position to) {
+	auto &source = List(rows, from.parent);
+	auto &row = source[from.index];
+	if (to.parent >= 0 && (row.id.isEmpty() || row.id == kSettings)) {
+		return;
+	}
+	if (from.parent == to.parent && from.index < to.index) {
+		--to.index;
+	}
+	if (from.parent < 0 && from.index < to.parent) {
+		--to.parent;
+	}
+	auto moved = std::move(row);
+	source.erase(source.begin() + from.index);
+	auto &dest = List(rows, to.parent);
+	dest.insert(dest.begin() + to.index, std::move(moved));
+}
+
+class Handle final : public Ui::RpWidget {
 public:
-	explicit Tree(QWidget *parent) : QTreeWidget(parent) {
-		setHeaderHidden(true);
-		setExpandsOnDoubleClick(false);
-		setDragDropMode(InternalMove);
-		setDefaultDropAction(Qt::MoveAction);
-		setEditTriggers(DoubleClicked | EditKeyPressed);
-		setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-		setAutoExpandDelay(450);
+	Handle(QWidget *parent, Fn<void(QPoint, bool)> drag)
+	: RpWidget(parent)
+	, _drag(std::move(drag)) {
+		setCursor(Qt::OpenHandCursor);
+	}
+
+private:
+	void paintEvent(QPaintEvent *) override {
+		auto p = QPainter(this);
+		const auto step = std::max(3, height() / 9);
+		const auto half = 2 * step;
+		const auto center = rect().center();
+		p.setRenderHint(QPainter::Antialiasing);
+		p.setPen(QPen(st::windowSubTextFg->c, step * 0.45,
+			Qt::SolidLine, Qt::RoundCap));
+		for (const auto offset : { -step, 0, step }) {
+			const auto y = center.y() + offset;
+			p.drawLine(center.x() - half, y, center.x() + half, y);
+		}
+	}
+
+	void mousePressEvent(QMouseEvent *e) override {
+		if (e->button() == Qt::LeftButton) {
+			_start = e->globalPosition().toPoint();
+			setCursor(Qt::ClosedHandCursor);
+		}
+	}
+
+	void mouseMoveEvent(QMouseEvent *e) override {
+		const auto point = e->globalPosition().toPoint();
+		if (_start && (_active || (point - *_start).manhattanLength()
+				>= QApplication::startDragDistance())) {
+			_active = true;
+			_drag(point, false);
+		}
+	}
+
+	void mouseReleaseEvent(QMouseEvent *e) override {
+		if (e->button() == Qt::LeftButton) {
+			_start.reset();
+			setCursor(Qt::OpenHandCursor);
+			if (std::exchange(_active, false)) {
+				_drag(e->globalPosition().toPoint(), true);
+			}
+		}
+	}
+
+	Fn<void(QPoint, bool)> _drag;
+	std::optional<QPoint> _start;
+	bool _active = false;
+};
+
+class Editor final : public Ui::VerticalLayout {
+public:
+	Editor(QWidget *parent, not_null<Window::SessionController*> controller)
+	: VerticalLayout(parent)
+	, _controller(controller) {
 		for (const auto &[id, title] : Defaults()) {
 			_labels.insert(id, title);
 		}
-		populate(false);
-		connect(this, &QTreeWidget::itemChanged, this, [=](Item *item) {
-			const auto text = Clean(item->text(0));
-			{
-				const auto blocker = QSignalBlocker(this);
-				item->setText(0, text.isEmpty() ? item->toolTip(0) : text);
-			}
-			save();
-		});
-	}
-
-	void populate(bool reset) {
-		const auto blocker = QSignalBlocker(this);
-		clear();
-		for (const auto &row : Load(reset)) {
-			add(invisibleRootItem(), row);
-		}
-		expandAll();
-		if (reset) {
-			save();
-		}
-	}
-
-	void createFolder() {
-		const auto folder = add(invisibleRootItem(), {
-			{}, Tr(String::MainMenuFolder) });
-		setCurrentItem(folder);
-		save();
-		editItem(folder);
-	}
-
-	void removeFolder() {
-		const auto folder = currentItem();
-		if (folder && Id(folder).isEmpty()) {
-			const auto index = indexOfTopLevelItem(folder);
-			const auto children = folder->takeChildren();
-			delete takeTopLevelItem(index);
-			insertTopLevelItems(index, children);
-			save();
-		}
-	}
-
-protected:
-	void dropEvent(QDropEvent *event) override {
-		const auto target = itemAt(event->position().toPoint());
-		const auto source = currentItem();
-		const auto parent = !target ? nullptr
-			: (dropIndicatorPosition() == OnItem) ? target
-			: target->parent();
-		if (event->source() != this || !source || (parent
-			&& (!Id(parent).isEmpty() || Id(source).isEmpty()
-				|| Id(source) == kSettings))) {
-			event->ignore();
-			return;
-		}
-		QTreeWidget::dropEvent(event);
-		if (event->isAccepted()) {
-			if (parent) {
-				parent->setExpanded(true);
-			}
-			save();
-		}
+		_marker = Ui::CreateChild<Ui::RpWidget>(this);
+		_marker->setAttribute(Qt::WA_TransparentForMouseEvents);
+		_marker->paintRequest() | rpl::on_next([=] {
+			auto p = QPainter(_marker);
+			p.setOpacity(_marker->height() > 2 ? 0.18 : 1.);
+			p.fillRect(_marker->rect(), st::windowActiveTextFg->c);
+		}, _marker->lifetime());
+		_marker->hide();
+		rebuild();
 	}
 
 private:
-	Item *add(Item *parent, const Row &row) {
-		const auto blocker = QSignalBlocker(this);
-		const auto item = new Item(parent);
-		const auto folder = row.id.isEmpty();
-		const auto label = folder ? Tr(String::MainMenuFolder) : _labels[row.id];
-		item->setData(0, Qt::UserRole, row.id);
-		item->setToolTip(0, label);
-		item->setText(0, row.name.isEmpty() ? label : row.name);
-		item->setFlags((item->flags() | Qt::ItemIsEditable)
-			.setFlag(Qt::ItemIsDropEnabled, folder));
-		if (folder) {
-			auto font = item->font(0);
-			font.setBold(true);
-			item->setFont(0, font);
-			item->setChildIndicatorPolicy(Item::ShowIndicator);
-			for (const auto &child : row.children) {
-				add(item, child);
-			}
-		} else if (row.id != kSettings) {
-			item->setCheckState(0, row.visible ? Qt::Checked : Qt::Unchecked);
-			item->setHidden(row.id == kCapture && !StreamerMode::Supported());
-		}
-		return item;
+	struct Entry {
+		Position position;
+		Ui::SettingsButton *button;
+	};
+
+	MenuRow &at(Position pos) {
+		return List(_rows, pos.parent)[pos.index];
 	}
 
-	void save() {
-		const auto json = QJsonDocument(Serialize(invisibleRootItem()));
+	QString label(const MenuRow &row) const {
+		return row.name.isEmpty() ? _labels.value(row.id) : row.name;
+	}
+
+	void save(bool refresh = true) {
+		const auto json = QJsonDocument(Serialize(_rows));
 		if (!Storage::ConfigSet(kLayout, QString::fromUtf8(
 				json.toJson(QJsonDocument::Compact)))) {
-			LOG(("Failed to save sidebar layout."));
-			setHeaderLabel(Tr(String::MainMenuFailed));
-			setHeaderHidden(false);
-		} else {
-			setHeaderHidden(true);
+			_controller->showToast(Tr(String::MainMenuFailed));
+			_rows = Load();
+			refresh = true;
+		}
+		if (refresh) {
+			QTimer::singleShot(0, this, [=] { rebuild(); });
 		}
 	}
 
-	QMap<QString, QString> _labels;
-};
+	void edit(std::optional<Position> pos) {
+		const auto initial = pos ? label(at(*pos)) : QString();
+		const auto title = pos
+			? tr::lng_settings_rename_device(tr::now)
+			: Tr(String::MainMenuFolder);
+		const auto folder = pos && at(*pos).id.isEmpty();
+		const auto weak = QPointer<Editor>(this);
+		_controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+			box->setTitle(title);
+			const auto field = box->addRow(object_ptr<Ui::InputField>(
+				box, st::customBadgeField, rpl::single(title), initial),
+				st::boxRowPadding);
+			field->setMaxLength(40);
+			box->addSkip(st::boxRowPadding.bottom());
+			const auto submit = [=] {
+				if (!weak) {
+					return;
+				}
+				const auto name = Clean(field->getLastText());
+				if ((!pos || folder) && name.isEmpty()) {
+					field->showError();
+					return;
+				}
+				if (pos) {
+					auto &row = at(*pos);
+					row.name = (name == _labels.value(row.id)) ? QString() : name;
+				} else {
+					_rows.insert(_rows.begin(), MenuRow{ {}, name });
+				}
+				save();
+				box->closeBox();
+			};
+			box->addButton(tr::lng_settings_save(), submit);
+			field->submits() | rpl::on_next([=] { submit(); }, box->lifetime());
+			if (folder) {
+				box->addButton(rpl::single(Tr(String::MainMenuDelete)), [=] {
+					if (weak) {
+						auto children = std::move(at(*pos).children);
+						const auto it = _rows.erase(_rows.begin() + pos->index);
+						_rows.insert(it, children.begin(), children.end());
+						save();
+					}
+					box->closeBox();
+				});
+			}
+			box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
+			box->setFocusCallback([=] {
+				field->setFocus();
+				field->selectAll();
+			});
+		}));
+	}
 
-class Editor final : public Ui::RpWidget {
-public:
-	explicit Editor(QWidget *parent) : RpWidget(parent) {
-		const auto tree = new Tree(this);
-		const auto actions = new QWidget(this);
-		const auto layout = new QHBoxLayout(actions);
-		layout->setContentsMargins(0, 0, 0, 0);
-		const auto button = [&](String label, auto method) {
-			const auto result = new QPushButton(Tr(label), actions);
-			layout->addWidget(result);
-			connect(result, &QPushButton::clicked, tree, method);
-			return result;
-		};
-		button(String::MainMenuFolder, &Tree::createFolder);
-		const auto remove = button(String::MainMenuDelete, &Tree::removeFolder);
-		button(String::MainMenuReset, [=] { tree->populate(true); });
-		remove->setEnabled(false);
-		connect(tree, &Tree::currentItemChanged, this, [=](Item *current) {
-			remove->setEnabled(current && Id(current).isEmpty());
+	void drag(Position from, QPoint global, bool finish) {
+		const auto point = mapFromGlobal(global);
+		const auto canNest = !at(from).id.isEmpty() && at(from).id != kSettings;
+		auto to = Position{ -1, int(_rows.size()) };
+		auto y = _entries.back().button->geometry().bottom();
+		auto h = 2;
+		for (const auto &entry : _entries) {
+			const auto rect = entry.button->geometry();
+			const auto pos = entry.position;
+			if (point.y() > rect.bottom()) {
+				continue;
+			}
+			const auto &row = at(pos);
+			const auto dy = point.y() - rect.top();
+			if (canNest && row.id.isEmpty() && dy >= rect.height() / 4
+				&& dy < rect.height() * 3 / 4) {
+				to = { pos.index, int(row.children.size()) };
+				y = rect.top();
+				h = rect.height();
+			} else if (pos.parent >= 0 && (!canNest
+					|| point.x() < st::settingsButton.iconLeft)) {
+				to = { -1, pos.parent + 1 };
+				y = rect.bottom();
+				for (const auto &other : _entries) {
+					if (other.position.parent == pos.parent) {
+						y = other.button->geometry().bottom();
+					}
+				}
+			} else {
+				const auto after = dy >= rect.height() / 2;
+				to = { pos.parent, pos.index + int(after) };
+				y = after ? rect.bottom() : rect.top();
+				if (after && row.id.isEmpty() && !row.children.empty()) {
+					if (canNest) {
+						to = { pos.index, 0 };
+					} else {
+						for (const auto &other : _entries) {
+							if (other.position.parent == pos.index) {
+								y = other.button->geometry().bottom();
+							}
+						}
+					}
+				}
+			}
+			break;
+		}
+		if (finish) {
+			_marker->hide();
+			if (point.x() >= 0 && point.x() < width()) {
+				Move(_rows, from, to);
+				save();
+			}
+		} else {
+			const auto left = (to.parent < 0) ? 0 : st::settingsButton.iconLeft;
+			_marker->setGeometry(left, y, width() - left, h);
+			_marker->raise();
+			_marker->show();
+			for (auto p = parentWidget(); p; p = p->parentWidget()) {
+				if (const auto scroll = qobject_cast<QScrollArea*>(p)) {
+					scroll->ensureWidgetVisible(_marker, 0, 40);
+					break;
+				}
+			}
+		}
+	}
+
+	void append(Position pos) {
+		const auto &row = at(pos);
+		if (row.id == kCapture && !StreamerMode::Supported()) {
+			return;
+		}
+		const auto folder = row.id.isEmpty();
+		const auto indent = (pos.parent < 0) ? 0 : st::settingsButton.iconLeft;
+		const auto button = add(object_ptr<Ui::SettingsButton>(
+			this, rpl::single(label(row)), st::settingsButton));
+		_entries.push_back({ pos, button });
+		auto padding = st::settingsButton.padding;
+		padding.setLeft(padding.left() + indent);
+		button->setPaddingOverride(padding);
+		const auto handle = Ui::CreateChild<Handle>(button, [=](QPoint p, bool done) {
+			drag(pos, p, done);
 		});
-		const auto colors = QStringLiteral(
-			"QTreeWidget, QPushButton { background: %1; color: %2; border: 0; }"
-			"QTreeWidget::item { padding: 6px; }"
-			"QTreeWidget::item:selected, QPushButton:hover { background: %3; color: %2; }"
-			"QPushButton { padding: 7px 2px; }"
-			"QPushButton:disabled { color: %4; }");
-		setStyleSheet(colors.arg(st::windowBg->c.name(), st::windowFg->c.name(),
-			st::windowBgOver->c.name(), st::windowSubTextFg->c.name()));
-		sizeValue() | rpl::on_next([=](QSize size) {
-			const auto w = size.width();
-			const auto h = actions->sizeHint().height();
-			actions->setGeometry(0, 0, w, h);
-			tree->setGeometry(0, h, w, height() - h);
-		}, lifetime());
+		handle->show();
+		button->heightValue() | rpl::on_next([=](int h) {
+			handle->setGeometry(indent, 0, st::settingsButton.padding.left(), h);
+		}, handle->lifetime());
+		if (folder || row.id == kSettings) {
+			button->setClickedCallback([=] { edit(pos); });
+		} else {
+			button->toggleOn(rpl::single(row.visible))->toggledChanges(
+			) | rpl::on_next([=](bool enabled) {
+				at(pos).visible = enabled;
+				save(false);
+			}, button->lifetime());
+		}
+		if (folder) {
+			button->setColorOverride(st::windowActiveTextFg->c);
+		}
+		Ui::SetupButtonContextMenu(button, &st::popupMenuWithIcons, [=](
+				not_null<Ui::PopupMenu*> menu) {
+			menu->addAction(tr::lng_settings_rename_device(tr::now),
+				[=] { edit(pos); }, &st::menuIconEdit);
+		});
 	}
 
-private:
-	int resizeGetHeight(int newWidth) override {
-		return 23 * fontMetrics().height();
+	void rebuild() {
+		_entries.clear();
+		clear();
+		Settings::AddButtonWithIcon(this, rpl::single(Tr(String::MainMenuFolder)),
+			st::settingsButton, { &st::menuIconAddToFolder }
+		)->setClickedCallback([=] { edit(std::nullopt); });
+		for (auto i = 0; i < int(_rows.size()); ++i) {
+			append({ -1, i });
+			for (auto j = 0; j < int(_rows[i].children.size()); ++j) {
+				append({ i, j });
+			}
+		}
+		Settings::AddButtonWithIcon(this, rpl::single(Tr(String::MainMenuReset)),
+			st::settingsButton, { &st::menuIconRestore }
+		)->setClickedCallback([=] {
+			_rows = Load(true);
+			save();
+		});
 	}
+
+	not_null<Window::SessionController*> _controller;
+	std::vector<MenuRow> _rows = Load();
+	QMap<QString, QString> _labels;
+	std::vector<Entry> _entries;
+	Ui::RpWidget *_marker = nullptr;
 };
 
 auto Wrap(not_null<Ui::VerticalLayout*> parent) {
@@ -297,7 +449,7 @@ auto Wrap(not_null<Ui::VerticalLayout*> parent) {
 } // namespace
 
 Layout::Layout(not_null<Ui::VerticalLayout*> menu) : _menu(menu) {
-	const auto add = [&](Ui::VerticalLayout *parent, const Row &row) {
+	const auto add = [&](Ui::VerticalLayout *parent, const MenuRow &row) {
 		if (!row.name.isEmpty()) {
 			_titles.insert(row.id, row.name);
 		}
@@ -343,6 +495,9 @@ not_null<Ui::VerticalLayout*> Layout::container(const char16_t *item) const {
 rpl::producer<QString> Layout::title(
 		const char16_t *item,
 		rpl::producer<QString> fallback) const {
+	if (!item) {
+		return std::move(fallback);
+	}
 	const auto name = _titles.value(QString::fromUtf16(item));
 	if (!name.isEmpty()) {
 		return rpl::single(name);
@@ -356,8 +511,8 @@ void AddSettings(Settings::Builder::SectionBuilder &builder) {
 	builder.addSkip();
 	builder.addSubsectionTitle(rpl::single(Tr(String::MainMenuVisible)));
 	builder.addControl({
-		.factory = [](not_null<Ui::VerticalLayout*> parent) {
-			return object_ptr<Editor>(parent);
+		.factory = [controller = builder.controller()](not_null<Ui::VerticalLayout*> parent) {
+			return object_ptr<Editor>(parent, controller);
 		},
 		.id = u"vibegram/mainmenu/layout"_q,
 		.title = rpl::single(Tr(String::CategoryMainMenu)),
