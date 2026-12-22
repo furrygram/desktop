@@ -111,9 +111,13 @@ constants and tests stay here.
   `history_section` / `history_inner` / `history_item` the section, and
   `mod_msg_history` the Qt/tdesktop adapter.
 - `msghistorycleanup/` - separate cleanup module for saved message history.
-  It only reads/plans against `Mod::MessageHistory::Store` and asks that
-  storage to remove selected records/files and vacuum `tdata/vibegram.db`;
-  file ownership stays in `msghistory/`. The VibeGram Settings -> Message
+  It only reads/plans against `Mod::MessageHistory::Store`; the store
+  applies batches of up to 32 operations in atomic SQLite transactions,
+  yielding between batches on the GUI event loop. There is no synchronous
+  VACUUM: freed database pages are reusable and excluded from occupied
+  history storage. Media references are checked against both history tables
+  again at deletion time, and shared blobs are preserved until their last
+  mapping is removed. File ownership stays in `msghistory/`. The VibeGram Settings -> Message
   History page shows the current usage and opens a Telegram-Android-style
   Storage Usage screen: donut chart with percentages, categories sorted by
   size with colored checkboxes (Photos, Videos, Video messages, Voice
@@ -123,7 +127,9 @@ constants and tests stay here.
   for confirmation and removes only selected records and unreferenced
   files; `mod_history_cleanup_logic` is pure C++, the adapter
   handles scanning/execution and `mod_history_cleanup_section.cpp` renders
-  the section. Test: `mod_historycleanup`.
+  the section. Tests: `mod_historycleanup` (selection and shared paths),
+  `mod_storage` (transaction rollback, 512 record batch cleanup, live
+  references and shared blob hashes).
 - `deletedsaver/` - per-category file filter for new deleted messages:
   `Личные чаты`, `Боты`, `Группы`, `Каналы` (each also has a separate toggle).
   File types: Photos, Videos, Voice messages (`Voice` + `VideoMessage`

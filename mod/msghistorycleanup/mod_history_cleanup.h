@@ -16,7 +16,9 @@ storage, builds a deletion plan and asks the storage API to apply it.
 #include <QtCore/QString>
 
 #include <cstdint>
+#include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -40,20 +42,29 @@ struct DeletionResult {
 	std::uint64_t freedBytes = 0;
 	std::uint32_t removedRecords = 0;
 	std::uint32_t removedFiles = 0;
+	bool success = true;
 };
 
-[[nodiscard]] ScanResult ScanStorage();
+[[nodiscard]] ScanResult ScanStorage(bool validateBlobs = true);
+[[nodiscard]] std::shared_ptr<const ScanResult> LatestScan();
+[[nodiscard]] bool IsClearing();
+[[nodiscard]] rpl::producer<bool> ClearingChanges();
 [[nodiscard]] QString FormatBytes(std::uint64_t bytes);
 [[nodiscard]] QString FormatUsageLabel(const Logic::Usage &usage);
 [[nodiscard]] rpl::producer<QString> UsageLabelValue();
 [[nodiscard]] rpl::producer<bool> HasUsageValue();
 void RefreshUsageState();
+void PublishUsage(const ScanResult &scan);
 
 void AddSettings(Settings::Builder::SectionBuilder &builder);
 [[nodiscard]] Settings::Type SettingsId();
 
-[[nodiscard]] DeletionResult ExecuteDeletion(
-	Main::Session *session,
-	const Logic::DeletionPlan &plan);
+// Starts a queued, bounded cleanup on the GUI thread. The session resolver
+// must remain safe after a controller has been destroyed.
+[[nodiscard]] bool StartDeletion(
+	std::function<Main::Session*()> session,
+	Logic::DeletionPlan plan,
+	std::uint64_t beforeBytes,
+	std::function<void(DeletionResult)> done);
 
 } // namespace Mod::MessageHistoryCleanup

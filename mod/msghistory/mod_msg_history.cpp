@@ -534,6 +534,25 @@ void ReloadCaches() {
 	EnsureCaches();
 }
 
+void ForgetCleanupRecords(const std::vector<Logic::Operation> &removed) {
+	auto &cache = Cache();
+	if (!cache.loaded) {
+		return;
+	}
+	const auto &database = Store::GetDatabase(false);
+	for (const auto &operation : removed) {
+		const auto &record = operation.record;
+		const auto key = KeyFor(record);
+		if (operation.type == Logic::OpType::RemoveDeleted) {
+			cache.deleted.erase(key);
+			cache.forcedDeleted.erase(key);
+		} else if (operation.type == Logic::OpType::RemoveRevision
+			&& !database.hasRevisions(record.accountId, record.peerId, record.msgId)) {
+			cache.revisions.erase(key);
+		}
+	}
+}
+
 Settings GetSettings() {
 	return State().value.current();
 }

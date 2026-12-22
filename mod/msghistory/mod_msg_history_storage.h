@@ -60,10 +60,16 @@ struct MediaMapping {
 	std::uint32_t topicId);
 [[nodiscard]] bool RemoveDeleted(
 	Mod::Storage::Database &db,
-	const Logic::Record &record);
+	const Logic::Record &record,
+	bool *removed = nullptr);
 [[nodiscard]] bool RemoveRevision(
 	Mod::Storage::Database &db,
-	const Logic::Record &record);
+	const Logic::Record &record,
+	bool *removed = nullptr);
+// Each chunk is atomic; the returned operations are only committed removals.
+[[nodiscard]] std::optional<std::vector<Logic::Operation>> RemoveHistoryBatch(
+	Mod::Storage::Database &db,
+	const std::vector<Logic::Operation> &operations);
 
 [[nodiscard]] std::vector<Logic::Record> Deleted(
 	Mod::Storage::Database &db,
@@ -104,6 +110,15 @@ struct MediaMapping {
 [[nodiscard]] bool RemoveMedia(
 	Mod::Storage::Database &db,
 	std::string_view relativePath);
+// Re-check references against both history tables inside the transaction.
+// Returns removed mappings, never mappings that still have a live reference.
+[[nodiscard]] std::optional<std::vector<MediaRecord>> RemoveUnreferencedMediaBatch(
+	Mod::Storage::Database &db,
+	const std::vector<std::string> &relativePaths);
+[[nodiscard]] std::optional<bool> MediaHashReferenced(
+	Mod::Storage::Database &db,
+	std::string_view blobHash);
+[[nodiscard]] std::uint64_t ReusableDatabaseBytes(Mod::Storage::Database &db);
 [[nodiscard]] std::vector<std::string> MediaKeys(
 	Mod::Storage::Database &db);
 [[nodiscard]] std::vector<std::string> MediaHashes(

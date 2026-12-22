@@ -466,8 +466,12 @@ void EnsureLoaded() {
 	}
 }
 
-const Logic::Database &GetDatabase() {
-	EnsureBlobsValid();
+const Logic::Database &GetDatabase(bool validateBlobs) {
+	if (validateBlobs) {
+		EnsureBlobsValid();
+	} else {
+		EnsureLoaded();
+	}
 	return Instance().database;
 }
 
@@ -575,6 +579,64 @@ void RemoveRevision(const Logic::Record &record) {
 	Append(Logic::RemoveRevisionOp(record));
 }
 
+std::optional<std::vector<Logic::Operation>> RemoveRecordsBatch(
+		const std::vector<Logic::Operation> &operations) {
+	auto &state = Instance();
+	if (!state.EnsureLoaded()) {
+		return std::nullopt;
+	}
+	auto removed = Storage::RemoveHistoryBatch(Mod::Storage::Db(), operations);
+	if (!removed) {
+		return std::nullopt;
+	}
+	for (const auto &operation : *removed) {
+		state.database.apply(operation);
+	}
+	return removed;
+}
+
+std::optional<std::uint32_t> RemoveFilesBatch(
+		const std::vector<std::u16string> &paths) {
+	if (!Instance().EnsureLoaded()) {
+		return std::nullopt;
+	}
+	auto keys = std::vector<std::string>();
+	keys.reserve(paths.size());
+	for (const auto &path : paths) {
+		const auto relative = FromU16(path);
+		if (!ValidRelativePath(relative)) {
+			return std::nullopt;
+		}
+		keys.push_back(ToUtf8Key(relative));
+	}
+	auto &db = Mod::Storage::Db();
+	const auto removed = Storage::RemoveUnreferencedMediaBatch(db, keys);
+	if (!removed) {
+		return std::nullopt;
+	}
+	for (const auto &record : *removed) {
+		// Metadata has committed. A blob may have multiple logical paths.
+		// If the lookup fails, preserve the physical blob.
+		const auto hash = FromUtf8Key(record.blobHash);
+		if (IsBlobHashName(hash)
+			&& !Storage::MediaHashReferenced(db, record.blobHash).value_or(true)) {
+			QFile::remove(BlobFilePath(hash));
+		}
+		const auto relative = FromUtf8Key(record.relativePath);
+		const auto pending = PendingMediaDirectory() + u'/' + relative;
+		if (QFileInfo::exists(pending) && QFile::remove(pending)) {
+			RemoveEmptyParents(pending);
+		}
+	}
+	return std::uint32_t(removed->size());
+}
+
+std::uint64_t ReusableDatabaseBytes() {
+	return Instance().EnsureLoaded()
+		? Storage::ReusableDatabaseBytes(Mod::Storage::Db())
+		: 0;
+}
+
 void PruneUnreferencedMedia() {
 	auto &state = Instance();
 	if (!state.EnsureLoaded()) {
@@ -596,8 +658,12 @@ void Compact() {
 	}
 }
 
-std::map<std::u16string, std::uint64_t> MediaFileSizes() {
-	EnsureBlobsValid();
+std::map<std::u16string, std::uint64_t> MediaFileSizes(bool validateBlobs) {
+	if (validateBlobs) {
+		EnsureBlobsValid();
+	} else {
+		EnsureLoaded();
+	}
 	auto result = std::map<std::u16string, std::uint64_t>();
 	const auto sizes = Storage::MediaSizes(Mod::Storage::Db());
 	for (const auto &[key, size] : sizes) {

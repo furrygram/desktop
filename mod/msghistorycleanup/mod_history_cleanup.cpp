@@ -21,22 +21,23 @@ storage, builds a deletion plan and asks the storage API to apply it.
 #include "ui/text/format_values.h"
 #include "window/window_session_controller.h"
 
+#include <QtCore/QCoreApplication>
 #include <QtCore/QFileInfo>
+#include <QtCore/QTimer>
+
+#include <algorithm>
+#include <memory>
 
 #include "styles/style_settings.h"
 
 namespace Mod::MessageHistoryCleanup {
 namespace {
 
-[[nodiscard]] QString FromU16(const std::u16string &value) {
-	return QString(
-		reinterpret_cast<const QChar*>(value.data()),
-		int(value.size()));
-}
-
 struct UsageState {
 	rpl::variable<QString> label;
 	rpl::variable<bool> has = false;
+	rpl::variable<bool> clearing = false;
+	std::shared_ptr<const ScanResult> latest;
 };
 
 [[nodiscard]] UsageState &State() {
@@ -46,17 +47,21 @@ struct UsageState {
 
 } // namespace
 
-ScanResult ScanStorage() {
+ScanResult ScanStorage(bool validateBlobs) {
 	auto result = ScanResult();
 	MessageHistory::Store::EnsureLoaded();
-	const auto &database = MessageHistory::Store::GetDatabase();
+	const auto &database = MessageHistory::Store::GetDatabase(validateBlobs);
 
 	const auto databaseInfo = QFileInfo(
 		MessageHistory::Store::DatabasePath());
 	result.databaseFileBytes = databaseInfo.exists()
 		? std::uint64_t(std::max<qint64>(databaseInfo.size(), 0))
 		: 0;
-	result.fileSizes = MessageHistory::Store::MediaFileSizes();
+	// SQLite keeps freed pages for future writes. Count occupied storage,
+	// not reusable pages; do not rewrite the whole shared DB with VACUUM.
+	result.databaseFileBytes -= std::min(result.databaseFileBytes,
+		MessageHistory::Store::ReusableDatabaseBytes());
+	result.fileSizes = MessageHistory::Store::MediaFileSizes(false);
 
 	result.usage = Logic::BuildUsage(
 		database.deleted(),
@@ -76,11 +81,28 @@ QString FormatUsageLabel(const Logic::Usage &usage) {
 		: Localization::Tr(Localization::String::CleanupEmptyLabel);
 }
 
-void RefreshUsageState() {
-	const auto scan = ScanStorage();
+void PublishUsage(const ScanResult &scan) {
 	auto &state = State();
 	state.has = (scan.usage.totalBytes > 0);
 	state.label = FormatUsageLabel(scan.usage);
+}
+
+void RefreshUsageState() {
+	if (!IsClearing()) {
+		PublishUsage(ScanStorage());
+	}
+}
+
+std::shared_ptr<const ScanResult> LatestScan() {
+	return State().latest;
+}
+
+bool IsClearing() {
+	return State().clearing.current();
+}
+
+rpl::producer<bool> ClearingChanges() {
+	return State().clearing.changes();
 }
 
 rpl::producer<QString> UsageLabelValue() {
@@ -123,58 +145,156 @@ void AddSettings(Settings::Builder::SectionBuilder &builder) {
 	builder.addDivider();
 }
 
-DeletionResult ExecuteDeletion(
-		Main::Session *session,
-		const Logic::DeletionPlan &plan) {
-	auto result = DeletionResult();
-	const auto before = ScanStorage().usage.totalBytes;
+namespace {
 
-	auto toDestroy = std::vector<not_null<HistoryItem*>>();
-	if (session) {
-		const auto accountId = MessageHistory::AccountId(session);
-		for (const auto &record : plan.removeDeleted) {
-			if (record.accountId != accountId) {
-				continue;
+constexpr auto kBatchSize = std::size_t(32);
+namespace History = MessageHistory::Logic;
+
+class CleanupTask final : public std::enable_shared_from_this<CleanupTask> {
+public:
+	CleanupTask(
+		std::function<Main::Session*()> session,
+		Logic::DeletionPlan plan,
+		std::uint64_t beforeBytes,
+		std::function<void(DeletionResult)> done)
+	: _session(std::move(session))
+	, _plan(std::move(plan))
+	, _beforeBytes(beforeBytes)
+	, _done(std::move(done)) {
+	}
+
+	void Schedule() {
+		// Transactions and cache mutations never cross an event-loop yield.
+		// The client stays responsive and incoming events can be processed.
+		QTimer::singleShot(1, QCoreApplication::instance(),
+			[self = shared_from_this()] { self->Step(); });
+	}
+
+private:
+	void Step() {
+		auto operations = std::vector<History::Operation>();
+		operations.reserve(kBatchSize);
+		while (operations.size() < kBatchSize
+			&& _deleted < _plan.removeDeleted.size()) {
+			operations.push_back(History::RemoveDeletedOp(
+				std::move(_plan.removeDeleted[_deleted++])));
+		}
+		while (operations.size() < kBatchSize
+			&& _revisions < _plan.removeRevisions.size()) {
+			operations.push_back(History::RemoveRevisionOp(
+				std::move(_plan.removeRevisions[_revisions++])));
+		}
+		if (!operations.empty()) {
+			const auto removed = MessageHistory::Store::RemoveRecordsBatch(operations);
+			if (!removed) {
+				Finish(false);
+				return;
 			}
-			const auto peer = session->data().peerLoaded(
-				PeerId(PeerIdHelper{ record.peerId }));
-			if (!peer) {
-				continue;
+			// Retain only identifiers, never HistoryItem pointers across steps.
+			// Check the deletion marker before updating the history cache.
+			auto destroy = std::vector<History::Record>();
+			const auto session = _session ? _session() : nullptr;
+			if (session) {
+				const auto account = MessageHistory::AccountId(session);
+				for (const auto &operation : *removed) {
+					const auto &record = operation.record;
+					if (operation.type != History::OpType::RemoveDeleted
+						|| record.accountId != account) {
+						continue;
+					}
+					const auto item = Resolve(session, record);
+					if (item && MessageHistory::IsDeleted(item)) {
+						destroy.push_back(record);
+					}
+				}
 			}
-			const auto item = session->data().message(
-				peer->id,
-				MsgId(record.msgId));
-			if (item && MessageHistory::IsDeleted(item)) {
-				toDestroy.push_back(item);
+			MessageHistory::ForgetCleanupRecords(*removed);
+			for (const auto &record : destroy) {
+				if (const auto alive = _session ? _session() : nullptr) {
+					if (MessageHistory::AccountId(alive) == record.accountId) {
+						if (const auto item = Resolve(alive, record)) {
+							item->destroy();
+						}
+					}
+				}
 			}
+			_result.removedRecords += std::uint32_t(removed->size());
+			Schedule();
+			return;
+		}
+		if (_files < _plan.removeFiles.size()) {
+			auto paths = std::vector<std::u16string>();
+			paths.reserve(kBatchSize);
+			while (paths.size() < kBatchSize && _files < _plan.removeFiles.size()) {
+				paths.push_back(std::move(_plan.removeFiles[_files++]));
+			}
+			const auto removed = MessageHistory::Store::RemoveFilesBatch(paths);
+			if (!removed) {
+				Finish(false);
+				return;
+			}
+			_result.removedFiles += *removed;
+			Schedule();
+			return;
+		}
+		Finish(true);
+	}
+
+	static HistoryItem *Resolve(
+			Main::Session *session,
+			const History::Record &record) {
+		const auto peer = session->data().peerLoaded(
+			PeerId(PeerIdHelper{ record.peerId }));
+		return peer
+			? session->data().message(peer->id, MsgId(record.msgId))
+			: nullptr;
+	}
+
+	void Finish(bool success) {
+		auto scan = ScanStorage(false);
+		const auto after = scan.usage.totalBytes;
+		_result.freedBytes = (_beforeBytes > after)
+			? (_beforeBytes - after)
+			: 0;
+		_result.success = success;
+		PublishUsage(scan);
+		// Share the result only during the synchronous completion notification.
+		// Do not retain a second full history database after the page is closed.
+		State().latest = std::make_shared<const ScanResult>(std::move(scan));
+		State().clearing = false;
+		State().latest.reset();
+		if (_done) {
+			_done(_result);
 		}
 	}
 
-	for (const auto &record : plan.removeDeleted) {
-		MessageHistory::Store::RemoveDeleted(record);
-	}
-	for (const auto &record : plan.removeRevisions) {
-		MessageHistory::Store::RemoveRevision(record);
-	}
+	std::function<Main::Session*()> _session;
+	Logic::DeletionPlan _plan;
+	std::uint64_t _beforeBytes = 0;
+	std::function<void(DeletionResult)> _done;
+	std::size_t _deleted = 0;
+	std::size_t _revisions = 0;
+	std::size_t _files = 0;
+	DeletionResult _result;
+};
 
-	for (const auto &path : plan.removeFiles) {
-		if (MessageHistory::Store::RemoveFile(FromU16(path))) {
-			++result.removedFiles;
-		}
-	}
-	MessageHistory::Store::Compact();
+} // namespace
 
-	MessageHistory::ReloadCaches();
-	for (const auto &item : toDestroy) {
-		item->destroy();
+bool StartDeletion(
+		std::function<Main::Session*()> session,
+		Logic::DeletionPlan plan,
+		std::uint64_t beforeBytes,
+		std::function<void(DeletionResult)> done) {
+	if (IsClearing()) {
+		return false;
 	}
-
-	result.removedRecords = std::uint32_t(
-		plan.removeDeleted.size() + plan.removeRevisions.size());
-	const auto after = ScanStorage().usage.totalBytes;
-	result.freedBytes = (before > after) ? (before - after) : 0;
-	RefreshUsageState();
-	return result;
+	State().clearing = true;
+	std::make_shared<CleanupTask>(
+		std::move(session),
+		std::move(plan),
+		beforeBytes,
+		std::move(done))->Schedule();
+	return true;
 }
 
 } // namespace Mod::MessageHistoryCleanup

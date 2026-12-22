@@ -830,11 +830,25 @@ private:
 		}, content->lifetime());
 		Ui::ResizeFitChild(this, content);
 		RescanAndReset();
+		ClearingChanges() | rpl::on_next([=](bool clearing) {
+			if (clearing) {
+				UpdateClearButton();
+			} else if (const auto scan = LatestScan()) {
+				ApplyScan(*scan);
+			}
+		}, lifetime());
 	}
 
 	void RescanAndReset() {
-		_scan = ScanStorage();
-		_usage = _scan.usage;
+		auto scan = ScanStorage(!IsClearing());
+		if (!IsClearing()) {
+			PublishUsage(scan);
+		}
+		ApplyScan(scan);
+	}
+
+	void ApplyScan(const ScanResult &scan) {
+		_usage = scan.usage;
 		_itemsSelected.assign(_usage.items.size(), true);
 		if (_openCategory) {
 			const auto index = static_cast<std::size_t>(*_openCategory);
@@ -842,7 +856,6 @@ private:
 				_openCategory.reset();
 			}
 		}
-		RefreshUsageState();
 		Rebuild();
 	}
 
@@ -897,6 +910,12 @@ private:
 
 	void UpdateClearButton() {
 		if (!_clearButton) {
+			return;
+		}
+		if (IsClearing()) {
+			_clearButton->setText(Localization::Tr(
+				Localization::String::CleanupInProgress), QString());
+			_clearButton->setDisabled(true);
 			return;
 		}
 		auto selectedBytes = std::uint64_t();
@@ -1149,6 +1168,9 @@ private:
 	}
 
 	void ClearCurrentScope() {
+		if (IsClearing()) {
+			return;
+		}
 		auto mask = std::vector<bool>(_usage.items.size(), false);
 		for (auto i = std::size_t(); i != _usage.items.size(); ++i) {
 			if (_openCategory && _usage.items[i].category != *_openCategory) {
@@ -1171,30 +1193,38 @@ private:
 
 	void ConfirmClear(Logic::DeletionPlan plan, std::uint32_t count) {
 		const auto weak = base::make_weak(controller());
-		const auto weakSelf = base::make_weak(this);
+		const auto beforeBytes = _usage.totalBytes;
 		controller()->show(Ui::MakeConfirmBox({
 			.text = Localization::Tr(
 				Localization::String::CleanupConfirmText)
 				.arg(count)
 				.arg(FormatBytes(plan.estimatedBytes)),
 			.confirmed = [=, plan = std::move(plan)](
-					Fn<void()> &&close) {
-				const auto strong = weak.get();
-				if (!strong) {
-					close();
+					Fn<void()> &&close) mutable {
+				// Closing can destroy the confirmation box and its captures.
+				const auto controller = weak;
+				auto selection = std::move(plan);
+				const auto before = beforeBytes;
+				close();
+				if (!controller.get() || IsClearing()) {
 					return;
 				}
-				const auto result = ExecuteDeletion(
-					&strong->session(),
-					plan);
-				close();
-				strong->showToast(
-					Localization::Tr(
-						Localization::String::CleanupDone)
-						.arg(FormatBytes(result.freedBytes)));
-				if (const auto self = weakSelf.get()) {
-					self->RescanAndReset();
-				}
+				(void)StartDeletion(
+					[controller]() -> Main::Session* {
+						const auto alive = controller.get();
+						return alive ? &alive->session() : nullptr;
+					},
+					std::move(selection),
+					before,
+					[controller](DeletionResult result) {
+						if (const auto alive = controller.get()) {
+							alive->showToast(Localization::Tr(
+								result.success
+									? Localization::String::CleanupDone
+									: Localization::String::CleanupIncomplete)
+								.arg(FormatBytes(result.freedBytes)));
+						}
+					});
 			},
 			.confirmText = Localization::Tr(
 				Localization::String::CleanupConfirmAction),
@@ -1208,7 +1238,6 @@ private:
 		ItemRow *row = nullptr;
 	};
 
-	ScanResult _scan;
 	Usage _usage;
 	std::vector<bool> _itemsSelected;
 	std::optional<Category> _openCategory;

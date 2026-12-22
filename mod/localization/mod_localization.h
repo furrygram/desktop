@@ -303,6 +303,8 @@ enum class String {
 
 	CleanTrackingLinks,
 	StableChatList,
+	CleanupInProgress,
+	CleanupIncomplete,
 	Count,
 };
 

@@ -195,7 +195,7 @@ extern const Translation kTranslations[] = {
 	{ u"Использование памяти", u"Storage Usage" },
 	{ u"Пусто", u"Empty" },
 	{ u"История сообщений занимает %1", u"Message history uses %1" },
-	{ u"Выбранные записи и файлы будут удалены из сохранённой истории сообщений без возможности восстановления.", u"Selected records and files will be removed from saved message history permanently." },
+	{ u"Выбранные записи и файлы будут удалены из сохранённой истории сообщений без возможности восстановления. Освобождённые страницы базы будут повторно использованы SQLite.", u"Selected records and files will be removed from saved message history permanently. Freed database pages are reused by SQLite." },
 	{ u"Фото", u"Photos" },
 	{ u"Видео", u"Videos" },
 	{ u"Кружки", u"Video messages" },
@@ -278,6 +278,8 @@ extern const Translation kTranslations[] = {
 	{ u"Отключить защиту от захвата", u"Disable Capture Guard" },
 	{ u"Очищать ссылки от рекламных параметров", u"Remove tracking parameters from pasted links" },
 	{ u"Стабильный список чатов", u"Stable chat list" },
+	{ u"Очистка…", u"Clearing…" },
+	{ u"Очистка прервана. Очищено: %1", u"Cleanup interrupted. Cleared: %1" },
 };
 
 static_assert(

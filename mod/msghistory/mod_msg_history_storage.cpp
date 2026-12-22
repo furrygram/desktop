@@ -97,6 +97,10 @@ CREATE INDEX IF NOT EXISTS idx_deleted_date
 	ON deleted_messages(account_id, peer_id, date, msg_id);
 CREATE INDEX IF NOT EXISTS idx_revisions_msg
 	ON message_revisions(account_id, peer_id, msg_id, revision_id);
+CREATE INDEX IF NOT EXISTS idx_deleted_media_path
+	ON deleted_messages(media_relative_path);
+CREATE INDEX IF NOT EXISTS idx_revisions_media_path
+	ON message_revisions(media_relative_path);
 CREATE TABLE IF NOT EXISTS media_files (
 	relative_path TEXT PRIMARY KEY,
 	blob_hash TEXT NOT NULL,
@@ -663,7 +667,11 @@ bool ClearDeleted(
 
 bool RemoveDeleted(
 		Mod::Storage::Database &db,
-		const Logic::Record &record) {
+		const Logic::Record &record,
+		bool *removed) {
+	if (removed) {
+		*removed = false;
+	}
 	auto statement = Statement();
 	if (!Prepare(
 			db,
@@ -675,12 +683,22 @@ bool RemoveDeleted(
 	BindU64(statement.ptr, 1, record.accountId);
 	BindU64(statement.ptr, 2, record.peerId);
 	BindU32(statement.ptr, 3, record.msgId);
-	return tdsqlite3_step(statement.ptr) == SQLITE_DONE;
+	if (tdsqlite3_step(statement.ptr) != SQLITE_DONE) {
+		return false;
+	}
+	if (removed) {
+		*removed = (tdsqlite3_changes(db.handle()) > 0);
+	}
+	return true;
 }
 
 bool RemoveRevision(
 		Mod::Storage::Database &db,
-		const Logic::Record &record) {
+		const Logic::Record &record,
+		bool *removed) {
+	if (removed) {
+		*removed = false;
+	}
 	auto statement = Statement();
 	const auto select = std::string("SELECT revision_id, ")
 		+ kRecordColumns
@@ -693,7 +711,8 @@ bool RemoveRevision(
 	BindU64(statement.ptr, 1, record.accountId);
 	BindU64(statement.ptr, 2, record.peerId);
 	BindU32(statement.ptr, 3, record.msgId);
-	while (tdsqlite3_step(statement.ptr) == SQLITE_ROW) {
+	auto step = SQLITE_DONE;
+	while ((step = tdsqlite3_step(statement.ptr)) == SQLITE_ROW) {
 		const auto id = tdsqlite3_column_int64(statement.ptr, 0);
 		const auto candidate = ReadRecord(
 			statement.ptr,
@@ -710,9 +729,48 @@ bool RemoveRevision(
 			return false;
 		}
 		tdsqlite3_bind_int64(remove.ptr, 1, id);
-		return tdsqlite3_step(remove.ptr) == SQLITE_DONE;
+		if (tdsqlite3_step(remove.ptr) != SQLITE_DONE) {
+			return false;
+		}
+		if (removed) {
+			*removed = (tdsqlite3_changes(db.handle()) > 0);
+		}
+		return true;
 	}
-	return true;
+	return step == SQLITE_DONE;
+}
+
+std::optional<std::vector<Logic::Operation>> RemoveHistoryBatch(
+		Mod::Storage::Database &db,
+		const std::vector<Logic::Operation> &operations) {
+	auto result = std::vector<Logic::Operation>();
+	if (operations.empty()) {
+		return result;
+	}
+	if (!db.exec("BEGIN IMMEDIATE")) {
+		return std::nullopt;
+	}
+	result.reserve(operations.size());
+	for (const auto &operation : operations) {
+		auto removed = false;
+		const auto ok = (operation.type == Logic::OpType::RemoveDeleted)
+			? RemoveDeleted(db, operation.record, &removed)
+			: (operation.type == Logic::OpType::RemoveRevision)
+			? RemoveRevision(db, operation.record, &removed)
+			: false;
+		if (!ok) {
+			(void)db.exec("ROLLBACK");
+			return std::nullopt;
+		}
+		if (removed) {
+			result.push_back(operation);
+		}
+	}
+	if (!db.exec("COMMIT")) {
+		(void)db.exec("ROLLBACK");
+		return std::nullopt;
+	}
+	return result;
 }
 
 std::vector<Logic::Record> Deleted(
@@ -939,6 +997,91 @@ bool RemoveMedia(
 		int(relativePath.size()),
 		SQLITE_TRANSIENT);
 	return tdsqlite3_step(statement.ptr) == SQLITE_DONE;
+}
+
+std::optional<std::vector<MediaRecord>> RemoveUnreferencedMediaBatch(
+		Mod::Storage::Database &db,
+		const std::vector<std::string> &relativePaths) {
+	auto result = std::vector<MediaRecord>();
+	if (relativePaths.empty()) {
+		return result;
+	}
+	if (!db.exec("BEGIN IMMEDIATE")) {
+		return std::nullopt;
+	}
+	const auto rollback = [&]() -> std::optional<std::vector<MediaRecord>> {
+		(void)db.exec("ROLLBACK");
+		return std::nullopt;
+	};
+	for (const auto &path : relativePaths) {
+		auto record = std::optional<MediaRecord>();
+		{
+			auto statement = Statement();
+			if (!Prepare(db,
+					"SELECT blob_hash, size FROM media_files "
+					"WHERE relative_path = ?1 "
+					"AND NOT EXISTS (SELECT 1 FROM deleted_messages "
+					"WHERE media_relative_path = ?1) "
+					"AND NOT EXISTS (SELECT 1 FROM message_revisions "
+					"WHERE media_relative_path = ?1)",
+					statement)) {
+				return rollback();
+			}
+			BindText(statement.ptr, 1, path);
+			const auto step = tdsqlite3_step(statement.ptr);
+			if (step == SQLITE_ROW) {
+				record = MediaRecord{
+					.relativePath = path,
+					.blobHash = ColumnText(statement.ptr, 0),
+					.size = ReadU64(statement.ptr, 1),
+				};
+			} else if (step != SQLITE_DONE) {
+				return rollback();
+			}
+		}
+		if (!record) {
+			continue;
+		}
+		if (!RemoveMedia(db, path)) {
+			return rollback();
+		}
+		result.push_back(std::move(*record));
+	}
+	if (!db.exec("COMMIT")) {
+		return rollback();
+	}
+	return result;
+}
+
+std::optional<bool> MediaHashReferenced(
+		Mod::Storage::Database &db,
+		std::string_view blobHash) {
+	auto statement = Statement();
+	if (!Prepare(db,
+			"SELECT 1 FROM media_files WHERE blob_hash = ?1 LIMIT 1",
+			statement)) {
+		return std::nullopt;
+	}
+	BindText(statement.ptr, 1, std::string(blobHash));
+	const auto step = tdsqlite3_step(statement.ptr);
+	if (step == SQLITE_ROW) {
+		return true;
+	} else if (step == SQLITE_DONE) {
+		return false;
+	}
+	return std::nullopt;
+}
+
+std::uint64_t ReusableDatabaseBytes(Mod::Storage::Database &db) {
+	const auto read = [&](const char *sql) {
+		auto statement = Statement();
+		if (!Prepare(db, sql, statement)
+			|| tdsqlite3_step(statement.ptr) != SQLITE_ROW) {
+			return std::uint64_t(0);
+		}
+		return ReadU64(statement.ptr, 0);
+	};
+	return read("PRAGMA freelist_count") * read("PRAGMA page_size");
 }
 
 std::vector<std::string> MediaKeys(Mod::Storage::Database &db) {

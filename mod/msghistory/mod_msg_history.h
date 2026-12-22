@@ -76,6 +76,7 @@ void BeforeEdit(not_null<HistoryItem*> item, const MTPDmessage &data);
 void BeforeLocalEdit(not_null<HistoryItem*> item);
 bool KeepDeletedMessage(not_null<HistoryItem*> item);
 void ReloadCaches();
+void ForgetCleanupRecords(const std::vector<Logic::Operation> &removed);
 bool IsDeleted(not_null<const HistoryItem*> item);
 [[nodiscard]] bool HasRevisions(not_null<const HistoryItem*> item);
 [[nodiscard]] float DeletedOpacity(not_null<const HistoryItem*> item);

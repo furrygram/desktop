@@ -11,6 +11,7 @@ It is kept outside the official Telegram source tree.
 
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <vector>
 
 namespace Mod::MessageHistory::Store {
@@ -20,7 +21,7 @@ namespace Mod::MessageHistory::Store {
 [[nodiscard]] QString BlobDirectoryPath();
 
 void EnsureLoaded();
-[[nodiscard]] const Logic::Database &GetDatabase();
+[[nodiscard]] const Logic::Database &GetDatabase(bool validateBlobs = true);
 void Append(Logic::Operation operation);
 
 [[nodiscard]] std::vector<Logic::Record> Deleted(
@@ -45,10 +46,16 @@ void ClearDeleted(
 	std::uint32_t topicId);
 void RemoveDeleted(const Logic::Record &record);
 void RemoveRevision(const Logic::Record &record);
+[[nodiscard]] std::optional<std::vector<Logic::Operation>> RemoveRecordsBatch(
+	const std::vector<Logic::Operation> &operations);
+[[nodiscard]] std::optional<std::uint32_t> RemoveFilesBatch(
+	const std::vector<std::u16string> &paths);
+[[nodiscard]] std::uint64_t ReusableDatabaseBytes();
 void Compact();
 void PruneUnreferencedMedia();
 
-[[nodiscard]] std::map<std::u16string, std::uint64_t> MediaFileSizes();
+[[nodiscard]] std::map<std::u16string, std::uint64_t> MediaFileSizes(
+	bool validateBlobs = true);
 [[nodiscard]] std::uint64_t MediaTotalBytes();
 [[nodiscard]] bool PutMedia(
 	const QString &relativePath,

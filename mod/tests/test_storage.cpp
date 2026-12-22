@@ -312,6 +312,109 @@ int main() {
 		std::filesystem::remove(legacyPath, error);
 	}
 
+	// Bulk cleanup uses an isolated SQLite database, never the client profile.
+	{
+		const auto batchPath = std::filesystem::temp_directory_path()
+			/ ("vibegram_storage_batch_test_" + unique + ".db");
+		{
+			auto db = Mod::Storage::Database(batchPath.string());
+			CHECK(db.open());
+			CHECK(db.createSchema());
+			CHECK(Initialize(db));
+			const auto pathA = std::string("vibedata_files/batch/a.jpg");
+			const auto pathB = std::string("vibedata_files/batch/b.jpg");
+			const auto hash = std::string(64, 'e');
+			auto a = MakeRecord(701, std::u16string(20000, u'a'));
+			a.media.relativePath = u"vibedata_files/batch/a.jpg";
+			auto b = MakeRecord(702, std::u16string(20000, u'b'));
+			b.media.relativePath = u"vibedata_files/batch/b.jpg";
+			auto revision = MakeRecord(703, u"revision");
+			revision.media.relativePath = a.media.relativePath;
+			auto anotherAccount = a;
+			anotherAccount.accountId = 99;
+			CHECK(UpsertDeleted(db, a));
+			CHECK(UpsertDeleted(db, b));
+			CHECK(UpsertDeleted(db, anotherAccount));
+			CHECK(AddRevision(db, revision));
+			CHECK(PutMedia(db, pathA, hash, 100));
+			CHECK(PutMedia(db, pathB, hash, 100));
+
+			// A statement failure must rollback the whole chunk.
+			CHECK(db.exec("CREATE TRIGGER reject_batch BEFORE DELETE ON "
+				"deleted_messages WHEN OLD.msg_id = 702 BEGIN "
+				"SELECT RAISE(ABORT, 'test failure'); END;"));
+			CHECK(!RemoveHistoryBatch(db, {
+				Logic::RemoveDeletedOp(a),
+				Logic::RemoveDeletedOp(b),
+			}).has_value());
+			CHECK(Deleted(db, 42, 1001, 0).size() == 2);
+			CHECK(db.exec("DROP TRIGGER reject_batch"));
+
+			const auto result = RemoveHistoryBatch(db, {
+				Logic::RemoveDeletedOp(a),
+				Logic::RemoveDeletedOp(a), // already removed (no-op)
+				Logic::RemoveDeletedOp(b),
+			});
+			CHECK(result && result->size() == 2);
+			CHECK(Deleted(db, 42, 1001, 0).empty());
+			CHECK(Deleted(db, 99, 1001, 0).size() == 1);
+			CHECK(ReusableDatabaseBytes(db) > 0);
+
+			// A shared path still referenced by a revision or a different
+			// account must survive. Two paths may share one physical blob.
+			const auto first = RemoveUnreferencedMediaBatch(db, { pathA, pathB });
+			CHECK(first && first->size() == 1);
+			CHECK(first && first->front().relativePath == pathB);
+			CHECK(HasMedia(db, pathA));
+			CHECK(!HasMedia(db, pathB));
+			CHECK(MediaHashReferenced(db, hash) == true);
+			CHECK(RemoveHistoryBatch(db, {
+				Logic::RemoveDeletedOp(anotherAccount),
+			}).has_value());
+			const auto stillReferenced = RemoveUnreferencedMediaBatch(db, { pathA });
+			CHECK(stillReferenced && stillReferenced->empty());
+			CHECK(HasMedia(db, pathA));
+			const auto removedRevision = RemoveHistoryBatch(db, {
+				Logic::RemoveRevisionOp(revision),
+			});
+			CHECK(removedRevision && removedRevision->size() == 1);
+			CHECK(!HasRevisions(db, 42, 1001, 703));
+
+			// A new reference that appears after the initial plan must win.
+			auto newRevision = revision;
+			newRevision.text = u"arrived while cleaning";
+			CHECK(AddRevision(db, newRevision));
+			const auto protectedNew = RemoveUnreferencedMediaBatch(db, { pathA });
+			CHECK(protectedNew && protectedNew->empty());
+			CHECK(RemoveHistoryBatch(db, {
+				Logic::RemoveRevisionOp(newRevision),
+			}).has_value());
+			const auto final = RemoveUnreferencedMediaBatch(db, { pathA });
+			CHECK(final && final->size() == 1);
+			CHECK(MediaHashReferenced(db, hash) == false);
+
+			// Multiple transactions at production chunk size plus exact
+			// revision matching and no-op retries.
+			CHECK(db.exec("BEGIN IMMEDIATE"));
+			for (auto i = std::uint32_t(0); i != 512; ++i) {
+				CHECK(UpsertDeleted(db, MakeRecord(1000 + i, u"saved")));
+			}
+			CHECK(db.exec("COMMIT"));
+			for (auto start = std::uint32_t(0); start != 512; start += 32) {
+				auto operations = std::vector<Logic::Operation>();
+				for (auto i = start; i != start + 32; ++i) {
+					operations.push_back(Logic::RemoveDeletedOp(
+						MakeRecord(1000 + i, u"saved")));
+				}
+				const auto removed = RemoveHistoryBatch(db, operations);
+				CHECK(removed && removed->size() == 32);
+			}
+			CHECK(Deleted(db, 42, 1001, 0).empty());
+		}
+		std::error_code error;
+		std::filesystem::remove(batchPath, error);
+	}
+
 	cleanup();
 	if (Failures) {
 		std::cerr << Failures << " failure(s)\n";
