@@ -95,15 +95,19 @@ D:\VibeGram\desktop\scripts\dev_run.cmd
 ## Обновление по релизам Telegram
 
 Ветка `dev` в форке идёт по релизным тегам Telegram Desktop (`v7.5.3`,
-затем `v7.5.4`, …), а не по ежедневному `upstream/dev`. Обновление:
+затем `v7.5.4`, …), а не по ежедневному `upstream/dev`. Чужие теги не
+храним и не публикуем в форке: получаем только нужный релизный тег во
+временный `FETCH_HEAD`.
 
 ```powershell
-git fetch upstream --tags
-git merge v7.5.4      # следующий релизный тег
+git fetch upstream refs/tags/v7.5.4   # подставить актуальный релиз
+git merge FETCH_HEAD
 ```
 
 После merge разрешить конфликты в `mod/` по `mod/ORIGINAL_CHANGES.md`,
 при смене пинов зависимостей пересобрать нужные этапы
 `Telegram\build\prepare\win.bat`, затем `configure.cmd`, `dev_build.cmd`
 и `test_mod.cmd`. До следующего релиза ветка `dev` не подтягивает
-промежуточные коммиты `upstream/dev`.
+промежуточные коммиты `upstream/dev`. Свои релизные метки, если понадобятся,
+ставить с отдельным префиксом (`furrygram-*`), чтобы не пересекаться с
+тегами upstream.
