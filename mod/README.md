@@ -923,6 +923,15 @@ restoring the original link; changing or sending the draft dismisses it, and
 restoration validates the unchanged document and exact inserted text. Unit
 tests cover exact query/fragment preservation.
 
+## Stable chat list (desktop)
+
+Optional and off by default. In FurryGram settings, Stable chat list extends
+Telegram's existing two-second movement freeze until the pointer leaves the
+active normal chat list. New messages, previews and unread badges still update;
+the native pending date reorder is applied on release. Search, background
+windows and manual pinned-chat dragging are excluded. The toggle is persisted
+in the shared SQLite config and the hold predicate has standalone tests.
+
 ## Cross-platform parity (desktop / Android)
 
 Shared contract and module matrix are kept in sync with Android

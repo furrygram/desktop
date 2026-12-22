@@ -6,6 +6,7 @@ It is kept outside the official Telegram source tree.
 
 #include "mod/ads/mod_ads.h"
 #include "mod/linkcleaner/mod_link_cleaner.h"
+#include "mod/stablechats/mod_stable_chats.h"
 #include "mod/auth/mod_auth.h"
 #include "mod/brand/mod_brand.h"
 #include "mod/lastseen/mod_lastseen.h"
@@ -224,6 +225,16 @@ void BuildNotSortedContent(SectionBuilder &builder) {
 	BuildApproximateLastSeen(builder);
 	Mod::ProfileId::AddDisplaySettings(builder);
 	BuildHideAds(builder);
+	builder.addButton({
+		.id = u"vibegram/stable_chat_list"_q,
+		.title = rpl::single(Localization::Tr(Localization::String::StableChatList)),
+		.st = &st::settingsButtonNoIcon,
+		.toggled = rpl::single(Mod::StableChats::Enabled()),
+		.onClick = [] {
+			Mod::StableChats::SetEnabled(!Mod::StableChats::Enabled());
+		},
+		.keywords = { u"stable"_q, u"chat list"_q, u"freeze"_q, u"сортировка"_q },
+	});
 	builder.addButton({
 		.id = u"vibegram/clean_tracking_links"_q,
 		.title = rpl::single(Localization::Tr(Localization::String::CleanTrackingLinks)),

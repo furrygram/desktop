@@ -277,6 +277,7 @@ extern const Translation kTranslations[] = {
 	{ u"Включить защиту от захвата", u"Enable Capture Guard" },
 	{ u"Отключить защиту от захвата", u"Disable Capture Guard" },
 	{ u"Очищать ссылки от рекламных параметров", u"Remove tracking parameters from pasted links" },
+	{ u"Стабильный список чатов", u"Stable chat list" },
 };
 
 static_assert(

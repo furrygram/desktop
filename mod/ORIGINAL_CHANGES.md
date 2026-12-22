@@ -13,6 +13,12 @@ Audit log of changes made to official Telegram Desktop source files.
 
 ## Official files changed
 
+### 2026-12-22: dialogs/dialogs_inner_widget.cpp
+- Path: Telegram/SourceFiles/dialogs/dialogs_inner_widget.cpp
+- Hook: delegate to Mod::StableChats at the native date-freeze timer, pointer entry, list switch, state change and drag release; release on hiding/list switch.
+- Purpose: extend Telegram's existing two-second hover freeze only in the active, visible normal list while the setting is enabled and pointer remains over it. Keep native sort, unread updates, pin drag and leave behavior.
+- Verify: enable Stable chat list, hover the conversation list for over two seconds, receive messages in another conversation, check no date reordering until pointer leaves; disable and verify native behavior.
+
 ### 2026-12-22: chat_helpers/message_field.cpp
 - Path: Telegram/SourceFiles/chat_helpers/message_field.cpp
 - Hook: before the original MIME handler (but after Telegram's special drag format), delegate safe single-link clipboard paste to Mod::LinkCleaner. Other MIME input follows the original handler unchanged.

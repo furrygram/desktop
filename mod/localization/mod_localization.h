@@ -302,6 +302,7 @@ enum class String {
 	TrayCaptureGuardDisable,
 
 	CleanTrackingLinks,
+	StableChatList,
 	Count,
 };
 

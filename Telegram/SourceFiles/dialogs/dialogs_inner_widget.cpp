@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "dialogs/dialogs_inner_widget.h"
+#include "mod/stablechats/mod_stable_chats.h"
 
 #include "api/api_chat_filters.h"
 #include "api/api_feed_events.h"
@@ -321,7 +322,16 @@ InnerWidget::InnerWidget(
 	+ st::defaultDialogRow.photoSize
 	+ st::defaultDialogRow.padding.left())
 , _childListShown(std::move(childListShown))
-, _freezeTimer([=] { _shownList->unfreeze(); update(); })
+, _freezeTimer([=] {
+	if (Mod::StableChats::ExtendFreeze(
+			this, _shownList, _freezeTimer,
+			_state == WidgetState::Default,
+			skipChatsListFreeze(), kFreezeTimeout)) {
+		return;
+	}
+	_shownList->unfreeze();
+	update();
+})
 , _listViews(std::make_unique<ListViews>(
 	[=] { return listViewRows(); },
 	[=](FullMsgId id, TimeId start, crl::time duration) {
@@ -3046,6 +3056,10 @@ bool InnerWidget::finishReorderOnRelease() {
 		}
 	}
 	finishReorderPinned();
+	(void)Mod::StableChats::ExtendFreeze(
+			this, _shownList, _freezeTimer,
+			_state == WidgetState::Default,
+			skipChatsListFreeze(), kFreezeTimeout);
 	return true;
 }
 
@@ -3855,6 +3869,10 @@ void InnerWidget::updateDialogRow(
 
 void InnerWidget::enterEventHook(QEnterEvent *e) {
 	setMouseTracking(true);
+	(void)Mod::StableChats::ExtendFreeze(
+			this, _shownList, _freezeTimer,
+			_state == WidgetState::Default,
+			skipChatsListFreeze(), kFreezeTimeout);
 }
 
 Row *InnerWidget::shownRowByKey(Key key) {
@@ -4097,8 +4115,16 @@ void InnerWidget::refreshShownList() {
 		: session().data().chatsList(_openedFolder)->indexed();
 	if (_shownList != list) {
 		clearPressed();
-		_shownList->unfreeze();
+		if (Mod::StableChats::Enabled()) {
+			unfreezeShownList(false);
+		} else {
+			_shownList->unfreeze();
+		}
 		_shownList = list;
+		(void)Mod::StableChats::ExtendFreeze(
+			this, _shownList, _freezeTimer,
+			_state == WidgetState::Default,
+			skipChatsListFreeze(), kFreezeTimeout);
 		_shownList->updateHeights(_narrowRatio);
 		_activeSubItemsRow = nullptr;
 		_listViews->moved();
@@ -4508,6 +4534,9 @@ void InnerWidget::showEvent(QShowEvent *e) {
 }
 
 void InnerWidget::hideEvent(QHideEvent *e) {
+	if (Mod::StableChats::Enabled() && _freezeTimer.isActive()) {
+		unfreezeShownList(false);
+	}
 	_listViews->setShown(false);
 }
 
@@ -5781,7 +5810,15 @@ void InnerWidget::clearFilter() {
 }
 
 void InnerWidget::setState(WidgetState state) {
+	if (Mod::StableChats::Enabled() && state != _state
+		&& _freezeTimer.isActive()) {
+		unfreezeShownList(true);
+	}
 	_state = state;
+	(void)Mod::StableChats::ExtendFreeze(
+			this, _shownList, _freezeTimer,
+			_state == WidgetState::Default,
+			skipChatsListFreeze(), kFreezeTimeout);
 	updateCommunityRequestableGeometry();
 	refreshListViews();
 }
