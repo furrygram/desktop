@@ -73,6 +73,11 @@ function(mod_add_test module source library)
     add_test(NAME mod_${module} COMMAND ${target})
 endfunction()
 
+mod_add_logic_library(mod_main_menu_drag_logic
+    mainmenu/mod_main_menu_drag.cpp
+    mainmenu/mod_main_menu_drag.h
+)
+
 mod_add_logic_library(mod_stable_chats_logic
     stablechats/mod_stable_chats_logic.cpp
     stablechats/mod_stable_chats_logic.h
@@ -181,6 +186,7 @@ if (TARGET Telegram)
         tdesktop::mod_accounts
         mod_link_cleaner_logic
         mod_stable_chats_logic
+        mod_main_menu_drag_logic
         mod_lastseen_logic
         mod_phone_spoiler_logic
         mod_username_spoiler_logic
@@ -299,6 +305,7 @@ endif()
 
 enable_testing()
 
+mod_add_test(mainmenudrag tests/test_main_menu_drag.cpp mod_main_menu_drag_logic)
 mod_add_test(stablechats tests/test_stable_chats.cpp mod_stable_chats_logic)
 mod_add_test(linkcleaner tests/test_link_cleaner.cpp mod_link_cleaner_logic)
 mod_add_test(accounts tests/test_accounts.cpp tdesktop::mod_accounts)

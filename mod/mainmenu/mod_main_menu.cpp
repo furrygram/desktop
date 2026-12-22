@@ -1,4 +1,7 @@
 #include "mod/mainmenu/mod_main_menu.h"
+#include "mod/mainmenu/mod_main_menu_drag.h"
+#include "ui/effects/animations.h"
+#include "ui/style/style_core_scale.h"
 
 #include "mod/localization/mod_localization.h"
 #include "mod/storage/mod_storage_qt.h"
@@ -29,6 +32,9 @@
 #include <QtGui/QPainterPath>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QScrollArea>
+#include <QtWidgets/QScrollBar>
+#include <QtGui/QCursor>
+#include <cmath>
 #include "ui/controls/button_context_menu.h"
 #include "ui/layers/generic_box.h"
 #include "ui/widgets/fields/input_field.h"
@@ -167,10 +173,7 @@ QJsonArray Serialize(const std::vector<MenuRow> &rows) {
 	return result;
 }
 
-struct Position {
-	int parent = -1;
-	int index = 0;
-};
+using DragLogic::Position;
 
 auto &List(std::vector<MenuRow> &rows, int parent) {
 	return (parent < 0) ? rows : rows[parent].children;
@@ -197,9 +200,23 @@ void Move(std::vector<MenuRow> &rows, Position from, Position to) {
 
 class Handle final : public Ui::RpWidget {
 public:
-	Handle(QWidget *parent, Fn<void(QPoint, bool)> drag)
+	enum class Phase { Move, Drop, Cancel };
+	using Callback = Fn<void(QPoint, QPoint, Phase)>;
+
+	Handle(QWidget *parent, Callback drag)
 	: RpWidget(parent)
 	, _drag(std::move(drag)) {
+		setCursor(Qt::OpenHandCursor);
+		events() | rpl::on_next([=](not_null<QEvent*> e) {
+			if (e->type() == QEvent::UngrabMouse && _start) {
+				finish(QCursor::pos(), Phase::Cancel);
+			}
+		}, lifetime());
+	}
+
+	void reset() {
+		_start.reset();
+		_active = false;
 		setCursor(Qt::OpenHandCursor);
 	}
 
@@ -222,29 +239,43 @@ private:
 		if (e->button() == Qt::LeftButton) {
 			_start = e->globalPosition().toPoint();
 			setCursor(Qt::ClosedHandCursor);
+			e->accept();
+		} else {
+			e->ignore();
 		}
 	}
 
 	void mouseMoveEvent(QMouseEvent *e) override {
 		const auto point = e->globalPosition().toPoint();
-		if (_start && (_active || (point - *_start).manhattanLength()
-				>= QApplication::startDragDistance())) {
+		if (!_start) return;
+		if (!(e->buttons() & Qt::LeftButton)) {
+			finish(point, Phase::Cancel);
+			return;
+		}
+		if (_active || (point - *_start).manhattanLength()
+				>= QApplication::startDragDistance()) {
 			_active = true;
-			_drag(point, false);
+			_drag(*_start, point, Phase::Move);
+			e->accept();
 		}
 	}
 
 	void mouseReleaseEvent(QMouseEvent *e) override {
 		if (e->button() == Qt::LeftButton) {
-			_start.reset();
-			setCursor(Qt::OpenHandCursor);
-			if (std::exchange(_active, false)) {
-				_drag(e->globalPosition().toPoint(), true);
-			}
+			finish(e->globalPosition().toPoint(), Phase::Drop);
+			e->accept();
 		}
 	}
 
-	Fn<void(QPoint, bool)> _drag;
+
+	void finish(QPoint global, Phase phase) {
+		const auto start = _start;
+		const auto active = _active;
+		reset();
+		if (start && active) _drag(*start, global, phase);
+	}
+
+	Callback _drag;
 	std::optional<QPoint> _start;
 	bool _active = false;
 };
@@ -261,17 +292,54 @@ public:
 		_marker->setAttribute(Qt::WA_TransparentForMouseEvents);
 		_marker->paintRequest() | rpl::on_next([=] {
 			auto p = QPainter(_marker);
-			p.setOpacity(_marker->height() > 2 ? 0.18 : 1.);
-			p.fillRect(_marker->rect(), st::windowActiveTextFg->c);
+			const auto color = st::windowActiveTextFg->c;
+			p.setRenderHint(QPainter::Antialiasing);
+			if (_marker->height() > style::ConvertScale(4)) {
+				auto fill = color;
+				fill.setAlphaF(0.13);
+				p.setBrush(fill);
+				p.setPen(QPen(color, style::ConvertScale(1)));
+				p.drawRoundedRect(_marker->rect().adjusted(1, 1, -1, -1),
+					style::ConvertScale(5), style::ConvertScale(5));
+			} else {
+				p.setPen(Qt::NoPen);
+				p.setBrush(color);
+				p.drawRoundedRect(_marker->rect(), 1, 1);
+			}
 		}, _marker->lifetime());
 		_marker->hide();
+		_scrollTimer.setInterval(16);
+		QObject::connect(&_scrollTimer, &QTimer::timeout, this, [=] { autoScroll(); });
 		rebuild();
+	}
+
+	~Editor() override {
+		resetDrag();
+	}
+
+protected:
+	void hideEvent(QHideEvent *e) override {
+		resetDrag();
+		Ui::VerticalLayout::hideEvent(e);
 	}
 
 private:
 	struct Entry {
 		Position position;
-		Ui::SettingsButton *button;
+		Ui::SettingsButton *button = nullptr;
+		Handle *handle = nullptr;
+		int layoutIndex = 0;
+		int shift = 0;
+		int fromShift = 0;
+		int targetShift = 0;
+	};
+	struct DragState {
+		Position source;
+		DragLogic::Block block;
+		int grab = 0;
+		DragLogic::Target target;
+		QPoint global;
+		bool settling = false;
 	};
 
 	MenuRow &at(Position pos) {
@@ -380,69 +448,246 @@ private:
 		}));
 	}
 
-	void drag(Position from, QPoint global, bool finish) {
-		const auto point = mapFromGlobal(global);
-		const auto canNest = !at(from).id.isEmpty() && at(from).id != kSettings;
-		auto to = Position{ -1, int(_rows.size()) };
-		auto y = _entries.back().button->geometry().bottom();
-		auto h = 2;
+	std::vector<DragLogic::Row> visualRows() {
+		auto result = std::vector<DragLogic::Row>();
+		result.reserve(_entries.size());
 		for (const auto &entry : _entries) {
-			const auto rect = entry.button->geometry();
-			const auto pos = entry.position;
-			if (point.y() > rect.bottom()) {
-				continue;
-			}
-			const auto &row = at(pos);
-			const auto dy = point.y() - rect.top();
-			if (canNest && row.id.isEmpty() && dy >= rect.height() / 4
-				&& dy < rect.height() * 3 / 4) {
-				to = { pos.index, int(row.children.size()) };
-				y = rect.top();
-				h = rect.height();
-			} else if (pos.parent >= 0 && (!canNest
-					|| point.x() < st::settingsButton.iconLeft)) {
-				to = { -1, pos.parent + 1 };
-				y = rect.bottom();
-				for (const auto &other : _entries) {
-					if (other.position.parent == pos.parent) {
-						y = other.button->geometry().bottom();
-					}
-				}
-			} else {
-				const auto after = dy >= rect.height() / 2;
-				to = { pos.parent, pos.index + int(after) };
-				y = after ? rect.bottom() : rect.top();
-				if (after && row.id.isEmpty() && !row.children.empty()) {
-					if (canNest) {
-						to = { pos.index, 0 };
-					} else {
-						for (const auto &other : _entries) {
-							if (other.position.parent == pos.index) {
-								y = other.button->geometry().bottom();
-							}
-						}
-					}
-				}
-			}
-			break;
+			const auto &row = at(entry.position);
+			result.push_back({
+				entry.position,
+				entry.button->y() - entry.shift,
+				entry.button->height(),
+				row.id.isEmpty(),
+				int(row.children.size()),
+			});
 		}
-		if (finish) {
+		return result;
+	}
+
+	void setShift(int index, int shift) {
+		auto &entry = _entries[index];
+		entry.shift = shift;
+		setVerticalShift(entry.layoutIndex, shift);
+	}
+
+	void raiseDraggedRows() {
+		if (!_dragState) return;
+		for (auto i = _dragState->block.first; i < _dragState->block.end; ++i) {
+			_entries[i].button->raise();
+		}
+	}
+
+	void updateMarker(const std::vector<DragLogic::Row> &rows) {
+		if (!_dragState || _dragState->settling) return;
+		const auto &state = *_dragState;
+		const auto &target = state.target;
+		if (!DragLogic::Changes(state.source, target.to)
+			|| !rect().contains(mapFromGlobal(state.global))) {
 			_marker->hide();
-			if (point.x() >= 0 && point.x() < width()) {
-				Move(_rows, from, to);
+			return;
+		}
+		if (target.folderHighlight >= 0) {
+			const auto rect = _entries[target.folderHighlight].button->geometry();
+			_marker->setGeometry(rect.adjusted(2, 1, -2, -1));
+		} else {
+			const auto inset = (target.to.parent < 0)
+				? 0 : st::settingsButton.iconLeft;
+			const auto top = DragLogic::GapTop(rows, state.block, target.boundary);
+			const auto thickness = style::ConvertScale(2);
+			_marker->setGeometry(inset, top, width() - inset, thickness);
+		}
+		_marker->raise();
+		_marker->show();
+		raiseDraggedRows();
+	}
+
+	void animateRows(const std::vector<int> &targets) {
+		auto changed = false;
+		for (auto i = 0, count = int(_entries.size()); i != count; ++i) {
+			changed |= (_entries[i].targetShift != targets[i]);
+		}
+		if (!changed) return;
+		_shiftAnimation.stop();
+		for (auto i = 0, count = int(_entries.size()); i != count; ++i) {
+			auto &entry = _entries[i];
+			entry.fromShift = entry.shift;
+			entry.targetShift = targets[i];
+		}
+		_shiftAnimation.start([=] {
+			if (!_dragState) return;
+			const auto progress = _shiftAnimation.value(1.);
+			for (auto i = 0, count = int(_entries.size()); i != count; ++i) {
+				if (!_dragState->settling && _dragState->block.contains(i)) continue;
+				const auto &entry = _entries[i];
+				setShift(i, int(std::lround(entry.fromShift
+					+ (entry.targetShift - entry.fromShift) * progress)));
+			}
+			updateMarker(visualRows());
+		}, 0., 1., crl::time(160), anim::easeOutCubic);
+	}
+
+	bool insideDropArea(QPoint global) const {
+		if (!rect().contains(mapFromGlobal(global))) return false;
+		if (!_dragScroll) return true;
+		const auto viewport = _dragScroll->viewport();
+		return viewport->rect().contains(viewport->mapFromGlobal(global));
+	}
+
+	void beginDrag(Position from, QPoint start) {
+		const auto rows = visualRows();
+		const auto block = DragLogic::FindBlock(rows, from);
+		if (block.first < 0) return;
+		++_dragSerial;
+		_dragState = DragState{
+			.source = from,
+			.block = block,
+			.grab = std::clamp(mapFromGlobal(start).y() - rows[block.first].top,
+				0, DragLogic::BlockHeight(rows, block) - 1),
+		};
+		for (auto parent = parentWidget(); parent; parent = parent->parentWidget()) {
+			if (const auto scroll = qobject_cast<QScrollArea*>(parent)) {
+				_dragScroll = scroll;
+				break;
+			}
+		}
+		for (auto i = block.first; i < block.end; ++i) {
+			_entries[i].button->setForceRippled(true);
+		}
+		raiseDraggedRows();
+	}
+
+	int scrollDelta(QPoint global) const {
+		if (!_dragScroll) return 0;
+		const auto view = _dragScroll->viewport();
+		const auto point = view->mapFromGlobal(global);
+		if (point.x() < 0 || point.x() >= view->width()) return 0;
+		const auto edge = style::ConvertScale(38);
+		const auto amount = [&](int distance) {
+			return std::clamp(1 + distance / 4, 1, style::ConvertScale(14));
+		};
+		const auto bar = _dragScroll->verticalScrollBar();
+		if (point.y() < edge && bar->value() > bar->minimum()) {
+			return -amount(edge - point.y());
+		}
+		if (point.y() > view->height() - edge && bar->value() < bar->maximum()) {
+			return amount(point.y() - (view->height() - edge));
+		}
+		return 0;
+	}
+
+	void autoScroll() {
+		if (!_dragState || _dragState->settling || !_dragScroll) {
+			_scrollTimer.stop();
+			return;
+		}
+		const auto delta = scrollDelta(_dragState->global);
+		if (!delta) {
+			_scrollTimer.stop();
+			return;
+		}
+		auto bar = _dragScroll->verticalScrollBar();
+		const auto before = bar->value();
+		bar->setValue(before + delta);
+		if (bar->value() != before) updateDrag(_dragState->global);
+	}
+
+	void updateDrag(QPoint global) {
+		if (!_dragState || _dragState->settling) return;
+		auto &state = *_dragState;
+		state.global = global;
+		const auto rows = visualRows();
+		const auto point = mapFromGlobal(global);
+		const auto block = state.block;
+		const auto height = DragLogic::BlockHeight(rows, block);
+		const auto canNest = !at(state.source).id.isEmpty()
+			&& at(state.source).id != kSettings;
+		state.target = DragLogic::ChooseTarget(rows, state.source, canNest,
+			int(_rows.size()), point.x(), point.y(), st::settingsButton.iconLeft);
+		const auto top = std::clamp(point.y() - state.grab,
+			rows.front().top, rows.back().top + rows.back().height - height);
+		const auto draggedShift = top - rows[block.first].top;
+		auto targets = std::vector<int>(_entries.size());
+		for (auto i = 0, count = int(_entries.size()); i != count; ++i) {
+			if (block.contains(i)) {
+				setShift(i, draggedShift);
+				_entries[i].targetShift = draggedShift;
+				targets[i] = draggedShift;
+			} else {
+				targets[i] = DragLogic::NeighborShift(i, block,
+					state.target.boundary, height);
+			}
+		}
+		animateRows(targets);
+		updateMarker(rows);
+		raiseDraggedRows();
+		if (scrollDelta(global)) {
+			if (!_scrollTimer.isActive()) _scrollTimer.start();
+		} else {
+			_scrollTimer.stop();
+		}
+	}
+
+	void resetDrag() {
+		++_dragSerial;
+		_scrollTimer.stop();
+		_shiftAnimation.stop();
+		_marker->hide();
+		if (_dragState) {
+			for (auto i = 0, count = int(_entries.size()); i != count; ++i) {
+				auto &entry = _entries[i];
+				setShift(i, 0);
+				entry.fromShift = entry.targetShift = 0;
+				if (_dragState->block.contains(i)) {
+					entry.button->setForceRippled(false);
+					entry.handle->reset();
+				}
+			}
+		}
+		_dragState.reset();
+		_dragScroll = nullptr;
+	}
+
+	void finishDrag(QPoint global, bool apply) {
+		if (!_dragState || _dragState->settling) return;
+		updateDrag(global);
+		auto &state = *_dragState;
+		const auto rows = visualRows();
+		const auto block = state.block;
+		apply &= insideDropArea(global) && DragLogic::Changes(state.source, state.target.to);
+		const auto destination = state.target.to;
+		const auto source = state.source;
+		const auto height = DragLogic::BlockHeight(rows, block);
+		const auto finalTop = apply
+			? DragLogic::GapTop(rows, block, state.target.boundary)
+			: rows[block.first].top;
+		const auto finalShift = finalTop - rows[block.first].top;
+		state.settling = true;
+		_scrollTimer.stop();
+		_marker->hide();
+		auto targets = std::vector<int>(_entries.size());
+		for (auto i = 0, count = int(_entries.size()); i != count; ++i) {
+			targets[i] = block.contains(i) ? finalShift : apply
+				? DragLogic::NeighborShift(i, block, state.target.boundary, height)
+				: 0;
+		}
+		animateRows(targets);
+		const auto serial = _dragSerial;
+		QTimer::singleShot(180, this, [=] {
+			if (!_dragState || serial != _dragSerial) return;
+			resetDrag();
+			if (apply) {
+				Move(_rows, source, destination);
 				save();
 			}
+		});
+	}
+
+	void drag(Position from, QPoint start, QPoint global, Handle::Phase phase) {
+		if (phase == Handle::Phase::Move) {
+			if (!_dragState) beginDrag(from, start);
+			updateDrag(global);
 		} else {
-			const auto left = (to.parent < 0) ? 0 : st::settingsButton.iconLeft;
-			_marker->setGeometry(left, y, width() - left, h);
-			_marker->raise();
-			_marker->show();
-			for (auto p = parentWidget(); p; p = p->parentWidget()) {
-				if (const auto scroll = qobject_cast<QScrollArea*>(p)) {
-					scroll->ensureWidgetVisible(_marker, 0, 40);
-					break;
-				}
-			}
+			finishDrag(global, phase == Handle::Phase::Drop);
 		}
 	}
 
@@ -455,13 +700,15 @@ private:
 		const auto indent = (pos.parent < 0) ? 0 : st::settingsButton.iconLeft;
 		const auto button = add(object_ptr<Ui::SettingsButton>(
 			this, rpl::single(label(row)), st::settingsButton));
-		_entries.push_back({ pos, button });
+		const auto layoutIndex = count() - 1;
 		auto padding = st::settingsButton.padding;
 		padding.setLeft(padding.left() + indent);
 		button->setPaddingOverride(padding);
-		const auto handle = Ui::CreateChild<Handle>(button, [=](QPoint p, bool done) {
-			drag(pos, p, done);
+		const auto handle = Ui::CreateChild<Handle>(button, [=](
+				QPoint start, QPoint point, Handle::Phase phase) {
+			drag(pos, start, point, phase);
 		});
+		_entries.push_back({ pos, button, handle, layoutIndex });
 		handle->show();
 		button->heightValue() | rpl::on_next([=](int h) {
 			handle->setGeometry(indent, 0, st::settingsButton.padding.left(), h);
@@ -502,6 +749,7 @@ private:
 	}
 
 	void rebuild() {
+		resetDrag();
 		_entries.clear();
 		clear();
 		Settings::AddButtonWithIcon(this, rpl::single(Tr(String::MainMenuFolder)),
@@ -531,6 +779,11 @@ private:
 	QMap<QString, QString> _labels;
 	std::vector<Entry> _entries;
 	Ui::RpWidget *_marker = nullptr;
+	std::optional<DragState> _dragState;
+	QPointer<QScrollArea> _dragScroll;
+	QTimer _scrollTimer;
+	Ui::Animations::Simple _shiftAnimation;
+	int _dragSerial = 0;
 };
 
 class FolderButton final : public Ui::SettingsButton {

@@ -906,6 +906,12 @@ The rename dialog uses Telegram's native name field and two footer buttons.
 Delete a folder from its right-click menu and confirm; its items remain.
 The help footer uses a native top divider without a bottom shadow; the settings
 layer's bottom rounding uses the same theme divider background.
+Dragging uses Telegram's native vertical-layout row shifts and easing:
+the dragged row (or whole folder with children) follows the pointer, surrounding
+rows move to open a gap, and a folder is highlighted for nesting. Edge scrolling
+works during a drag, and dropping outside the panel or losing the mouse grab
+restores the original order. Moves persist only after a valid drop. The target
+and gap calculation has standalone tests.
 Move and rename a button, create a folder, drag a button in and out, then restart and verify
 the order. Check that empty folders disappear from the actual menu, deleting
 a folder preserves its buttons and hiding Night Mode or Capture Guard leaves
