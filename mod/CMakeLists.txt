@@ -218,6 +218,8 @@ if (TARGET Telegram)
         ${CMAKE_CURRENT_SOURCE_DIR}/localization/mod_localization_strings.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/messagedetails/mod_message_details.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/messagedetails/mod_message_details.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/mainmenu/mod_main_menu.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/mainmenu/mod_main_menu.h
         ${CMAKE_CURRENT_SOURCE_DIR}/msghistory/mod_msg_history.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/msghistory/mod_msg_history.h
         ${CMAKE_CURRENT_SOURCE_DIR}/msghistory/mod_msg_history_icons.cpp

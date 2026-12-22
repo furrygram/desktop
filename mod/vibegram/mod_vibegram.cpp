@@ -8,6 +8,7 @@ It is kept outside the official Telegram source tree.
 #include "mod/auth/mod_auth.h"
 #include "mod/lastseen/mod_lastseen.h"
 #include "mod/localization/mod_localization.h"
+#include "mod/mainmenu/mod_main_menu.h"
 #include "mod/msghistory/mod_msg_history.h"
 #include "mod/msghistorycleanup/mod_history_cleanup.h"
 #include "mod/streamermode/phonespoiler/mod_phone_spoiler.h"
@@ -147,6 +148,7 @@ void BuildVersionInfo(SectionBuilder &builder) {
 [[nodiscard]] Settings::Type NotSortedSettingsId();
 [[nodiscard]] Settings::Type StreamerModeSettingsId();
 [[nodiscard]] Settings::Type MessageHistorySettingsId();
+[[nodiscard]] Settings::Type MainMenuSettingsId();
 
 void BuildAuthStatus(SectionBuilder &builder) {
 	const auto controller = builder.controller();
@@ -287,6 +289,13 @@ void BuildCategories(SectionBuilder &builder) {
 			u"vibegram"_q,
 		},
 	});
+	builder.addSectionButton({
+		.title = rpl::single(Localization::Tr(
+			Localization::String::CategoryMainMenu)),
+		.targetSection = MainMenuSettingsId(),
+		.icon = { &st::menuIconChats },
+		.keywords = { u"sidebar"_q, u"боковое меню"_q },
+	});
 }
 
 void BuildLinks(SectionBuilder &builder) {
@@ -412,6 +421,18 @@ private:
 	void setupContent();
 };
 
+class MainMenuSection final : public Section<MainMenuSection> {
+public:
+	MainMenuSection(
+		QWidget *parent,
+		not_null<Window::SessionController*> controller);
+
+	[[nodiscard]] rpl::producer<QString> title() override;
+
+private:
+	void setupContent();
+};
+
 const auto kNotSortedMeta = BuildHelper({
 	.id = NotSortedSection::Id(),
 	.parentId = VibeGramSection::Id(),
@@ -437,6 +458,15 @@ const auto kMessageHistoryMeta = BuildHelper({
 	.icon = &st::menuIconArchive,
 }, [](SectionBuilder &builder) {
 	BuildMessageHistoryContent(builder);
+});
+
+const auto kMainMenuMeta = BuildHelper({
+	.id = MainMenuSection::Id(),
+	.parentId = VibeGramSection::Id(),
+	.title = &tr::lng_menu_settings,
+	.icon = &st::menuIconChats,
+}, [](SectionBuilder &builder) {
+	Mod::MainMenu::AddSettings(builder);
 });
 
 NotSortedSection::NotSortedSection(
@@ -493,6 +523,24 @@ void MessageHistorySection::setupContent() {
 	Ui::ResizeFitChild(this, content);
 }
 
+MainMenuSection::MainMenuSection(
+	QWidget *parent,
+	not_null<Window::SessionController*> controller)
+: Section(parent, controller) {
+	setupContent();
+}
+
+rpl::producer<QString> MainMenuSection::title() {
+	return rpl::single(
+		Localization::Tr(Localization::String::CategoryMainMenu));
+}
+
+void MainMenuSection::setupContent() {
+	const auto content = Ui::CreateChild<Ui::VerticalLayout>(this);
+	build(content, kMainMenuMeta.build);
+	Ui::ResizeFitChild(this, content);
+}
+
 Settings::Type NotSortedSettingsId() {
 	return NotSortedSection::Id();
 }
@@ -503,6 +551,10 @@ Settings::Type StreamerModeSettingsId() {
 
 Settings::Type MessageHistorySettingsId() {
 	return MessageHistorySection::Id();
+}
+
+Settings::Type MainMenuSettingsId() {
+	return MainMenuSection::Id();
 }
 
 } // namespace

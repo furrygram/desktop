@@ -608,6 +608,11 @@ Audit log of changes made to official Telegram Desktop source files.
 - Introduced in commit: 98e4ba7381
 
 ### 43. Telegram/SourceFiles/window/window_main_menu.cpp
+- 2026-12-22: MainMenu::setupMenu delegates row visibility to mod/mainmenu.
+  Telegram constructs the buttons and owns the night toggle here. Keep that
+  toggle alive when hidden and preserve Wallet and News availability checks.
+  Verify by hiding and restoring rows in Side Menu, reopening the menu and
+  switching themes. Settings must remain accessible.
 - Change: added include "mod/streamermode/mod_streamermode.h"; at the end of
   MainMenu::setupMenu(), right after the Night Mode toggle, calls
   Mod::StreamerMode::AddMainMenuToggle(_menu).

@@ -827,6 +827,19 @@ covers digit span scanning, length bounds and phone filtering;
 marker corrections. They do not replace an application-level smoke test with
 real accounts.
 
+## Side Menu
+
+The FurryGram Side Menu section in Settings controls which shortcuts appear
+when the menu opens. Preferences are shared across accounts in the local
+profile. Each item uses a stable `mainmenu.visible.<item>` boolean in mod
+storage and defaults to visible. Telegram still decides whether Wallet and
+News are available. Settings stays visible so every change is reversible.
+
+Keep item keys and settings in `mod/mainmenu/`. The integration point is
+`Window::MainMenu::setupMenu`. After a Telegram update, hide all shortcuts,
+reopen the menu, restore them via Settings and verify persistence after a
+restart. Hiding Night Mode or Capture Guard must leave its state unchanged.
+
 ## Updating upstream
 
 Keep upstream release tags as merge sources and keep feature code in `mod/`.

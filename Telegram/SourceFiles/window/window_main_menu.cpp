@@ -36,6 +36,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_domain.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
+#include "mod/mainmenu/mod_main_menu.h"
 #include "mod/streamermode/mod_streamermode.h"
 #include "settings/sections/settings_advanced.h"
 #include "settings/sections/settings_calls.h"
@@ -652,14 +653,16 @@ void MainMenu::showFinished() {
 }
 
 void MainMenu::setupMenu() {
+	namespace Sidebar = Mod::MainMenu;
 	using namespace Settings;
 
 	const auto controller = _controller;
 	const auto addAction = [&](
 			rpl::producer<QString> text,
-			IconDescriptor &&descriptor) {
+			IconDescriptor &&descriptor,
+			const char16_t *item = nullptr) {
 		return AddButtonWithIcon(
-			_menu,
+			Sidebar::Container(_menu, item),
 			std::move(text),
 			st::mainMenuButton,
 			std::move(descriptor));
@@ -689,9 +692,10 @@ void MainMenu::setupMenu() {
 		return result->entity();
 	};
 	if (!_controller->session().supportMode()) {
-		_menu->add(
+		const auto profile = Sidebar::Container(_menu, Sidebar::kProfile);
+		profile->add(
 			CreateButtonWithIcon(
-				_menu,
+				profile,
 				tr::lng_menu_my_profile(),
 				st::mainMenuButton,
 				{ &st::menuIconProfile })
@@ -702,13 +706,14 @@ void MainMenu::setupMenu() {
 
 		SetupMenuBots(_menu, controller);
 
-		_menu->add(
-			object_ptr<Ui::PlainShadow>(_menu),
+		profile->add(
+			object_ptr<Ui::PlainShadow>(profile),
 			{ 0, st::mainMenuSkip, 0, st::mainMenuSkip });
 
 		AddMyChannelsBox(addAction(
 			tr::lng_create_group_title(),
-			{ &st::menuIconGroups }
+			{ &st::menuIconGroups },
+			Sidebar::kGroup
 		), controller, true)->addClickHandler([=](Qt::MouseButton which) {
 			if (which == Qt::LeftButton) {
 				controller->showNewGroup();
@@ -717,7 +722,8 @@ void MainMenu::setupMenu() {
 
 		AddMyChannelsBox(addAction(
 			tr::lng_create_channel_title(),
-			{ &st::menuIconChannel }
+			{ &st::menuIconChannel },
+			Sidebar::kChannel
 		), controller, false)->addClickHandler([=](Qt::MouseButton which) {
 			if (which == Qt::LeftButton) {
 				controller->showNewChannel();
@@ -726,19 +732,22 @@ void MainMenu::setupMenu() {
 
 		addAction(
 			tr::lng_menu_contacts(),
-			{ &st::menuIconUserShow }
+			{ &st::menuIconUserShow },
+			Sidebar::kContacts
 		)->setClickedCallback([=] {
 			controller->show(PrepareContactsBox(controller));
 		});
 		addAction(
 			tr::lng_menu_calls(),
-			{ &st::menuIconPhone }
+			{ &st::menuIconPhone },
+			Sidebar::kCalls
 		)->setClickedCallback([=] {
 			::Calls::ShowCallsBox(controller);
 		});
 		addAction(
 			tr::lng_saved_messages(),
-			{ &st::menuIconSavedMessages }
+			{ &st::menuIconSavedMessages },
+			Sidebar::kSaved
 		)->setClickedCallback([=] {
 			controller->showPeerHistory(controller->session().user());
 		});
@@ -748,7 +757,8 @@ void MainMenu::setupMenu() {
 			{ &st::walletMenuIcon },
 			session->appConfig().value(
 			) | rpl::map([=] {
-				return session->appConfig().walletAvailable();
+				return session->appConfig().walletAvailable()
+					&& Sidebar::Visible(Sidebar::kWallet);
 			}) | rpl::distinct_until_changed(),
 			QDate(2026, 10, 9),
 			14
@@ -770,7 +780,9 @@ void MainMenu::setupMenu() {
 		const auto news = addBadgedAction(
 			tr::lng_menu_news(),
 			{ &st::menuIconNews },
-			Api::NewsAvailableValue(session),
+			Sidebar::Visible(Sidebar::kNews)
+				? Api::NewsAvailableValue(session)
+				: rpl::single(false),
 			QDate(2026, 12, 3));
 		news->setClickedCallback([=] {
 			showNews(news->clickModifiers());
@@ -818,7 +830,8 @@ void MainMenu::setupMenu() {
 
 	_nightThemeToggle = addAction(
 		tr::lng_menu_night_mode(),
-		{ &st::menuIconNightMode }
+		{ &st::menuIconNightMode },
+		Sidebar::kNight
 	)->toggleOn(_nightThemeSwitches.events_starting_with(
 		Window::Theme::IsNightMode()
 	));
@@ -855,7 +868,9 @@ void MainMenu::setupMenu() {
 		}
 	}, _nightThemeToggle->lifetime());
 
-	Mod::StreamerMode::AddMainMenuToggle(_menu);
+	if (Sidebar::Visible(Sidebar::kCapture)) {
+		Mod::StreamerMode::AddMainMenuToggle(_menu);
+	}
 }
 
 void MainMenu::resizeEvent(QResizeEvent *e) {

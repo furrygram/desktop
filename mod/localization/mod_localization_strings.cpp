@@ -267,6 +267,8 @@ extern const Translation kTranslations[] = {
 	{ u"Всегда сохранять: группы", u"Always save: groups" },
 	{ u"Всегда сохранять: каналы", u"Always save: channels" },
 	{ u"Недоступный чат", u"Unavailable chat" },
+	{ u"Боковое меню", u"Side Menu" },
+	{ u"Показывать в боковом меню", u"Show in Side Menu" },
 };
 
 static_assert(

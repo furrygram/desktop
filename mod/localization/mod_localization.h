@@ -290,6 +290,9 @@ enum class String {
 	DeletedFilesIncludeBoxChannels,
 	DeletedFilesInaccessibleChat,
 
+	CategoryMainMenu,
+	MainMenuVisible,
+
 	Count,
 };
 
