@@ -5,6 +5,7 @@ It is kept outside the official Telegram source tree.
 #include "mod/vibegram/mod_vibegram.h"
 
 #include "mod/ads/mod_ads.h"
+#include "mod/linkcleaner/mod_link_cleaner.h"
 #include "mod/auth/mod_auth.h"
 #include "mod/brand/mod_brand.h"
 #include "mod/lastseen/mod_lastseen.h"
@@ -223,6 +224,16 @@ void BuildNotSortedContent(SectionBuilder &builder) {
 	BuildApproximateLastSeen(builder);
 	Mod::ProfileId::AddDisplaySettings(builder);
 	BuildHideAds(builder);
+	builder.addButton({
+		.id = u"vibegram/clean_tracking_links"_q,
+		.title = rpl::single(Localization::Tr(Localization::String::CleanTrackingLinks)),
+		.st = &st::settingsButtonNoIcon,
+		.toggled = rpl::single(Mod::LinkCleaner::Enabled()),
+		.onClick = [] {
+			Mod::LinkCleaner::SetEnabled(!Mod::LinkCleaner::Enabled());
+		},
+		.keywords = { u"tracking"_q, u"utm"_q, u"links"_q, u"ссылки"_q },
+	});
 	builder.addSkip();
 }
 

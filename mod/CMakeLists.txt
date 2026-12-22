@@ -73,6 +73,11 @@ function(mod_add_test module source library)
     add_test(NAME mod_${module} COMMAND ${target})
 endfunction()
 
+mod_add_logic_library(mod_link_cleaner_logic
+    linkcleaner/mod_link_cleaner_logic.cpp
+    linkcleaner/mod_link_cleaner_logic.h
+)
+
 mod_add_logic_library(mod_accounts
     accounts/mod_accounts.cpp
     accounts/mod_accounts.h
@@ -169,6 +174,7 @@ endif()
 if (TARGET Telegram)
     target_link_libraries(Telegram PRIVATE
         tdesktop::mod_accounts
+        mod_link_cleaner_logic
         mod_lastseen_logic
         mod_phone_spoiler_logic
         mod_username_spoiler_logic
@@ -204,6 +210,8 @@ if (TARGET Telegram)
         ${CMAKE_CURRENT_SOURCE_DIR}/deletedsaver/mod_deleted_saver_logic.h
         ${CMAKE_CURRENT_SOURCE_DIR}/deletedsaver/mod_deleted_saver_ui.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/deletedsaver/mod_deleted_saver_ui.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/linkcleaner/mod_link_cleaner.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/linkcleaner/mod_link_cleaner.h
         ${CMAKE_CURRENT_SOURCE_DIR}/ads/mod_ads.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/ads/mod_ads.h
         ${CMAKE_CURRENT_SOURCE_DIR}/buttoncopy/mod_button_copy.cpp
@@ -283,6 +291,7 @@ endif()
 
 enable_testing()
 
+mod_add_test(linkcleaner tests/test_link_cleaner.cpp mod_link_cleaner_logic)
 mod_add_test(accounts tests/test_accounts.cpp tdesktop::mod_accounts)
 mod_add_test(lastseen tests/test_lastseen.cpp mod_lastseen_logic)
 mod_add_test(phonespoiler tests/test_phone_spoiler.cpp mod_phone_spoiler_logic)

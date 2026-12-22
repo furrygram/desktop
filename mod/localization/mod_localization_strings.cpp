@@ -276,6 +276,7 @@ extern const Translation kTranslations[] = {
 	{ u"Не удалось сохранить меню", u"Could not save menu" },
 	{ u"Включить защиту от захвата", u"Enable Capture Guard" },
 	{ u"Отключить защиту от захвата", u"Disable Capture Guard" },
+	{ u"Очищать ссылки от рекламных параметров", u"Remove tracking parameters from pasted links" },
 };
 
 static_assert(

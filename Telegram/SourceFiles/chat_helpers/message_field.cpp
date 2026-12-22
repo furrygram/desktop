@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "chat_helpers/message_field.h"
+#include "mod/linkcleaner/mod_link_cleaner.h"
 
 #include "base/qthelp_url.h"
 #include "base/unixtime.h"
@@ -1773,7 +1774,11 @@ Ui::InputField::MimeDataHook WrappedMessageFieldMimeHook(
 			field->textCursor().insertText(text);
 			return true;
 		}
-		return originalHook ? originalHook(data, action) : false;
+		if (originalHook && originalHook(data, action)) {
+			return true;
+		}
+		return action == Ui::InputField::MimeAction::Insert
+			&& Mod::LinkCleaner::TryPaste(field, data);
 	};
 }
 

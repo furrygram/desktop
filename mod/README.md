@@ -912,6 +912,14 @@ After merging a new upstream tag, resolve conflicts at the thin call sites in
 the files listed above, rebuild, and rerun the module tests plus an account
 smoke test (add at least a fourth account, restart, switch between accounts).
 
+## Link cleaner (desktop)
+
+Optional, disabled by default. In FurryGram settings, enable the tracking link
+toggle to clean pasted single plain-text HTTP(S) URLs. Only known tracking keys
+are removed. Equivalent browser HTML anchors are also supported. Signed/authentication URLs, formatted clipboard content, file
+attachments, typed links and drops retain their original behavior. The original
+clipboard is never changed. Unit tests cover exact query/fragment preservation.
+
 ## Cross-platform parity (desktop / Android)
 
 Shared contract and module matrix are kept in sync with Android
