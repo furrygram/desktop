@@ -20,6 +20,7 @@
 #include <QtCore/QSet>
 #include <QtCore/QPointer>
 #include <QtCore/QTimer>
+#include <QtCore/QUuid>
 #include <QtGui/QPainterPath>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QScrollArea>
@@ -44,6 +45,8 @@ struct MenuRow {
 	QString name;
 	bool visible = true;
 	std::vector<MenuRow> children;
+	QString folderId;
+	bool expanded = false;
 };
 
 QString Clean(QString name) {
@@ -66,6 +69,31 @@ auto Defaults() {
 	};
 }
 
+// Older layouts have no folder IDs. Keep their original array positions
+// as stable IDs until the editor writes the layout with explicit IDs.
+QString FolderId(const QJsonObject &obj, int index) {
+	return obj.value(u"folderId"_q).toString(u"legacy-"_q + QString::number(index));
+}
+
+bool WriteLayout(const QJsonArray &layout) {
+	return Storage::ConfigSet(kLayout, QString::fromUtf8(
+		QJsonDocument(layout).toJson(QJsonDocument::Compact)));
+}
+
+bool SetExpanded(const QString &id, bool expanded) {
+	auto layout = QJsonDocument::fromJson(
+		Storage::ConfigString(kLayout).toUtf8()).array();
+	for (auto i = 0; i < layout.size(); ++i) {
+		auto obj = layout.at(i).toObject();
+		if (obj.value(u"items"_q).isArray() && FolderId(obj, i) == id) {
+			obj.insert(u"expanded"_q, expanded);
+			layout.replace(i, obj);
+			return WriteLayout(layout);
+		}
+	}
+	return false;
+}
+
 std::vector<MenuRow> Load(bool reset = false) {
 	const auto data = reset ? QString() : Storage::ConfigString(kLayout);
 	const auto defaults = Defaults();
@@ -85,14 +113,17 @@ std::vector<MenuRow> Load(bool reset = false) {
 			id == kSettings || obj.value(u"visible"_q).toBool(true),
 		});
 	};
-	for (const auto value : QJsonDocument::fromJson(data.toUtf8()).array()) {
-		const auto obj = value.toObject();
+	const auto layout = QJsonDocument::fromJson(data.toUtf8()).array();
+	for (auto i = 0; i < layout.size(); ++i) {
+		const auto obj = layout.at(i).toObject();
 		const auto items = obj.value(u"items"_q);
 		if (!items.isArray()) {
 			button(obj, rows);
 			continue;
 		}
 		auto folder = MenuRow{ {}, Clean(obj.value(u"name"_q).toString()) };
+		folder.folderId = FolderId(obj, i);
+		folder.expanded = obj.value(u"expanded"_q).toBool();
 		if (folder.name.isEmpty()) {
 			folder.name = Tr(String::MainMenuFolder);
 		}
@@ -117,6 +148,8 @@ QJsonArray Serialize(const std::vector<MenuRow> &rows) {
 		auto obj = QJsonObject();
 		if (row.id.isEmpty()) {
 			obj.insert(u"items"_q, Serialize(row.children));
+			obj.insert(u"folderId"_q, row.folderId);
+			obj.insert(u"expanded"_q, row.expanded);
 		} else {
 			obj.insert(u"id"_q, row.id);
 			obj.insert(u"visible"_q, row.visible);
@@ -245,9 +278,19 @@ private:
 	}
 
 	void save(bool refresh = true) {
-		const auto json = QJsonDocument(Serialize(_rows));
-		if (!Storage::ConfigSet(kLayout, QString::fromUtf8(
-				json.toJson(QJsonDocument::Compact)))) {
+		// Another window may have toggled a folder while settings were open.
+		auto expanded = QSet<QString>();
+		for (const auto &row : Load()) {
+			if (row.expanded) {
+				expanded.insert(row.folderId);
+			}
+		}
+		for (auto &row : _rows) {
+			if (row.id.isEmpty()) {
+				row.expanded = expanded.contains(row.folderId);
+			}
+		}
+		if (!WriteLayout(Serialize(_rows))) {
 			_controller->showToast(Tr(String::MainMenuFailed));
 			_rows = Load();
 			refresh = true;
@@ -284,7 +327,9 @@ private:
 					auto &row = at(*pos);
 					row.name = (name == _labels.value(row.id)) ? QString() : name;
 				} else {
-					_rows.insert(_rows.begin(), MenuRow{ {}, name });
+					auto created = MenuRow{ {}, name };
+					created.folderId = QUuid::createUuid().toString(QUuid::WithoutBraces);
+					_rows.insert(_rows.begin(), std::move(created));
 				}
 				save();
 				box->closeBox();
@@ -537,14 +582,18 @@ Layout::Layout(not_null<Ui::VerticalLayout*> menu) : _menu(menu) {
 		}
 		const auto header = Wrap(menu);
 		const auto body = Wrap(menu, st::mainMenuButton.iconLeft);
-		body->toggle(false, anim::type::instant);
+		body->toggle(row.expanded, anim::type::instant);
 		const auto button = header->entity()->add(
 			object_ptr<FolderButton>(header->entity(), row.name));
 		body->toggledValue() | rpl::on_next([=](bool expanded) {
 			button->setExpanded(expanded);
 		}, button->lifetime());
-		button->setClickedCallback([=] {
-			body->toggle(!body->toggled(), anim::type::normal);
+		button->setClickedCallback([body, id = row.folderId] {
+			const auto expanded = !body->toggled();
+			body->toggle(expanded, anim::type::normal);
+			if (!SetExpanded(id, expanded)) {
+				LOG(("Failed to save sidebar folder state."));
+			}
 		});
 		for (const auto &child : row.children) {
 			add(body->entity(), child);

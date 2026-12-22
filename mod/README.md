@@ -843,7 +843,9 @@ Deleting a folder promotes its children in order. Reset restores the default
 order, names and visibility. Settings is always visible at the root.
 
 The editor stores a single JSON array in `mainmenu.layout.v1` in the local
-profile, shared across accounts. Until the first save, visibility comes from
+profile, shared across accounts. Each folder remembers its expanded state
+by stable ID across renames, moves and restarts. New folders and older folders
+without saved state start collapsed. Until the first save, visibility comes from
 the existing `mainmenu.visible.<item>` keys. Keep IDs stable in `mod/mainmenu/`.
 Unknown and duplicate buttons are ignored, missing ones appended. Only the
 root can contain folders. Telegram still determines Wallet and News availability.
