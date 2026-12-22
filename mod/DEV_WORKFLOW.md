@@ -91,3 +91,19 @@ D:\VibeGram\desktop\scripts\dev_run.cmd
 
 Перенести уже собранное дерево `out` в `deps` без полной пересборки нельзя:
 старые абсолютные пути зашиты в CMake-кэш и объектные файлы.
+
+## Обновление по релизам Telegram
+
+Ветка `dev` в форке идёт по релизным тегам Telegram Desktop (`v7.5.3`,
+затем `v7.5.4`, …), а не по ежедневному `upstream/dev`. Обновление:
+
+```powershell
+git fetch upstream --tags
+git merge v7.5.4      # следующий релизный тег
+```
+
+После merge разрешить конфликты в `mod/` по `mod/ORIGINAL_CHANGES.md`,
+при смене пинов зависимостей пересобрать нужные этапы
+`Telegram\build\prepare\win.bat`, затем `configure.cmd`, `dev_build.cmd`
+и `test_mod.cmd`. До следующего релиза ветка `dev` не подтягивает
+промежуточные коммиты `upstream/dev`.
