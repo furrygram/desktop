@@ -130,6 +130,9 @@ void AddSettings(::Settings::Builder::SectionBuilder &builder) {
 		},
 	});
 
+	builder.addSkip();
+	builder.addDivider();
+
 	Mod::DeletedSaver::AddSettings(builder);
 
 	builder.addSkip();

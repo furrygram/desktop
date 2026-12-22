@@ -308,6 +308,9 @@ void BuildSourceContent(
 		content,
 		st::defaultVerticalListSkip + st::settingsPrivacySkipTop);
 	Ui::AddDivider(content);
+	Ui::AddSubsectionTitle(
+		content,
+		rpl::single(ExceptionsSectionTitle()));
 
 	auto modeValue = RulesValue() | rpl::map([=](const Rules &rules) {
 		return RuleFor(rules, source).mode;
@@ -425,6 +428,7 @@ void AddSettings(::Settings::Builder::SectionBuilder &builder) {
 		}, toggle->lifetime());
 	}
 	builder.addSkip();
+	builder.addDivider();
 }
 
 } // namespace Mod::DeletedSaver

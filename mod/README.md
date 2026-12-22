@@ -139,7 +139,10 @@ constants and tests stay here.
   saved files and edit-history revisions are unaffected. `mod_deleted_saver_logic`
   is pure C++ (rules, classifier, JSON), `mod_deleted_saver` is the
   storage/reactive adapter, `mod_deleted_saver_ui` renders the main rows,
-  four detail sections, and privacy-style peer picker. Tests:
+  four detail sections (with «Добавить исключения» heading, «Никогда не
+  сохранять» / «Всегда сохранять» actions), and privacy-style peer picker.
+  Main Message History blocks are separated with `builder.addDivider()`.
+  Tests:
   `mod_deletedsaver` and `mod_msghistory`.
 - `tests/` - standalone module tests.
 - `CMakeLists.txt` — builds the modules, links them into `Telegram` and

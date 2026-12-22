@@ -119,6 +119,8 @@ void AddSettings(Settings::Builder::SectionBuilder &builder) {
 			u"vibegram"_q,
 		},
 	});
+	builder.addSkip();
+	builder.addDivider();
 }
 
 DeletionResult ExecuteDeletion(
