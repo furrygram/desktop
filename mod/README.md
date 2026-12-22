@@ -142,7 +142,8 @@ constants and tests stay here.
   four detail sections (with «Добавить исключения» heading, «Никогда не
   сохранять» / «Всегда сохранять» actions), and privacy-style peer picker.
   Main Message History blocks are separated with `builder.addDivider()`.
-  Tests:
+  Category rows share one full-row hover across the separate toggle via a
+  local `SeparatedToggleHover` filter. Tests:
   `mod_deletedsaver` and `mod_msghistory`.
 - `tests/` - standalone module tests.
 - `CMakeLists.txt` — builds the modules, links them into `Telegram` and

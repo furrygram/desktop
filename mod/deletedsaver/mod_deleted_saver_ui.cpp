@@ -32,6 +32,9 @@ It is kept outside the official Telegram source tree.
 #include "styles/style_menu_icons.h"
 #include "styles/style_settings.h"
 
+#include <QtCore/QEvent>
+#include <QtGui/QCursor>
+
 #include <algorithm>
 #include <array>
 #include <memory>
@@ -43,6 +46,41 @@ namespace {
 
 using namespace ::Settings;
 using namespace Logic;
+
+class SeparatedToggleHover final : public QObject {
+public:
+	SeparatedToggleHover(
+		not_null<Ui::SettingsButton*> row,
+		not_null<Ui::SettingsButton*> toggle)
+	: QObject(row.get())
+	, _row(row.get())
+	, _toggle(toggle.get()) {
+		_row->installEventFilter(this);
+		_toggle->installEventFilter(this);
+	}
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override {
+		const auto type = event->type();
+		if (type != QEvent::Enter && type != QEvent::Leave) {
+			return QObject::eventFilter(watched, event);
+		}
+		const auto inside = _row->rect().contains(
+			_row->mapFromGlobal(QCursor::pos()))
+			&& _row->window()->isActiveWindow();
+		setOver(inside);
+		return inside && type == QEvent::Leave;
+	}
+
+private:
+	void setOver(bool over) {
+		_row->setSynteticOver(over);
+		_toggle->setSynteticOver(over);
+	}
+
+	Ui::SettingsButton *_row = nullptr;
+	Ui::SettingsButton *_toggle = nullptr;
+};
 
 constexpr auto kSources = std::array{
 	Source::Private,
@@ -418,6 +456,7 @@ void AddSettings(::Settings::Builder::SectionBuilder &builder) {
 			row,
 			st::settingsButton,
 			RuleFor(GetRules(), source).enabled);
+		new SeparatedToggleHover(row, toggle);
 		RulesValue() | rpl::map([=](const Rules &rules) {
 			return RuleFor(rules, source).enabled;
 		}) | rpl::on_next([=](bool enabled) {
