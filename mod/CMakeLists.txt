@@ -272,6 +272,7 @@ if (TARGET Telegram)
         ${CMAKE_CURRENT_SOURCE_DIR}/userlookup/mod_user_lookup.h
         ${CMAKE_CURRENT_SOURCE_DIR}/userlookup/mod_user_lookup_logic.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/userlookup/mod_user_lookup_logic.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/vibegram/mod_tray_icon.h
         ${CMAKE_CURRENT_SOURCE_DIR}/vibegram/mod_vibegram.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/vibegram/mod_vibegram.h
         ${CMAKE_CURRENT_SOURCE_DIR}/vibegram/mod_vibegram.qrc

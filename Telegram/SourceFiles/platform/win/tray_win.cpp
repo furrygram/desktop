@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/version.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
+#include "mod/vibegram/mod_tray_icon.h"
 #include "storage/localstorage.h"
 #include "tray.h"
 #include "ui/painter.h"
@@ -105,7 +106,8 @@ bool DarkTasbarValueValid/* = false*/;
 		Window::CounterLayerArgs &&args,
 		bool supportMode,
 		bool smallIcon,
-		bool monochrome) {
+		bool monochrome,
+		bool forTray = false) {
 	static auto ScaledLogo = base::flat_map<int, QImage>();
 	static auto ScaledLogoNoMargin = base::flat_map<int, QImage>();
 	static auto ScaledLogoDark = base::flat_map<int, QImage>();
@@ -121,6 +123,9 @@ bool DarkTasbarValueValid/* = false*/;
 		: ScaledLogo;
 
 	auto result = [&] {
+		if (forTray) {
+			return Mod::VibeGram::TrayPlane(args.size, darkMode.value_or(true));
+		}
 		if (const auto it = scaled.find(args.size); it != scaled.end()) {
 			return it->second;
 		} else if (monochrome && darkMode) {
@@ -220,14 +225,15 @@ void Tray::updateIcon() {
 	// Force Qt to use right icon size, not the larger one.
 	QIcon forTrayIcon;
 	forTrayIcon.addPixmap(
-		Tray::IconWithCounter(
+		Ui::PixmapFromImage(ImageIconWithCounter(
 			CounterLayerArgs(
 				GetSystemMetrics(SM_CXSMICON),
 				Core::App().unreadBadge(),
 				Core::App().unreadBadgeMuted()),
+			session && session->supportMode(),
 			true,
 			Core::App().settings().trayIconMonochrome(),
-			session && session->supportMode()));
+			true)));
 	_icon->updateIcon(forTrayIcon);
 	_icon->updateToolTip(Core::TrayIconToolTip());
 }

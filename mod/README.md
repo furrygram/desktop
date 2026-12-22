@@ -827,6 +827,13 @@ covers digit span scanning, length bounds and phone filtering;
 marker corrections. They do not replace an application-level smoke test with
 real accounts.
 
+## Windows tray
+
+`vibegram/mod_tray_icon.h` draws a transparent paper plane at the requested
+system icon size. The taskbar theme selects the brand color. Telegram still
+draws the unread dot in monochrome mode or the numeric badge in regular mode.
+The window icon and the settings logo are independent.
+
 ## Side Menu
 
 In Settings → FurryGram → Side Menu, drag rows to reorder them or drop

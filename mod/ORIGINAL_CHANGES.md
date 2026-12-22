@@ -801,6 +801,13 @@ Audit log of changes made to official Telegram Desktop source files.
   only the include and the single Start call.
 - Introduced in commit: desktop auth/storage/blobs commit (2026-12-21)
 
+### 56. Telegram/SourceFiles/platform/win/tray_win.cpp
+- 2026-12-22: Tray::updateIcon explicitly selects Mod::VibeGram::TrayPlane
+  inside ImageIconWithCounter. This private Windows renderer owns the taskbar
+  theme and unread overlays and is shared with window icons. Verify a pink
+  plane on dark taskbars, berry on light, dot or counter when unread, and
+  unchanged window icons.
+
 ## Custom code location
 
 All custom implementation is outside the upstream source paths above:
