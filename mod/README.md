@@ -832,7 +832,8 @@ real accounts.
 `vibegram/mod_tray_icon.h` draws a transparent paper plane at the requested
 system icon size. The taskbar theme selects the brand color. Telegram still
 draws the unread dot in monochrome mode or the numeric badge in regular mode.
-The window icon and the settings logo are independent.
+The tray tooltip is "Furrygram Desktop", with the unread counter in parentheses
+when non-zero. The window icon and the settings logo are independent.
 
 ## Side Menu
 

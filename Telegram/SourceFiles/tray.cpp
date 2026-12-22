@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/core_settings.h"
 #include "core/version.h"
 #include "lang/lang_keys.h"
+#include "mod/vibegram/mod_tray_icon.h"
 #include "platform/platform_notifications_manager.h"
 #include "platform/platform_specific.h"
 #include "tray_accounts_menu.h"
@@ -20,10 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace Core {
 
 QString TrayIconToolTip() {
-	const auto counter = Core::App().unreadBadge();
-	return (counter > 0)
-		? u"%1 (%2)"_q.arg(AppName.utf16()).arg(counter)
-		: AppName.utf16();
+	return Mod::VibeGram::TrayToolTip(Core::App().unreadBadge());
 }
 
 Tray::Tray() {

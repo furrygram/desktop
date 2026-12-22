@@ -808,6 +808,16 @@ Audit log of changes made to official Telegram Desktop source files.
   plane on dark taskbars, berry on light, dot or counter when unread, and
   unchanged window icons.
 
+### 57. Telegram/SourceFiles/tray.cpp
+- 2026-12-22: included "mod/vibegram/mod_tray_icon.h"; Core::TrayIconToolTip()
+  returns Mod::VibeGram::TrayToolTip(Core::App().unreadBadge()).
+- Purpose: show "Furrygram Desktop" (with the unread counter in parentheses
+  when non-zero) in the system tray tooltip instead of "Telegram Desktop";
+  the string lives in mod/ and AppName stays unchanged for updater, paths and
+  notifications.
+- Verification: hover the Windows tray icon with and without unread messages.
+- Introduced in commit: desktop tray tooltip commit (2026-12-22)
+
 ## Custom code location
 
 All custom implementation is outside the upstream source paths above:
