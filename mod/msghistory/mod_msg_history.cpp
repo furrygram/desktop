@@ -4,6 +4,7 @@ It is kept outside the official Telegram source tree.
 */
 #include "mod/msghistory/mod_msg_history.h"
 
+#include "mod/deletedsaver/mod_deleted_saver.h"
 #include "mod/localization/mod_localization.h"
 #include "mod/msghistory/mod_msg_history_icons.h"
 #include "mod/msghistory/history_section.h"
@@ -674,7 +675,20 @@ Logic::Record SnapshotItem(
 		});
 	}
 	FillMedia(item, result.media);
-	CaptureMediaFile(item, result);
+	const auto fileType = DeletedSaver::Logic::FileTypeFor(
+		result.media.kind);
+	const auto skipFile = (kind == Logic::Kind::Deleted)
+		&& fileType
+		&& !DeletedSaver::ShouldCaptureFile(
+			result.accountId,
+			peer,
+			result.media.kind);
+	if (skipFile) {
+		result.media.storage = Logic::MediaStorage::None;
+		result.media.relativePath.clear();
+	} else {
+		CaptureMediaFile(item, result);
+	}
 	return result;
 }
 

@@ -156,6 +156,12 @@ mod_add_logic_library(mod_history_cleanup_logic
 )
 target_link_libraries(mod_history_cleanup_logic PUBLIC mod_msg_history_logic)
 
+mod_add_logic_library(mod_deleted_saver_logic
+    deletedsaver/mod_deleted_saver_logic.cpp
+    deletedsaver/mod_deleted_saver_logic.h
+)
+target_link_libraries(mod_deleted_saver_logic PUBLIC mod_msg_history_logic)
+
 if (TARGET td_iv)
     target_include_directories(td_iv PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/..)
 endif()
@@ -178,6 +184,7 @@ if (TARGET Telegram)
         mod_msg_history_logic
         mod_msg_history_storage
         mod_history_cleanup_logic
+        mod_deleted_saver_logic
     )
     if (WIN32)
         target_link_libraries(Telegram PRIVATE Dnsapi Crypt32)
@@ -189,6 +196,12 @@ if (TARGET Telegram)
         ${CMAKE_CURRENT_SOURCE_DIR}/auth/mod_auth.h
         ${CMAKE_CURRENT_SOURCE_DIR}/auth/mod_auth_logic.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/auth/mod_auth_logic.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/deletedsaver/mod_deleted_saver.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/deletedsaver/mod_deleted_saver.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/deletedsaver/mod_deleted_saver_logic.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/deletedsaver/mod_deleted_saver_logic.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/deletedsaver/mod_deleted_saver_ui.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/deletedsaver/mod_deleted_saver_ui.h
         ${CMAKE_CURRENT_SOURCE_DIR}/ads/mod_ads.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/ads/mod_ads.h
         ${CMAKE_CURRENT_SOURCE_DIR}/buttoncopy/mod_button_copy.cpp
@@ -280,3 +293,4 @@ mod_add_test(auth tests/test_auth.cpp mod_auth_logic)
 mod_add_test(msghistory tests/test_msg_history.cpp mod_msg_history_logic)
 mod_add_test(storage tests/test_storage.cpp mod_msg_history_storage)
 mod_add_test(historycleanup tests/test_history_cleanup.cpp mod_history_cleanup_logic)
+mod_add_test(deletedsaver tests/test_deleted_saver.cpp mod_deleted_saver_logic)

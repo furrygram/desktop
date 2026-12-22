@@ -124,6 +124,23 @@ constants and tests stay here.
   files; `mod_history_cleanup_logic` is pure C++, the adapter
   handles scanning/execution and `mod_history_cleanup_section.cpp` renders
   the section. Test: `mod_historycleanup`.
+- `deletedsaver/` - per-category file filter for new deleted messages:
+  `Личные чаты`, `Боты`, `Группы`, `Каналы` (each also has a separate toggle).
+  File types: Photos, Videos, Voice messages (`Voice` + `VideoMessage`
+  circles), GIF, Files, Audio, Stickers. Each category stores its own mode
+  (`Все` / `Никакие`) and two exception lists (`exclude` / `include`) scoped
+  by account, mirroring Telegram Desktop privacy exceptions; switching the
+  mode keeps both lists, saving one removes overlap from the other. Rules
+  live in `config` key `message_history.deleted_file_saver_v1` as JSON
+  (defaults preserve existing behavior: all enabled, all types, mode All,
+  empty lists). `SnapshotItem` in `mod/msghistory` consults the module for
+  new deleted messages only: a rejected file is not copied/downloaded into
+  `deleted_blobs`, while the deleted message record itself stays. Existing
+  saved files and edit-history revisions are unaffected. `mod_deleted_saver_logic`
+  is pure C++ (rules, classifier, JSON), `mod_deleted_saver` is the
+  storage/reactive adapter, `mod_deleted_saver_ui` renders the main rows,
+  four detail sections, and privacy-style peer picker. Tests:
+  `mod_deletedsaver` and `mod_msghistory`.
 - `tests/` - standalone module tests.
 - `CMakeLists.txt` — builds the modules, links them into `Telegram` and
   registers the tests.

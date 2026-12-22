@@ -4,6 +4,7 @@ It is kept outside the official Telegram source tree.
 */
 #include "mod/msghistory/mod_msg_history.h"
 
+#include "mod/deletedsaver/mod_deleted_saver_ui.h"
 #include "mod/localization/mod_localization.h"
 
 #include "lang/lang_keys.h"
@@ -128,6 +129,8 @@ void AddSettings(::Settings::Builder::SectionBuilder &builder) {
 			u"vibegram"_q,
 		},
 	});
+
+	Mod::DeletedSaver::AddSettings(builder);
 
 	builder.addSkip();
 	builder.addSubsectionTitle(rpl::single(
