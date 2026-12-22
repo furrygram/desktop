@@ -15,7 +15,7 @@ Audit log of changes made to official Telegram Desktop source files.
 
 ### 2026-12-22: chat_helpers/message_field.cpp
 - Path: Telegram/SourceFiles/chat_helpers/message_field.cpp
-- Hook: after existing MIME handling, delegate external plain-text paste to Mod::LinkCleaner.
+- Hook: before the original MIME handler (but after Telegram's special drag format), delegate safe single-link clipboard paste to Mod::LinkCleaner. Other MIME input follows the original handler unchanged.
 - Purpose: intercept message-field paste while preserving the original file and rich-text handlers.
 - Verify: enable the settings toggle, paste an HTTP(S) URL with utm_source, and check its query; disable and repeat.
 

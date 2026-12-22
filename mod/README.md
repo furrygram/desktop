@@ -916,7 +916,7 @@ smoke test (add at least a fourth account, restart, switch between accounts).
 
 Optional, disabled by default. In FurryGram settings, enable the tracking link
 toggle to clean pasted single plain-text HTTP(S) URLs. Only known tracking keys
-are removed. Equivalent browser HTML anchors are also supported. Signed/authentication URLs, formatted clipboard content, file
+are removed. Equivalent browser HTML anchors and Telegram native single-link clipboard formats are also supported. Signed/authentication URLs, formatted clipboard content, file
 attachments, typed links and drops retain their original behavior. The original
 clipboard is never changed. A short animated message above the composer offers
 restoring the original link; changing or sending the draft dismisses it, and

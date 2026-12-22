@@ -1774,11 +1774,11 @@ Ui::InputField::MimeDataHook WrappedMessageFieldMimeHook(
 			field->textCursor().insertText(text);
 			return true;
 		}
-		if (originalHook && originalHook(data, action)) {
+		if (action == Ui::InputField::MimeAction::Insert
+			&& Mod::LinkCleaner::TryPaste(field, data)) {
 			return true;
 		}
-		return action == Ui::InputField::MimeAction::Insert
-			&& Mod::LinkCleaner::TryPaste(field, data);
+		return originalHook ? originalHook(data, action) : false;
 	};
 }
 
