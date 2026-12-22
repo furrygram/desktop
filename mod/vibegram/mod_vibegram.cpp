@@ -564,6 +564,10 @@ const QImage &WindowLogo() {
 	return result;
 }
 
+QString WindowTitle() {
+	return u"FurryGram"_q;
+}
+
 Settings::Type SettingsSectionId() {
 	return VibeGramSection::Id();
 }

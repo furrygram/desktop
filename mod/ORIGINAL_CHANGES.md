@@ -835,6 +835,30 @@ Audit log of changes made to official Telegram Desktop source files.
   switch follows.
 - Introduced in commit: desktop tray menu commit (2026-12-22)
 
+### 59. Telegram/SourceFiles/window/main_window.cpp
+- 2026-12-22: MainWindow::updateTitle() uses Mod::VibeGram::WindowTitle()
+  ("FurryGram") instead of the hardcoded "Telegram" fallback when the window
+  title has no account/chat name; the unread counter suffix is unchanged.
+- Purpose: show "FurryGram (N)" instead of "Telegram (N)" in the Windows
+  taskbar thumbnail hover title and the native window title; the string lives
+  in mod/vibegram.
+- Verification: hover the taskbar icon of the main window with no chat open
+  and with unread messages; the thumbnail title reads "FurryGram" with the
+  counter in parentheses and matches the native window title.
+- Introduced in commit: desktop window title commit (2026-12-22)
+
+### 60. Telegram/SourceFiles/platform/win/integration_win.cpp
+- 2026-12-22: included "mod/vibegram/mod_tray_icon.h";
+  WindowsIntegration::refreshCustomJumpList() wraps the "Quit Telegram" task
+  title (tr::lng_quit_from_tray) with Mod::VibeGram::TrayMenuText(), so the
+  Windows taskbar jump list task reads "Закрыть FurryGram" / "Quit FurryGram".
+- Purpose: rename Telegram to FurryGram in the taskbar right-click menu; the
+  window entry below "Tasks" uses MainWindow::updateTitle() and shows
+  "FurryGram" through entry 59.
+- Verification: right-click the running client's taskbar button; the task is
+  "Закрыть FurryGram" / "Quit FurryGram" and the window entry is "FurryGram".
+- Introduced in commit: desktop taskbar menu commit (2026-12-22)
+
 ## Custom code location
 
 All custom implementation is outside the upstream source paths above:

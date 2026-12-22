@@ -839,7 +839,14 @@ The tray tooltip is "Furrygram Desktop", with the unread counter in parentheses
 when non-zero. The tray context menu replaces "Telegram" with "FurryGram" in
 its labels ("Открыть FurryGram" / "Open FurryGram", "Закрыть FurryGram" /
 "Quit FurryGram") and includes the Streamer Mode toggle from
-`streamermode/`. The window icon and the settings logo are independent.
+`streamermode/`. When the main window title has no chat or account name, it
+falls back to "FurryGram" (`Mod::VibeGram::WindowTitle()`), so the Windows
+taskbar thumbnail hover title and native window title show "FurryGram" plus
+the unread counter instead of "Telegram". The taskbar jump list task
+registered in `platform/win/integration_win.cpp` passes the quit label
+through `Mod::VibeGram::TrayMenuText()`, so its context menu shows
+"Закрыть FurryGram" / "Quit FurryGram". The window icon and the settings
+logo are independent.
 
 ## Side Menu
 

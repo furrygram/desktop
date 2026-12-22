@@ -1001,7 +1001,9 @@ void MainWindow::updateTitle() {
 	const auto key = session ? session->activeChatCurrent() : Dialogs::Key();
 	const auto thread = key ? key.thread() : nullptr;
 	if (!thread || settings.hideChatName) {
-		const auto title = user.isEmpty() ? u"Telegram"_q : user;
+		const auto title = user.isEmpty()
+			? Mod::VibeGram::WindowTitle()
+			: user;
 		setDialogTitle(title + added + suffix, thread);
 		return;
 	}
