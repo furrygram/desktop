@@ -294,18 +294,12 @@ public:
 			auto p = QPainter(_marker);
 			const auto color = st::windowActiveTextFg->c;
 			p.setRenderHint(QPainter::Antialiasing);
-			if (_marker->height() > style::ConvertScale(4)) {
-				auto fill = color;
-				fill.setAlphaF(0.13);
-				p.setBrush(fill);
-				p.setPen(QPen(color, style::ConvertScale(1)));
-				p.drawRoundedRect(_marker->rect().adjusted(1, 1, -1, -1),
-					style::ConvertScale(5), style::ConvertScale(5));
-			} else {
-				p.setPen(Qt::NoPen);
-				p.setBrush(color);
-				p.drawRoundedRect(_marker->rect(), 1, 1);
-			}
+			auto fill = color;
+			fill.setAlphaF(0.13);
+			p.setBrush(fill);
+			p.setPen(QPen(color, style::ConvertScale(1)));
+			p.drawRoundedRect(_marker->rect().adjusted(1, 1, -1, -1),
+				style::ConvertScale(5), style::ConvertScale(5));
 		}, _marker->lifetime());
 		_marker->hide();
 		_scrollTimer.setInterval(16);
@@ -477,25 +471,18 @@ private:
 		}
 	}
 
-	void updateMarker(const std::vector<DragLogic::Row> &rows) {
+	void updateFolderHighlight() {
 		if (!_dragState || _dragState->settling) return;
 		const auto &state = *_dragState;
 		const auto &target = state.target;
-		if (!DragLogic::Changes(state.source, target.to)
+		if (target.folderHighlight < 0
+			|| !DragLogic::Changes(state.source, target.to)
 			|| !rect().contains(mapFromGlobal(state.global))) {
 			_marker->hide();
 			return;
 		}
-		if (target.folderHighlight >= 0) {
-			const auto rect = _entries[target.folderHighlight].button->geometry();
-			_marker->setGeometry(rect.adjusted(2, 1, -2, -1));
-		} else {
-			const auto inset = (target.to.parent < 0)
-				? 0 : st::settingsButton.iconLeft;
-			const auto top = DragLogic::GapTop(rows, state.block, target.boundary);
-			const auto thickness = style::ConvertScale(2);
-			_marker->setGeometry(inset, top, width() - inset, thickness);
-		}
+		const auto rect = _entries[target.folderHighlight].button->geometry();
+		_marker->setGeometry(rect.adjusted(2, 1, -2, -1));
 		_marker->raise();
 		_marker->show();
 		raiseDraggedRows();
@@ -522,7 +509,7 @@ private:
 				setShift(i, int(std::lround(entry.fromShift
 					+ (entry.targetShift - entry.fromShift) * progress)));
 			}
-			updateMarker(visualRows());
+			updateFolderHighlight();
 		}, 0., 1., crl::time(160), anim::easeOutCubic);
 	}
 
@@ -618,7 +605,7 @@ private:
 			}
 		}
 		animateRows(targets);
-		updateMarker(rows);
+		updateFolderHighlight();
 		raiseDraggedRows();
 		if (scrollDelta(global)) {
 			if (!_scrollTimer.isActive()) _scrollTimer.start();

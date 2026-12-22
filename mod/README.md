@@ -908,7 +908,8 @@ The help footer uses a native top divider without a bottom shadow; the settings
 layer's bottom rounding uses the same theme divider background.
 Dragging uses Telegram's native vertical-layout row shifts and easing:
 the dragged row (or whole folder with children) follows the pointer, surrounding
-rows move to open a gap, and a folder is highlighted for nesting. Edge scrolling
+rows move to open a gap (no redundant insertion line), and a folder is
+highlighted only when nesting. Edge scrolling
 works during a drag, and dropping outside the panel or losing the mouse grab
 restores the original order. Moves persist only after a valid drop. The target
 and gap calculation has standalone tests.
