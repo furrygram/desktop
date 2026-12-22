@@ -20,6 +20,7 @@
 #include <QtCore/QSet>
 #include <QtCore/QPointer>
 #include <QtCore/QTimer>
+#include <QtGui/QPainterPath>
 #include <QtWidgets/QApplication>
 #include <QtWidgets/QScrollArea>
 #include "ui/controls/button_context_menu.h"
@@ -441,9 +442,73 @@ private:
 	Ui::RpWidget *_marker = nullptr;
 };
 
-auto Wrap(not_null<Ui::VerticalLayout*> parent) {
+class FolderButton final : public Ui::SettingsButton {
+public:
+	FolderButton(QWidget *parent, const QString &name)
+	: SettingsButton(parent, rpl::single(name), st::mainMenuButton) {
+		auto padding = st::mainMenuButton.padding;
+		padding.setRight(padding.right() + st::menuIconExpand.width());
+		setPaddingOverride(padding);
+	}
+
+	void setExpanded(bool expanded) {
+		_expanded = expanded;
+		update();
+	}
+
+private:
+	void paintEvent(QPaintEvent *e) override {
+		SettingsButton::paintEvent(e);
+		auto p = QPainter(this);
+		p.setRenderHint(QPainter::Antialiasing);
+		const auto color = _expanded
+			? st::windowActiveTextFg->c
+			: st::windowSubTextFg->c;
+		const auto side = st::menuIconExpand.width();
+		const auto left = st::mainMenuButton.iconLeft;
+		const auto top = (height() - side) / 2;
+		p.translate(rtl() ? width() - left - side : left, top);
+		p.scale(side / 24., side / 24.);
+		p.setPen(QPen(color, 1.65, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+		auto outline = QPainterPath();
+		outline.moveTo(2, 18);
+		outline.lineTo(2, 6);
+		outline.quadTo(2, 4, 4, 4);
+		outline.lineTo(9, 4);
+		outline.lineTo(11.5, 6.5);
+		outline.lineTo(19, 6.5);
+		outline.quadTo(21, 6.5, 21, 8.5);
+		outline.lineTo(21, _expanded ? 11 : 18);
+		if (_expanded) {
+			outline.lineTo(5, 11);
+			outline.lineTo(2, 19);
+		} else {
+			outline.quadTo(21, 20, 19, 20);
+			outline.lineTo(4, 20);
+			outline.quadTo(2, 20, 2, 18);
+		}
+		p.drawPath(outline);
+		if (_expanded) {
+			p.setBrush(color);
+			p.drawPolygon(QPolygonF{
+				{ 2, 19.5 }, { 5, 11 }, { 23, 11 }, { 20, 19.5 } });
+		}
+		p.resetTransform();
+		const auto center = left + side / 2.;
+		p.translate(rtl() ? center : width() - center, height() / 2.);
+		p.scale(side / 24., side / 24.);
+		p.rotate(_expanded ? 90 : rtl() ? 180 : 0);
+		p.setBrush(Qt::NoBrush);
+		p.drawPolyline(QPolygonF{ { -2, -4 }, { 2, 0 }, { -2, 4 } });
+	}
+
+	bool _expanded = false;
+};
+
+auto Wrap(not_null<Ui::VerticalLayout*> parent, int indent = 0) {
 	return parent->add(object_ptr<Ui::SlideWrap<Ui::VerticalLayout>>(
-		parent, object_ptr<Ui::VerticalLayout>(parent)));
+		parent, object_ptr<Ui::VerticalLayout>(parent)),
+		{ indent, 0, 0, 0 });
 }
 
 } // namespace
@@ -471,11 +536,13 @@ Layout::Layout(not_null<Ui::VerticalLayout*> menu) : _menu(menu) {
 			continue;
 		}
 		const auto header = Wrap(menu);
-		const auto body = Wrap(menu);
+		const auto body = Wrap(menu, st::mainMenuButton.iconLeft);
 		body->toggle(false, anim::type::instant);
-		const auto button = Settings::AddButtonWithIcon(
-			header->entity(), rpl::single(row.name),
-			st::mainMenuButton, { &st::menuIconExpand });
+		const auto button = header->entity()->add(
+			object_ptr<FolderButton>(header->entity(), row.name));
+		body->toggledValue() | rpl::on_next([=](bool expanded) {
+			button->setExpanded(expanded);
+		}, button->lifetime());
 		button->setClickedCallback([=] {
 			body->toggle(!body->toggled(), anim::type::normal);
 		});
