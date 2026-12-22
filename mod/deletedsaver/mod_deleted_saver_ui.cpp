@@ -224,11 +224,6 @@ void BuildModeBlock(
 		not_null<Window::SessionController*> controller,
 		Source source,
 		SourceMode listFor) {
-	const auto help = (listFor == SourceMode::All)
-		? ModeAllHelp(source)
-		: ModeNoneHelp(source);
-	Ui::AddDividerText(parent, rpl::single(help));
-
 	const auto action = ::Settings::AddButtonWithLabel(
 		parent,
 		rpl::single(listFor == SourceMode::All
@@ -239,11 +234,6 @@ void BuildModeBlock(
 	action->setClickedCallback([=] {
 		ShowExceptionPicker(controller, source, listFor);
 	});
-
-	const auto detail = (listFor == SourceMode::All)
-		? ExcludeHelp(source)
-		: IncludeHelp(source);
-	Ui::AddDividerText(parent, rpl::single(detail));
 
 	const auto list = parent->add(
 		object_ptr<Ui::VerticalLayout>(parent));
@@ -290,16 +280,6 @@ void BuildSourceContent(
 	}
 
 	Ui::AddSkip(content);
-	Ui::AddDividerText(
-		content,
-		rpl::single(SourceDescription(source)));
-	if (source == Source::Bots) {
-		Ui::AddDividerText(
-			content,
-			rpl::single(BotsHelp()));
-	}
-
-	Ui::AddSkip(content);
 	Ui::AddSubsectionTitle(
 		content,
 		rpl::single(SourceHeading(source)));
@@ -335,8 +315,7 @@ void BuildSourceContent(
 	allWrap->toggleOn(
 		rpl::duplicate(modeValue) | rpl::map([](SourceMode mode) {
 			return mode == SourceMode::All;
-		}),
-		anim::type::instant);
+		}));
 	BuildModeBlock(allWrap->entity(), controller, source, SourceMode::All);
 
 	const auto noneWrap = content->add(
@@ -346,8 +325,7 @@ void BuildSourceContent(
 	noneWrap->toggleOn(
 		std::move(modeValue) | rpl::map([](SourceMode mode) {
 			return mode == SourceMode::None;
-		}),
-		anim::type::instant);
+		}));
 	BuildModeBlock(noneWrap->entity(), controller, source, SourceMode::None);
 	Ui::AddSkip(content);
 }
@@ -406,7 +384,6 @@ void AddSettings(::Settings::Builder::SectionBuilder &builder) {
 			u"vibegram"_q,
 		},
 	});
-	builder.addDividerText(rpl::single(DeletedFilesHelp()));
 	builder.addSkip();
 
 	for (const auto source : kSources) {

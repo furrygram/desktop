@@ -48,18 +48,13 @@ void RemoveException(Source source, SourceMode listFor, PeerKey peer);
 	MessageHistory::Logic::MediaKind kind);
 
 [[nodiscard]] QString SourceTitle(Source source);
-[[nodiscard]] QString SourceDescription(Source source);
 [[nodiscard]] QString SourceHeading(Source source);
 [[nodiscard]] QString SourceDisabledStatus(Source source);
 [[nodiscard]] QString FileTypeTitle(FileType type);
 [[nodiscard]] QString ModeAllTitle();
 [[nodiscard]] QString ModeNoneTitle();
-[[nodiscard]] QString ModeAllHelp(Source source);
-[[nodiscard]] QString ModeNoneHelp(Source source);
 [[nodiscard]] QString ExcludeActionTitle();
 [[nodiscard]] QString IncludeActionTitle();
-[[nodiscard]] QString ExcludeHelp(Source source);
-[[nodiscard]] QString IncludeHelp(Source source);
 [[nodiscard]] QString ExceptionsSectionTitle();
 [[nodiscard]] QString FileTypesSectionTitle();
 [[nodiscard]] QString AddExceptionLabel();
@@ -68,7 +63,5 @@ void RemoveException(Source source, SourceMode listFor, PeerKey peer);
 [[nodiscard]] QString IncludedBoxTitle(Source source);
 [[nodiscard]] QString InaccessibleChatLabel();
 [[nodiscard]] QString DeletedFilesSectionTitle();
-[[nodiscard]] QString DeletedFilesHelp();
-[[nodiscard]] QString BotsHelp();
 
 } // namespace Mod::DeletedSaver

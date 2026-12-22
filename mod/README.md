@@ -128,7 +128,7 @@ constants and tests stay here.
   `Личные чаты`, `Боты`, `Группы`, `Каналы` (each also has a separate toggle).
   File types: Photos, Videos, Voice messages (`Voice` + `VideoMessage`
   circles), GIF, Files, Audio, Stickers. Each category stores its own mode
-  (`Все` / `Никакие`) and two exception lists (`exclude` / `include`) scoped
+  (`Всех` / `Никаких`) and two exception lists (`exclude` / `include`) scoped
   by account, mirroring Telegram Desktop privacy exceptions; switching the
   mode keeps both lists, saving one removes overlap from the other. Rules
   live in `config` key `message_history.deleted_file_saver_v1` as JSON

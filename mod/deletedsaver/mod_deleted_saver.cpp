@@ -175,17 +175,6 @@ QString SourceTitle(Source source) {
 	return {};
 }
 
-QString SourceDescription(Source source) {
-	using String = Localization::String;
-	switch (source) {
-	case Source::Private: return Localization::Tr(String::DeletedFilesDescriptionPrivate);
-	case Source::Bots: return Localization::Tr(String::DeletedFilesDescriptionBots);
-	case Source::Groups: return Localization::Tr(String::DeletedFilesDescriptionGroups);
-	case Source::Channels: return Localization::Tr(String::DeletedFilesDescriptionChannels);
-	}
-	return {};
-}
-
 QString SourceHeading(Source source) {
 	using String = Localization::String;
 	switch (source) {
@@ -230,56 +219,12 @@ QString ModeNoneTitle() {
 	return Localization::Tr(Localization::String::DeletedFilesModeNone);
 }
 
-QString ModeAllHelp(Source source) {
-	using String = Localization::String;
-	switch (source) {
-	case Source::Private: return Localization::Tr(String::DeletedFilesModeAllHelpPrivate);
-	case Source::Bots: return Localization::Tr(String::DeletedFilesModeAllHelpBots);
-	case Source::Groups: return Localization::Tr(String::DeletedFilesModeAllHelpGroups);
-	case Source::Channels: return Localization::Tr(String::DeletedFilesModeAllHelpChannels);
-	}
-	return {};
-}
-
-QString ModeNoneHelp(Source source) {
-	using String = Localization::String;
-	switch (source) {
-	case Source::Private: return Localization::Tr(String::DeletedFilesModeNoneHelpPrivate);
-	case Source::Bots: return Localization::Tr(String::DeletedFilesModeNoneHelpBots);
-	case Source::Groups: return Localization::Tr(String::DeletedFilesModeNoneHelpGroups);
-	case Source::Channels: return Localization::Tr(String::DeletedFilesModeNoneHelpChannels);
-	}
-	return {};
-}
-
 QString ExcludeActionTitle() {
 	return Localization::Tr(Localization::String::DeletedFilesAlwaysExclude);
 }
 
 QString IncludeActionTitle() {
 	return Localization::Tr(Localization::String::DeletedFilesOnlyFromSelected);
-}
-
-QString ExcludeHelp(Source source) {
-	using String = Localization::String;
-	switch (source) {
-	case Source::Private: return Localization::Tr(String::DeletedFilesExcludeHelpPrivate);
-	case Source::Bots: return Localization::Tr(String::DeletedFilesExcludeHelpBots);
-	case Source::Groups: return Localization::Tr(String::DeletedFilesExcludeHelpGroups);
-	case Source::Channels: return Localization::Tr(String::DeletedFilesExcludeHelpChannels);
-	}
-	return {};
-}
-
-QString IncludeHelp(Source source) {
-	using String = Localization::String;
-	switch (source) {
-	case Source::Private: return Localization::Tr(String::DeletedFilesIncludeHelpPrivate);
-	case Source::Bots: return Localization::Tr(String::DeletedFilesIncludeHelpBots);
-	case Source::Groups: return Localization::Tr(String::DeletedFilesIncludeHelpGroups);
-	case Source::Channels: return Localization::Tr(String::DeletedFilesIncludeHelpChannels);
-	}
-	return {};
 }
 
 QString ExceptionsSectionTitle() {
@@ -326,14 +271,6 @@ QString InaccessibleChatLabel() {
 
 QString DeletedFilesSectionTitle() {
 	return Localization::Tr(Localization::String::DeletedFilesSection);
-}
-
-QString DeletedFilesHelp() {
-	return Localization::Tr(Localization::String::DeletedFilesHelp);
-}
-
-QString BotsHelp() {
-	return Localization::Tr(Localization::String::DeletedFilesBotsHelp);
 }
 
 } // namespace Mod::DeletedSaver
