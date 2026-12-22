@@ -302,6 +302,19 @@ public:
 				style::ConvertScale(5), style::ConvertScale(5));
 		}, _marker->lifetime());
 		_marker->hide();
+		_gapMarker = Ui::CreateChild<Ui::RpWidget>(this);
+		_gapMarker->setAttribute(Qt::WA_TransparentForMouseEvents);
+		_gapMarker->paintRequest() | rpl::on_next([=] {
+			auto p = QPainter(_gapMarker);
+			p.setRenderHint(QPainter::Antialiasing);
+			auto color = st::windowSubTextFg->c;
+			color.setAlphaF(0.10);
+			p.setBrush(color);
+			p.setPen(Qt::NoPen);
+			p.drawRoundedRect(_gapMarker->rect().adjusted(2, 2, -2, -2),
+				style::ConvertScale(5), style::ConvertScale(5));
+		}, _gapMarker->lifetime());
+		_gapMarker->hide();
 		_scrollTimer.setInterval(16);
 		QObject::connect(&_scrollTimer, &QTimer::timeout, this, [=] { autoScroll(); });
 		rebuild();
@@ -331,8 +344,13 @@ private:
 		Position source;
 		DragLogic::Block block;
 		int grab = 0;
+		int startX = 0;
 		DragLogic::Target target;
 		QPoint global;
+		bool outdent = false;
+		std::optional<Position> resume;
+		int previewIndent = 0;
+		int targetIndent = 0;
 		bool settling = false;
 	};
 
@@ -471,20 +489,60 @@ private:
 		}
 	}
 
+	void setPreviewIndent(int indent) {
+		if (!_dragState) return;
+		auto &state = *_dragState;
+		auto &entry = _entries[state.block.first];
+		state.previewIndent = indent;
+		auto padding = st::settingsButton.padding;
+		padding.setLeft(padding.left() + indent);
+		entry.button->setPaddingOverride(padding);
+		entry.handle->move(indent, 0);
+		entry.button->update();
+	}
+
+	void animateIndent(bool nested) {
+		if (!_dragState) return;
+		auto &state = *_dragState;
+		const auto indent = nested ? st::settingsButton.iconLeft : 0;
+		if (state.targetIndent == indent) return;
+		state.targetIndent = indent;
+		_indentAnimation.stop();
+		_indentAnimation.start([=] {
+			if (!_dragState) return;
+			setPreviewIndent(int(std::lround(_indentAnimation.value(indent))));
+		}, state.previewIndent, indent, crl::time(120), anim::easeOutCubic);
+	}
+
 	void updateFolderHighlight() {
 		if (!_dragState || _dragState->settling) return;
 		const auto &state = *_dragState;
 		const auto &target = state.target;
-		if (target.folderHighlight < 0
-			|| !DragLogic::Changes(state.source, target.to)
-			|| !rect().contains(mapFromGlobal(state.global))) {
+		if (!insideDropArea(state.global)) {
 			_marker->hide();
+			_gapMarker->hide();
 			return;
 		}
-		const auto rect = _entries[target.folderHighlight].button->geometry();
-		_marker->setGeometry(rect.adjusted(2, 1, -2, -1));
-		_marker->raise();
-		_marker->show();
+		if (DragLogic::Changes(state.source, target.to)) {
+			const auto rows = visualRows();
+			const auto indent = target.to.parent < 0
+				? 0 : st::settingsButton.iconLeft;
+			_gapMarker->setGeometry(indent,
+				DragLogic::GapTop(rows, state.block, target.boundary),
+				width() - indent, DragLogic::BlockHeight(rows, state.block));
+			_gapMarker->raise();
+			_gapMarker->show();
+		} else {
+			_gapMarker->hide();
+		}
+		if (target.folderHighlight >= 0) {
+			const auto rect = _entries[target.folderHighlight].button->geometry();
+			_marker->setGeometry(rect.adjusted(2, 1, -2, -1));
+			_marker->raise();
+			_marker->show();
+		} else {
+			_marker->hide();
+		}
 		raiseDraggedRows();
 	}
 
@@ -530,6 +588,10 @@ private:
 			.block = block,
 			.grab = std::clamp(mapFromGlobal(start).y() - rows[block.first].top,
 				0, DragLogic::BlockHeight(rows, block) - 1),
+			.startX = mapFromGlobal(start).x(),
+			.target = { from, block.first },
+			.previewIndent = from.parent < 0 ? 0 : st::settingsButton.iconLeft,
+			.targetIndent = from.parent < 0 ? 0 : st::settingsButton.iconLeft,
 		};
 		for (auto parent = parentWidget(); parent; parent = parent->parentWidget()) {
 			if (const auto scroll = qobject_cast<QScrollArea*>(parent)) {
@@ -588,8 +650,18 @@ private:
 		const auto height = DragLogic::BlockHeight(rows, block);
 		const auto canNest = !at(state.source).id.isEmpty()
 			&& at(state.source).id != kSettings;
+		const auto wasOutdent = state.outdent;
+		state.outdent = canNest && DragLogic::Outdent(state.outdent,
+			state.startX, point.x(), st::settingsButton.iconLeft);
+		if (state.outdent && !wasOutdent) {
+			state.resume = state.target.to.parent >= 0
+				? std::optional<Position>(state.target.to) : std::nullopt;
+		}
 		state.target = DragLogic::ChooseTarget(rows, state.source, canNest,
-			int(_rows.size()), point.x(), point.y(), st::settingsButton.iconLeft);
+			int(_rows.size()), point.y(), state.outdent, state.target,
+			(wasOutdent && !state.outdent) ? state.resume : std::nullopt);
+		if (!state.outdent) state.resume.reset();
+		animateIndent(state.target.to.parent >= 0);
 		const auto top = std::clamp(point.y() - state.grab,
 			rows.front().top, rows.back().top + rows.back().height - height);
 		const auto draggedShift = top - rows[block.first].top;
@@ -618,8 +690,12 @@ private:
 		++_dragSerial;
 		_scrollTimer.stop();
 		_shiftAnimation.stop();
+		_indentAnimation.stop();
 		_marker->hide();
+		_gapMarker->hide();
 		if (_dragState) {
+			setPreviewIndent(_dragState->source.parent < 0
+				? 0 : st::settingsButton.iconLeft);
 			for (auto i = 0, count = int(_entries.size()); i != count; ++i) {
 				auto &entry = _entries[i];
 				setShift(i, 0);
@@ -648,9 +724,11 @@ private:
 			? DragLogic::GapTop(rows, block, state.target.boundary)
 			: rows[block.first].top;
 		const auto finalShift = finalTop - rows[block.first].top;
+		animateIndent(apply ? destination.parent >= 0 : source.parent >= 0);
 		state.settling = true;
 		_scrollTimer.stop();
 		_marker->hide();
+		_gapMarker->hide();
 		auto targets = std::vector<int>(_entries.size());
 		for (auto i = 0, count = int(_entries.size()); i != count; ++i) {
 			targets[i] = block.contains(i) ? finalShift : apply
@@ -696,9 +774,11 @@ private:
 			drag(pos, start, point, phase);
 		});
 		_entries.push_back({ pos, button, handle, layoutIndex });
+		handle->setGeometry(indent, 0, st::settingsButton.padding.left(),
+			button->height());
 		handle->show();
 		button->heightValue() | rpl::on_next([=](int h) {
-			handle->setGeometry(indent, 0, st::settingsButton.padding.left(), h);
+			handle->setGeometry(handle->x(), 0, st::settingsButton.padding.left(), h);
 		}, handle->lifetime());
 		if (folder || row.id == kSettings) {
 			button->setClickedCallback([=] { edit(pos); });
@@ -766,10 +846,12 @@ private:
 	QMap<QString, QString> _labels;
 	std::vector<Entry> _entries;
 	Ui::RpWidget *_marker = nullptr;
+	Ui::RpWidget *_gapMarker = nullptr;
 	std::optional<DragState> _dragState;
 	QPointer<QScrollArea> _dragScroll;
 	QTimer _scrollTimer;
 	Ui::Animations::Simple _shiftAnimation;
+	Ui::Animations::Simple _indentAnimation;
 	int _dragSerial = 0;
 };
 

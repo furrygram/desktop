@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <vector>
 
 namespace Mod::MainMenu::DragLogic {
@@ -38,9 +39,11 @@ struct Target {
 	Position source,
 	bool canNest,
 	int rootCount,
-	int x,
 	int y,
-	int indent);
+	bool outdent,
+	Target previous,
+	std::optional<Position> resume = std::nullopt);
+[[nodiscard]] bool Outdent(bool previous, int startX, int x, int indent);
 [[nodiscard]] int BlockHeight(const std::vector<Row> &rows, Block block);
 [[nodiscard]] int NeighborShift(int index, Block block, int boundary, int height);
 [[nodiscard]] int GapTop(const std::vector<Row> &rows, Block block, int boundary);
