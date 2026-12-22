@@ -744,6 +744,34 @@ Russian, every other language uses English. `vibegram`, `streamermode`
 `packowner` take their labels, menu items and toasts from this table; no
 official language resources are modified.
 
+## Brand module
+
+`brand/mod_brand.h` is the single source of truth for user-visible branding:
+`Name()` = `FurryGram`, `DesktopName()` = `FurryGram Desktop`,
+`Tooltip(unread)`, `ReplaceLegacyName(text)` (replaces `Telegram` with the
+brand name in localized menu labels), `ShortcutFileName()` =
+`FurryGram.lnk`, and `EnsureAppShortcut()` (Windows Start Menu shortcut
+validation/legacy migration, no-op elsewhere; implemented in
+`brand/mod_brand.cpp`). Internal identifiers stay untouched on purpose:
+`AppName`, `AppId`, AppUserModelID, tdata paths, default download folder and
+update/signature constants keep their upstream values so existing profiles,
+notifications and protocol handling continue to work. Code that displays the
+application name to the user takes it from this module instead of repeating
+string literals.
+
+User-visible surfaces using the module: tray tooltip and context menu,
+Windows taskbar thumbnail/title and jump list, Start Menu shortcut, About box
+title, notification titles/preview, media controls application name, current
+desktop session label in Devices, restore-saved-windows fallback titles,
+autostart/Send To descriptions, registered tg:// URL scheme display names,
+crash window text, and the FurryGram settings/version labels (localization
+templates use `%1`). `lang/lang_instance.cpp` also passes default, reset and
+parsed language-pack strings through `ReplaceLegacyDesktopName()`, so the
+exact legacy client name "Telegram Desktop" becomes "FurryGram Desktop" in
+every language while service references such as Telegram API, Telegram Stars,
+Telegram Premium, telegram.org links and official crash-report download text
+remain unchanged.
+
 ## Streamer Mode module
 
 `streamermode/` is a Streamer Mode feature shown on the `Streamer Mode`
@@ -835,22 +863,25 @@ real accounts.
 `vibegram/mod_tray_icon.h` draws a transparent paper plane at the requested
 system icon size. The taskbar theme selects the brand color. Telegram still
 draws the unread dot in monochrome mode or the numeric badge in regular mode.
-The tray tooltip is "Furrygram Desktop", with the unread counter in parentheses
-when non-zero. The tray context menu replaces "Telegram" with "FurryGram" in
-its labels ("Открыть FurryGram" / "Open FurryGram", "Закрыть FurryGram" /
-"Quit FurryGram") and includes the Capture Guard (`Защита от захвата`)
-toggle from `streamermode/`. When the main window title has no chat or account
-name, it falls back to "FurryGram" (`Mod::VibeGram::WindowTitle()`), so the
+The tray tooltip is "FurryGram Desktop" (`Mod::Brand::Tooltip()`), with the
+unread counter in parentheses when non-zero. The tray context menu replaces
+"Telegram" with the brand name in its labels ("Открыть FurryGram" /
+"Open FurryGram", "Закрыть FurryGram" / "Quit FurryGram") via
+`Mod::Brand::ReplaceLegacyName()` and includes the Capture Guard
+(`Защита от захвата`) toggle from `streamermode/`. When the main window title
+has no chat or account name, it falls back to `Mod::Brand::Name()`, so the
 Windows taskbar thumbnail hover title and native window title show "FurryGram"
 plus the unread counter instead of "Telegram". The taskbar jump list task
 registered in `platform/win/integration_win.cpp` passes the quit label
-through `Mod::VibeGram::TrayMenuText()`, so its context menu shows
+through `Mod::Brand::ReplaceLegacyName()`, so its context menu shows
 "Закрыть FurryGram" / "Quit FurryGram". The taskbar application entry itself
 is named after the Start Menu shortcut created by
 `AppUserModelId::ValidateShortcut()`: it is now `FurryGram.lnk`
-(`Mod::VibeGram::AppShortcutFileName()`), and a legacy `Telegram.lnk` that
-validates against this executable is removed during startup. The window icon
-and the settings logo are independent.
+(`Mod::Brand::ShortcutFileName()`), and a legacy `Telegram.lnk` that
+validates against this executable is removed during startup;
+`Tray::create()` calls `Mod::Brand::EnsureAppShortcut()` on every launch so
+migration does not depend on native notifications being initialized. The
+window icon and the settings logo are independent.
 
 ## Side Menu
 

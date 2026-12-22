@@ -196,6 +196,8 @@ if (TARGET Telegram)
         ${CMAKE_CURRENT_SOURCE_DIR}/auth/mod_auth.h
         ${CMAKE_CURRENT_SOURCE_DIR}/auth/mod_auth_logic.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/auth/mod_auth_logic.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/brand/mod_brand.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/brand/mod_brand.h
         ${CMAKE_CURRENT_SOURCE_DIR}/deletedsaver/mod_deleted_saver.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/deletedsaver/mod_deleted_saver.h
         ${CMAKE_CURRENT_SOURCE_DIR}/deletedsaver/mod_deleted_saver_logic.cpp

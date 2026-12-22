@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_app_config.h"
 #include "main/main_session.h"
 #include "main/main_session_settings.h"
+#include "mod/brand/mod_brand.h"
 
 namespace Api {
 namespace {
@@ -42,8 +43,11 @@ Authorizations::Entry ParseEntry(const MTPDauthorization &data) {
 		|| (apiId == SnapApiId)
 		|| isTest;
 
+	const auto desktopName = result.hash
+		? u"Telegram Desktop"_q
+		: Mod::Brand::DesktopName();
 	const auto appName = isDesktop
-		? u"Telegram Desktop%1"_q.arg(isTest ? " (GitHub)" : QString())
+		? desktopName + (isTest ? u" (GitHub)"_q : QString())
 		: qs(data.vapp_name());// + u" for "_q + qs(d.vplatform());
 	const auto appVer = [&] {
 		const auto version = qs(data.vapp_version());

@@ -38,6 +38,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session_settings.h"
 #include "mainwindow.h"
 #include "media/audio/media_audio.h"
+#include "mod/brand/mod_brand.h"
 #include "media/audio/media_audio_track.h"
 #include "mtproto/mtproto_config.h"
 #include "platform/platform_notifications_manager.h"
@@ -1806,7 +1807,7 @@ void NativeManager::doShowNotification(NotificationFields &&fields) {
 			: name;
 	};
 	const auto title = options.hideNameAndPhoto
-		? AppName.utf16()
+		? Mod::Brand::DesktopName()
 		: (scheduled && peer->isSelf())
 		? tr::lng_notification_reminder(tr::now)
 		: subWithChat();

@@ -1,22 +1,10 @@
 #pragma once
 
-#include <QtCore/QString>
 #include <QtGui/QImage>
 #include <QtGui/QPainter>
 #include <QtGui/QPainterPath>
 
 namespace Mod::VibeGram {
-
-[[nodiscard]] inline QString TrayToolTip(int unread) {
-	const auto name = u"Furrygram Desktop"_q;
-	return (unread > 0)
-		? u"%1 (%2)"_q.arg(name).arg(unread)
-		: name;
-}
-
-[[nodiscard]] inline QString TrayMenuText(QString text) {
-	return text.replace(u"Telegram"_q, u"FurryGram"_q);
-}
 
 [[nodiscard]] inline QImage TrayPlane(int size, bool darkTaskbar) {
 	auto result = QImage(size, size, QImage::Format_ARGB32_Premultiplied);

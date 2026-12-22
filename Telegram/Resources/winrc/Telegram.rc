@@ -61,10 +61,10 @@ BEGIN
         BLOCK "040904b0"
         BEGIN
             VALUE "CompanyName", "Telegram FZ-LLC"
-            VALUE "FileDescription", "Furrygram Desktop"
+            VALUE "FileDescription", "FurryGram Desktop"
             VALUE "FileVersion", "7.5.3.0"
             VALUE "LegalCopyright", "Copyright (C) 2014-2026"
-            VALUE "ProductName", "Furrygram Desktop"
+            VALUE "ProductName", "FurryGram Desktop"
             VALUE "ProductVersion", "7.5.3.0"
         END
     END

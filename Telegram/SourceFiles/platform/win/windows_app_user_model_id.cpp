@@ -11,7 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "platform/win/windows_toast_activator.h"
 #include "base/platform/win/base_windows_winrt.h"
 #include "core/launcher.h"
-#include "mod/vibegram/mod_vibegram.h"
+#include "mod/brand/mod_brand.h"
 
 #include <propvarutil.h>
 #include <propkey.h>
@@ -214,7 +214,7 @@ void CleanupShortcut() {
 		return;
 	}
 
-	QString path = systemShortcutPath() + Mod::VibeGram::AppShortcutFileName();
+	QString path = systemShortcutPath() + Mod::Brand::ShortcutFileName();
 	std::wstring p = QDir::toNativeSeparators(path).toStdWString();
 
 	DWORD attributes = GetFileAttributes(p.c_str());
@@ -372,7 +372,7 @@ bool ValidateShortcut() {
 		if (validateShortcutAt(legacyPath)) {
 			QFile::remove(legacyPath);
 		}
-		path += Mod::VibeGram::AppShortcutFileName();
+		path += Mod::Brand::ShortcutFileName();
 		if (validateShortcutAt(path)) {
 			return true;
 		}

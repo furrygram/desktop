@@ -21,6 +21,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history_location_manager.h"
 #include "core/crash_reports.h"
 #include "core/version.h"
+#include "mod/brand/mod_brand.h"
 
 #include <QtCore/QOperatingSystemVersion>
 #include <QtWidgets/QApplication>
@@ -456,13 +457,17 @@ void AutostartToggle(bool enabled, Fn<void(bool)> done) {
 		done ? Fn<void(bool)>(callback) : nullptr);
 #else // OS_WIN_STORE
 	const auto silent = !done;
+	const auto description = Mod::Brand::Name()
+		+ u" autorun link.\nYou can disable autorun in "_q
+		+ Mod::Brand::Name()
+		+ u" settings."_q;
+	const auto nativeDescription = description.toStdWString();
 	const auto success = ManageAppLink(
 		enabled,
 		silent,
 		FOLDERID_Startup,
 		L"-autostart",
-		L"Telegram autorun link.\n"
-		"You can disable autorun in Telegram settings.");
+		nativeDescription.c_str());
 	if (done) {
 		done(enabled && success);
 	}
@@ -832,13 +837,17 @@ void LaunchMaps(const Data::LocationPoint &point, Fn<void()> fail) {
 } // namespace Platform
 
 void psSendToMenu(bool send, bool silent) {
+	const auto description = Mod::Brand::Name()
+		+ u" send to link.\nYou can disable send to menu item in "_q
+		+ Mod::Brand::Name()
+		+ u" settings."_q;
+	const auto nativeDescription = description.toStdWString();
 	ManageAppLink(
 		send,
 		silent,
 		FOLDERID_SendTo,
 		L"--",
-		L"Telegram send to link.\n"
-		"You can disable send to menu item in Telegram settings.");
+		nativeDescription.c_str());
 }
 
 // Stubs while we still support Windows 7.

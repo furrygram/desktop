@@ -888,10 +888,62 @@ Audit log of changes made to official Telegram Desktop source files.
   folder, Telegram.lnk disappears, and the taskbar context menu uses FurryGram.
 - Introduced in commit: desktop taskbar shortcut ensure commit (2026-12-22)
 
+### 63. User-visible branding pass via mod/brand/mod_brand.h
+- 2026-12-22: centralized brand strings in `mod/brand/mod_brand.h/.cpp`
+  (`Mod::Brand::Name/DesktopName/Tooltip/ReplaceLegacyName/ShortcutFileName/
+  EnsureAppShortcut`); hooks from entries 57-62 now call this module instead of
+  `Mod::VibeGram` tray/name helpers (the earlier entries record the original
+  hook history).
+- `Telegram/SourceFiles/tray.cpp`: tooltip, tray menu labels and
+  `EnsureAppShortcut()` use `Mod::Brand`.
+- `Telegram/SourceFiles/platform/win/tray_win.cpp`: balloon title uses
+  `Mod::Brand::DesktopName()` and its text replaces legacy "Telegram" with
+  `Mod::Brand::Name()`.
+- `Telegram/SourceFiles/lang/lang_instance.cpp`: default values, reset values
+  and parsed language-pack strings replace the exact legacy name
+  "Telegram Desktop" with `Mod::Brand::DesktopName()`; service names such as
+  Telegram API/Premium/Stars are untouched.
+- `Telegram/SourceFiles/platform/win/integration_win.cpp`,
+  `platform/win/windows_app_user_model_id.cpp`: jump-list task label and
+  Start Menu shortcut name use `Mod::Brand`.
+- `Telegram/SourceFiles/window/main_window.cpp`: fallback window title uses
+  `Mod::Brand::Name()`.
+- `Telegram/SourceFiles/boxes/about_box.cpp`: About box title and alpha-link
+  notice use `Mod::Brand::DesktopName()`.
+- `Telegram/SourceFiles/window/notifications_manager.cpp` and
+  `settings/sections/settings_notifications.cpp`: hidden-name notification
+  title and notification preview title use `Mod::Brand::DesktopName()`.
+- `Telegram/SourceFiles/media/system_media_controls_manager.cpp`: media
+  controls application name uses `Mod::Brand::DesktopName()`.
+- `Telegram/SourceFiles/api/api_authorizations.cpp`: current desktop session
+  label uses `Mod::Brand::DesktopName()`; other desktop sessions keep the
+  upstream label.
+- `Telegram/SourceFiles/window/window_restore_shell.cpp`,
+  `window/window_saved_windows.cpp`: fallback restore-window titles use
+  `Mod::Brand::Name()`.
+- `Telegram/SourceFiles/platform/win/specific_win.cpp`: autostart and Send To
+  shortcut descriptions use `Mod::Brand::Name()`.
+- `Telegram/SourceFiles/core/application.cpp`: registered URL scheme display
+  names use `Mod::Brand::DesktopName()`, tg protocol name uses brand name.
+- `Telegram/SourceFiles/core/crash_report_window.cpp`: pre-launch fallback
+  title, crash window labels and crash report dialog title use
+  `Mod::Brand::Name()`/`DesktopName()`; report filename/extension and official
+  download button stay untouched.
+- `Telegram/Resources/winrc/Telegram.rc`: FileDescription and ProductName
+  capitalization aligned to "FurryGram Desktop".
+- Purpose: every user-visible application name comes from one brand module;
+  internal identifiers (`AppName`, AppId, AppUserModelID, tdata paths, default
+  download folder, Telegram service names) intentionally unchanged.
+- Verification: build Dev; check About box title, notification preview title,
+  tray menu/tooltip, window and taskbar titles, Devices current session label,
+  media controls app name and URL-scheme descriptions; run mod tests.
+- Introduced in commit: desktop brand module commit (2026-12-22)
+
 ## Custom code location
 
 All custom implementation is outside the upstream source paths above:
 - mod/accounts/ (account-limit logic, pure C++)
+- mod/brand/ (single source of truth for user-visible FurryGram branding)
 - mod/vibegram/ (VibeGram Settings UI module, SVG logo, qrc)
 - mod/lastseen/ (RAM approximate last-seen tracker + Qt/tdesktop adapter)
 - mod/streamermode/phonespoiler/ (phone number spoiler state, decorators, settings UI)

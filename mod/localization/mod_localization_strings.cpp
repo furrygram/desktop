@@ -7,13 +7,13 @@ It is kept outside the official Telegram source tree.
 namespace Mod::Localization {
 
 extern const Translation kTranslations[] = {
-	{ u"Настройки Furrygram", u"Furrygram Settings" },
+	{ u"Настройки %1", u"%1 Settings" },
 	{ u"Кастомный форк Telegram с собственными модулями и настройками.", u"Custom Telegram fork with its own modules and settings." },
 	{ u"Категории", u"Categories" },
 	{ u"Без сортировки", u"Not Sorted" },
 	{ u"Режим стримера", u"Streamer Mode" },
 	{ u"Скрывать окна в стримах", u"Hide windows from streams" },
-	{ u"Все окна Telegram (включая медиа и мини-аппы) не показываются в трансляциях и записях экрана — Discord, Twitch, OBS и др. Локально окна остаются обычными; в стриме на их месте будет видно то, что находится за ними. В Discord нужно демонстрировать весь экран.", u"All Telegram windows (including media and mini apps) are hidden from streams and screen recordings — Discord, Twitch, OBS, etc. Locally the windows stay normal; in the stream their area shows whatever is behind them. In Discord, share your entire screen." },
+	{ u"Все окна %1 (включая медиа и мини-аппы) не показываются в трансляциях и записях экрана — Discord, Twitch, OBS и др. Локально окна остаются обычными; в стриме на их месте будет видно то, что находится за ними. В Discord нужно демонстрировать весь экран.", u"All %1 windows (including media and mini apps) are hidden from streams and screen recordings — Discord, Twitch, OBS, etc. Locally the windows stay normal; in the stream their area shows whatever is behind them. In Discord, share your entire screen." },
 	{ u"Защита от захвата", u"Capture Guard" },
 	{ u"Маскировка", u"Masking" },
 	{ u"Приблизительный последний онлайн", u"Approximate last seen" },

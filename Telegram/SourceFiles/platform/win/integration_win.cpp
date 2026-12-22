@@ -11,7 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/application.h"
 #include "core/sandbox.h"
 #include "lang/lang_keys.h"
-#include "mod/vibegram/mod_tray_icon.h"
+#include "mod/brand/mod_brand.h"
 #include "platform/win/windows_app_user_model_id.h"
 #include "platform/win/windows_taskbar_buttons.h"
 #include "platform/win/tray_win.h"
@@ -133,7 +133,7 @@ void WindowsIntegration::refreshCustomJumpList() {
 			PropVariantClear(&appIdPropVar);
 		}
 		auto titlePropVar = PROPVARIANT();
-		const auto title = Mod::VibeGram::TrayMenuText(
+		const auto title = Mod::Brand::ReplaceLegacyName(
 			tr::lng_quit_from_tray(tr::now));
 		hr = InitPropVariantFromString(
 			title.toStdWString().c_str(),

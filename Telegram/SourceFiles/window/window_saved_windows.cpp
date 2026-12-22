@@ -34,6 +34,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "mainwidget.h"
 #include "mainwindow.h"
+#include "mod/brand/mod_brand.h"
 #include "settings.h"
 #include "storage/storage_account.h"
 #include "storage/storage_shared_media.h"
@@ -1107,7 +1108,7 @@ QString SavedWindows::shellTitle(
 		? st::wrap_rtl(session->user()->name())
 		: QString();
 	return name.isEmpty()
-		? (user.isEmpty() ? u"Telegram"_q : user)
+		? (user.isEmpty() ? Mod::Brand::Name() : user)
 		: user.isEmpty()
 		? name
 		: (name + u" @ "_q + user);

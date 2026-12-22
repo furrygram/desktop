@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "media/streaming/media_streaming_instance.h"
 #include "media/streaming/media_streaming_player.h"
 #include "media/system_media_controls_video.h"
+#include "mod/brand/mod_brand.h"
 #include "ui/text/format_song_document_name.h"
 
 namespace Media {
@@ -282,7 +283,7 @@ SystemMediaControlsManager::SystemMediaControlsManager()
 		= base::Platform::SystemMediaControls::PlaybackStatus;
 	using Command = base::Platform::SystemMediaControls::Command;
 
-	_controls->setApplicationName(AppName.utf16());
+	_controls->setApplicationName(Mod::Brand::DesktopName());
 	const auto inited = _controls->init();
 	if (!inited) {
 		LOG(("SystemMediaControlsManager failed to init."));

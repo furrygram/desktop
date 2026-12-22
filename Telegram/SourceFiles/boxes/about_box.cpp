@@ -14,6 +14,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/update_checker.h"
 #include "core/version.h"
 #include "lang/lang_keys.h"
+#include "mod/brand/mod_brand.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/text/text_utilities.h"
 #include "ui/widgets/buttons.h"
@@ -66,7 +67,7 @@ rpl::producer<TextWithEntities> Text3() {
 } // namespace
 
 void AboutBox(not_null<Ui::GenericBox*> box) {
-	box->setTitle(u"Telegram Desktop"_q);
+	box->setTitle(Mod::Brand::DesktopName());
 
 	auto layout = box->verticalLayout();
 
@@ -107,9 +108,8 @@ void AboutBox(not_null<Ui::GenericBox*> box) {
 
 			box->getDelegate()->show(
 				Ui::MakeInformBox(
-					"The link to the current private alpha "
-					"version of Telegram Desktop was copied "
-					"to the clipboard."));
+					u"The link to the current private alpha version of %1 was copied to the clipboard."_q.arg(
+						Mod::Brand::DesktopName())));
 		} else {
 			File::OpenUrl(Core::App().changelogLink());
 		}

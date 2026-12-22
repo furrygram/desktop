@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/text_utilities.h"
 #include "lang/lang_file_parser.h"
 #include "lang/lang_tag.h" // kTextCommandLangTag.
+#include "mod/brand/mod_brand.h"
 #include "base/platform/base_platform_info.h"
 #include "base/qthelp_regex.h"
 #include "test/test_l10n_seams.h"
@@ -32,7 +33,8 @@ std::vector<QString> PrepareDefaultValues() {
 	auto result = std::vector<QString>();
 	result.reserve(kKeysCount);
 	for (auto i = 0; i != kKeysCount; ++i) {
-		result.emplace_back(GetOriginalValue(ushort(i)));
+		result.emplace_back(Mod::Brand::ReplaceLegacyDesktopName(
+			GetOriginalValue(ushort(i))));
 	}
 	return result;
 }
@@ -47,7 +49,7 @@ public:
 	QString takeResult() {
 		Expects(!_failed);
 
-		return std::move(_result);
+		return Mod::Brand::ReplaceLegacyDesktopName(std::move(_result));
 	}
 
 	bool parse();
@@ -297,7 +299,8 @@ void Instance::reset(const Language &data) {
 	_version = 0;
 	_nonDefaultValues.clear();
 	for (auto i = 0, count = int(_values.size()); i != count; ++i) {
-		_values[i] = GetOriginalValue(ushort(i));
+		_values[i] = Mod::Brand::ReplaceLegacyDesktopName(
+			GetOriginalValue(ushort(i)));
 	}
 	ranges::fill(_nonDefaultSet, 0);
 	updateChoosingStickerReplacement();

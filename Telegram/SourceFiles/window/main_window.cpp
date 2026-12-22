@@ -26,6 +26,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_domain.h"
 #include "main/main_session.h"
 #include "mainwidget.h" // session->content()->windowShown().
+#include "mod/brand/mod_brand.h"
 #include "mod/vibegram/mod_vibegram.h"
 #include "platform/platform_specific.h"
 #include "platform/platform_window_title.h"
@@ -1002,7 +1003,7 @@ void MainWindow::updateTitle() {
 	const auto thread = key ? key.thread() : nullptr;
 	if (!thread || settings.hideChatName) {
 		const auto title = user.isEmpty()
-			? Mod::VibeGram::WindowTitle()
+			? Mod::Brand::Name()
 			: user;
 		setDialogTitle(title + added + suffix, thread);
 		return;

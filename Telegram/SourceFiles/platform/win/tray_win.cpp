@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/version.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
+#include "mod/brand/mod_brand.h"
 #include "mod/vibegram/mod_tray_icon.h"
 #include "storage/localstorage.h"
 #include "tray.h"
@@ -277,8 +278,8 @@ void Tray::addAction(rpl::producer<QString> text, Fn<void()> &&callback) {
 void Tray::showTrayMessage() const {
 	if (!cSeenTrayTooltip() && _icon) {
 		_icon->showMessage(
-			AppName.utf16(),
-			tr::lng_tray_icon_text(tr::now),
+			Mod::Brand::DesktopName(),
+			Mod::Brand::ReplaceLegacyName(tr::lng_tray_icon_text(tr::now)),
 			QIcon(),
 			QPlatformSystemTrayIcon::Information,
 			kTooltipDelay);

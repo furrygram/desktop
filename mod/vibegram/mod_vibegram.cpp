@@ -6,6 +6,7 @@ It is kept outside the official Telegram source tree.
 
 #include "mod/ads/mod_ads.h"
 #include "mod/auth/mod_auth.h"
+#include "mod/brand/mod_brand.h"
 #include "mod/lastseen/mod_lastseen.h"
 #include "mod/localization/mod_localization.h"
 #include "mod/mainmenu/mod_main_menu.h"
@@ -34,10 +35,6 @@ It is kept outside the official Telegram source tree.
 #include "styles/style_settings.h"
 #include "ui/style/style_core_scale.h"
 
-#ifdef Q_OS_WIN
-#include "platform/win/windows_app_user_model_id.h"
-#endif // Q_OS_WIN
-
 #include <QtGui/QImage>
 #include <QtGui/QPainter>
 #include <QtGui/QPainterPath>
@@ -52,7 +49,9 @@ using namespace Settings;
 using namespace Settings::Builder;
 
 [[nodiscard]] QString VersionTitle() {
-	return u"Furrygram Desktop v"_q + QString::fromLatin1(AppVersionStr);
+	return Mod::Brand::DesktopName()
+		+ u" v"_q
+		+ QString::fromLatin1(AppVersionStr);
 }
 
 [[nodiscard]] QImage RenderBrandLogo(int pixelSide) {
@@ -568,20 +567,6 @@ const QImage &WindowLogo() {
 	return result;
 }
 
-QString WindowTitle() {
-	return u"FurryGram"_q;
-}
-
-QString AppShortcutFileName() {
-	return u"FurryGram.lnk"_q;
-}
-
-void EnsureAppShortcut() {
-#ifdef Q_OS_WIN
-	Platform::AppUserModelId::ValidateShortcut();
-#endif // Q_OS_WIN
-}
-
 Settings::Type SettingsSectionId() {
 	return VibeGramSection::Id();
 }
@@ -601,7 +586,8 @@ bool IsOwnSettingsSection(const Settings::Type &type) {
 void AddSettingsMenuEntry(Settings::Builder::SectionBuilder &builder) {
 	builder.addSectionButton({
 		.title = rpl::single(Localization::Tr(
-			Localization::String::VibeGramSettingsEntry)),
+			Localization::String::VibeGramSettingsEntry)
+				.arg(Mod::Brand::Name())),
 		.targetSection = VibeGramSection::Id(),
 		.icon = { &st::menuIconSettings },
 		.keywords = { u"mod"_q, u"modules"_q },

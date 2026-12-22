@@ -77,6 +77,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "media/clip/media_clip_reader.h" // For Media::Clip::Finish().
 #include "media/media_video_encode.h"
 #include "media/system_media_controls_manager.h"
+#include "mod/brand/mod_brand.h"
 #include "window/notifications_manager.h"
 #include "window/themes/window_theme.h"
 #include "ui/widgets/tooltip.h"
@@ -2245,11 +2246,11 @@ void Application::RegisterUrlScheme() {
 		.executable = Platform::ExecutablePathForShortcuts(),
 		.arguments = arguments,
 		.protocol = u"tg"_q,
-		.protocolName = u"Telegram Link"_q,
+		.protocolName = Mod::Brand::Name() + u" Link"_q,
 		.shortAppName = u"tdesktop"_q,
 		.longAppName = QCoreApplication::applicationName(),
-		.displayAppName = AppName.utf16(),
-		.displayAppDescription = AppName.utf16(),
+		.displayAppName = Mod::Brand::DesktopName(),
+		.displayAppDescription = Mod::Brand::DesktopName(),
 	});
 
 	base::Platform::RegisterUrlScheme(base::Platform::UrlSchemeDescriptor{
@@ -2259,8 +2260,8 @@ void Application::RegisterUrlScheme() {
 		.protocolName = u"TonSite Link"_q,
 		.shortAppName = u"tdesktop"_q,
 		.longAppName = QCoreApplication::applicationName(),
-		.displayAppName = AppName.utf16(),
-		.displayAppDescription = AppName.utf16(),
+		.displayAppName = Mod::Brand::DesktopName(),
+		.displayAppDescription = Mod::Brand::DesktopName(),
 	});
 
 	base::Platform::RegisterUrlScheme(base::Platform::UrlSchemeDescriptor{
@@ -2270,8 +2271,8 @@ void Application::RegisterUrlScheme() {
 		.protocolName = u"Ton Link"_q,
 		.shortAppName = u"tdesktop"_q,
 		.longAppName = QCoreApplication::applicationName(),
-		.displayAppName = AppName.utf16(),
-		.displayAppDescription = AppName.utf16(),
+		.displayAppName = Mod::Brand::DesktopName(),
+		.displayAppDescription = Mod::Brand::DesktopName(),
 	});
 }
 

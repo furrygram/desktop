@@ -24,6 +24,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_domain.h"
 #include "main/main_session.h"
 #include "mainwindow.h"
+#include "mod/brand/mod_brand.h"
 #include "platform/platform_notifications_manager.h"
 #include "settings/sections/settings_main.h"
 #include "settings/sections/settings_notification_accounts.h"
@@ -762,7 +763,9 @@ NotifyPreview::NotifyPreview(bool nameShown, bool previewShown)
 	_name.setText(
 		st::defaultSubsectionTitle.style,
 		tr::lng_notification_preview_title(tr::now));
-	_title.setText(st::defaultSubsectionTitle.style, AppName.utf16());
+	_title.setText(
+		st::defaultSubsectionTitle.style,
+		Mod::Brand::DesktopName());
 
 	_text.setText(
 		st::boxTextStyle,

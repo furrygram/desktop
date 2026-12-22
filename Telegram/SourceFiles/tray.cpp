@@ -11,9 +11,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/core_settings.h"
 #include "core/version.h"
 #include "lang/lang_keys.h"
+#include "mod/brand/mod_brand.h"
 #include "mod/streamermode/mod_streamermode.h"
-#include "mod/vibegram/mod_tray_icon.h"
-#include "mod/vibegram/mod_vibegram.h"
 #include "platform/platform_notifications_manager.h"
 #include "platform/platform_specific.h"
 #include "tray_accounts_menu.h"
@@ -23,14 +22,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace Core {
 
 QString TrayIconToolTip() {
-	return Mod::VibeGram::TrayToolTip(Core::App().unreadBadge());
+	return Mod::Brand::Tooltip(Core::App().unreadBadge());
 }
 
 Tray::Tray() {
 }
 
 void Tray::create() {
-	Mod::VibeGram::EnsureAppShortcut();
+	Mod::Brand::EnsureAppShortcut();
 	rebuildMenu();
 	using WorkMode = Settings::WorkMode;
 	if (Core::App().settings().workMode() != WorkMode::WindowOnly) {
@@ -86,9 +85,10 @@ void Tray::rebuildMenu() {
 		auto minimizeText = _textUpdates.events(
 		) | rpl::map([=] {
 			_activeForTrayIconAction = Core::App().isActiveForTrayMenu();
-			return Mod::VibeGram::TrayMenuText(_activeForTrayIconAction
-				? tr::lng_minimize_to_tray(tr::now)
-				: tr::lng_open_from_tray(tr::now));
+			return Mod::Brand::ReplaceLegacyName(
+				_activeForTrayIconAction
+					? tr::lng_minimize_to_tray(tr::now)
+					: tr::lng_open_from_tray(tr::now));
 		});
 
 		_tray.addAction(
@@ -112,7 +112,7 @@ void Tray::rebuildMenu() {
 	Mod::StreamerMode::AddTrayToggle(_tray);
 
 	_tray.addAction(
-		tr::lng_quit_from_tray() | rpl::map(Mod::VibeGram::TrayMenuText),
+		tr::lng_quit_from_tray() | rpl::map(Mod::Brand::ReplaceLegacyName),
 		[] { Core::Quit(); });
 
 	TrayAccountsMenu::Fill(_tray);

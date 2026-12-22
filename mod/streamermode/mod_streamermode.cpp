@@ -4,6 +4,7 @@ It is kept outside the official Telegram source tree.
 */
 #include "mod/streamermode/mod_streamermode.h"
 
+#include "mod/brand/mod_brand.h"
 #include "mod/localization/mod_localization.h"
 #include "mod/storage/mod_storage_qt.h"
 #include "platform/platform_tray.h"
@@ -421,7 +422,8 @@ void AddSettings(Settings::Builder::SectionBuilder &builder) {
 		},
 	});
 	builder.addDividerText(rpl::single(Localization::Tr(
-		Localization::String::StreamerCaptureAbout)));
+		Localization::String::StreamerCaptureAbout)
+			.arg(Mod::Brand::Name())));
 	builder.addSkip();
 }
 
