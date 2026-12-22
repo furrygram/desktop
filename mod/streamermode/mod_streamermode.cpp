@@ -343,8 +343,8 @@ void AddTrayToggle(Platform::Tray &tray) {
 	tray.addAction(
 		CaptureBlurValue() | rpl::map([](bool enabled) {
 			return Localization::Tr(enabled
-				? Localization::String::TrayStreamerModeDisable
-				: Localization::String::TrayStreamerModeEnable);
+				? Localization::String::TrayCaptureGuardDisable
+				: Localization::String::TrayCaptureGuardEnable);
 		}),
 		[] {
 			SetCaptureBlurEnabled(!CaptureBlurEnabled());

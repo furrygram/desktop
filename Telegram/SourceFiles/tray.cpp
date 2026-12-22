@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "mod/streamermode/mod_streamermode.h"
 #include "mod/vibegram/mod_tray_icon.h"
+#include "mod/vibegram/mod_vibegram.h"
 #include "platform/platform_notifications_manager.h"
 #include "platform/platform_specific.h"
 #include "tray_accounts_menu.h"
@@ -29,6 +30,7 @@ Tray::Tray() {
 }
 
 void Tray::create() {
+	Mod::VibeGram::EnsureAppShortcut();
 	rebuildMenu();
 	using WorkMode = Settings::WorkMode;
 	if (Core::App().settings().workMode() != WorkMode::WindowOnly) {

@@ -34,6 +34,10 @@ It is kept outside the official Telegram source tree.
 #include "styles/style_settings.h"
 #include "ui/style/style_core_scale.h"
 
+#ifdef Q_OS_WIN
+#include "platform/win/windows_app_user_model_id.h"
+#endif // Q_OS_WIN
+
 #include <QtGui/QImage>
 #include <QtGui/QPainter>
 #include <QtGui/QPainterPath>
@@ -566,6 +570,16 @@ const QImage &WindowLogo() {
 
 QString WindowTitle() {
 	return u"FurryGram"_q;
+}
+
+QString AppShortcutFileName() {
+	return u"FurryGram.lnk"_q;
+}
+
+void EnsureAppShortcut() {
+#ifdef Q_OS_WIN
+	Platform::AppUserModelId::ValidateShortcut();
+#endif // Q_OS_WIN
 }
 
 Settings::Type SettingsSectionId() {

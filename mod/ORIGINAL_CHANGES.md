@@ -833,6 +833,9 @@ Audit log of changes made to official Telegram Desktop source files.
   "Закрыть FurryGram" / "Quit FurryGram"; toggling changes the label to
   "Отключить Streamer Mode" / "Disable Streamer Mode" and the sidebar/settings
   switch follows.
+- Later localization change: the tray item is labeled "Включить/Отключить
+  защиту от захвата" / "Enable/Disable Capture Guard" (mod/localization only;
+  the hook is unchanged), matching the sidebar row for the same toggle.
 - Introduced in commit: desktop tray menu commit (2026-12-22)
 
 ### 59. Telegram/SourceFiles/window/main_window.cpp
@@ -858,6 +861,32 @@ Audit log of changes made to official Telegram Desktop source files.
 - Verification: right-click the running client's taskbar button; the task is
   "Закрыть FurryGram" / "Quit FurryGram" and the window entry is "FurryGram".
 - Introduced in commit: desktop taskbar menu commit (2026-12-22)
+
+### 61. Telegram/SourceFiles/platform/win/windows_app_user_model_id.cpp
+- 2026-12-22: included "mod/vibegram/mod_vibegram.h";
+  AppUserModelId::ValidateShortcut() removes the legacy Start Menu shortcut
+  "Telegram.lnk" when it validates against this executable, and uses
+  Mod::VibeGram::AppShortcutFileName() ("FurryGram.lnk") for the new shortcut;
+  CleanupShortcut() removes the same branded shortcut name.
+- Purpose: Windows reads the taskbar/jump list application name and icon for
+  the explicit AppUserModelID from the Start Menu shortcut, not from the window
+  title; naming it "FurryGram.lnk" changes the taskbar context menu entry from
+  "Telegram" to "FurryGram".
+- Verification: launch Dev, check that
+  %APPDATA%\Microsoft\Windows\Start Menu\Programs\FurryGram.lnk exists and
+  Telegram.lnk is gone; right-click the taskbar icon and confirm the entry is
+  "FurryGram".
+- Introduced in commit: desktop taskbar shortcut commit (2026-12-22)
+
+### 62. Telegram/SourceFiles/tray.cpp
+- 2026-12-22: included "mod/vibegram/mod_vibegram.h"; Tray::create() calls
+  Mod::VibeGram::EnsureAppShortcut() before rebuildMenu().
+- Purpose: validate/create the branded Start Menu shortcut on every startup
+  even when native notifications are not initialized; EnsureAppShortcut()
+  delegates to AppUserModelId::ValidateShortcut() on Windows (no-op elsewhere).
+- Verification: launch Dev; FurryGram.lnk appears in the Start Menu Programs
+  folder, Telegram.lnk disappears, and the taskbar context menu uses FurryGram.
+- Introduced in commit: desktop taskbar shortcut ensure commit (2026-12-22)
 
 ## Custom code location
 

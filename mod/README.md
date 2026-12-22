@@ -772,8 +772,8 @@ migrated). While enabled:
   `SetCaptureBlurEnabled`, so the sidebar and Settings switches stay in sync
   and share the same persisted state;
 - `AddTrayToggle` adds the same switch to the Windows tray context menu as
-  `Включить Streamer Mode` / `Enable Streamer Mode`, changing to
-  `Отключить Streamer Mode` / `Disable Streamer Mode` while enabled.
+  `Включить защиту от захвата` / `Enable Capture Guard`, changing to
+  `Отключить защиту от захвата` / `Disable Capture Guard` while enabled.
 
 The masking submodules `streamermode/phonespoiler/` and
 `streamermode/usernamespoiler/` live inside the same module directory and are
@@ -838,15 +838,19 @@ draws the unread dot in monochrome mode or the numeric badge in regular mode.
 The tray tooltip is "Furrygram Desktop", with the unread counter in parentheses
 when non-zero. The tray context menu replaces "Telegram" with "FurryGram" in
 its labels ("Открыть FurryGram" / "Open FurryGram", "Закрыть FurryGram" /
-"Quit FurryGram") and includes the Streamer Mode toggle from
-`streamermode/`. When the main window title has no chat or account name, it
-falls back to "FurryGram" (`Mod::VibeGram::WindowTitle()`), so the Windows
-taskbar thumbnail hover title and native window title show "FurryGram" plus
-the unread counter instead of "Telegram". The taskbar jump list task
+"Quit FurryGram") and includes the Capture Guard (`Защита от захвата`)
+toggle from `streamermode/`. When the main window title has no chat or account
+name, it falls back to "FurryGram" (`Mod::VibeGram::WindowTitle()`), so the
+Windows taskbar thumbnail hover title and native window title show "FurryGram"
+plus the unread counter instead of "Telegram". The taskbar jump list task
 registered in `platform/win/integration_win.cpp` passes the quit label
 through `Mod::VibeGram::TrayMenuText()`, so its context menu shows
-"Закрыть FurryGram" / "Quit FurryGram". The window icon and the settings
-logo are independent.
+"Закрыть FurryGram" / "Quit FurryGram". The taskbar application entry itself
+is named after the Start Menu shortcut created by
+`AppUserModelId::ValidateShortcut()`: it is now `FurryGram.lnk`
+(`Mod::VibeGram::AppShortcutFileName()`), and a legacy `Telegram.lnk` that
+validates against this executable is removed during startup. The window icon
+and the settings logo are independent.
 
 ## Side Menu
 
