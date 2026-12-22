@@ -654,6 +654,7 @@ void MainMenu::showFinished() {
 
 void MainMenu::setupMenu() {
 	namespace Sidebar = Mod::MainMenu;
+	const auto layout = Sidebar::Layout(_menu);
 	using namespace Settings;
 
 	const auto controller = _controller;
@@ -662,22 +663,25 @@ void MainMenu::setupMenu() {
 			IconDescriptor &&descriptor,
 			const char16_t *item = nullptr) {
 		return AddButtonWithIcon(
-			Sidebar::Container(_menu, item),
-			std::move(text),
+			layout.container(item),
+			layout.title(item, std::move(text)),
 			st::mainMenuButton,
 			std::move(descriptor));
 	};
 	const auto addBadgedAction = [&](
+			const char16_t *item,
 			rpl::producer<QString> text,
 			IconDescriptor &&descriptor,
 			rpl::producer<bool> shown,
 			QDate firstPublicReleaseDateWithBadge,
 			int badgeExtraDays = 0) {
-		const auto result = _menu->add(
+		const auto parent = layout.container(item);
+		text = layout.title(item, std::move(text));
+		const auto result = parent->add(
 			object_ptr<Ui::SlideWrap<Ui::SettingsButton>>(
-				_menu,
+				parent,
 				CreateButtonWithIcon(
-					_menu,
+					parent,
 					rpl::duplicate(text),
 					st::mainMenuButton,
 					std::move(descriptor))));
@@ -692,11 +696,11 @@ void MainMenu::setupMenu() {
 		return result->entity();
 	};
 	if (!_controller->session().supportMode()) {
-		const auto profile = Sidebar::Container(_menu, Sidebar::kProfile);
+		const auto profile = layout.container(Sidebar::kProfile);
 		profile->add(
 			CreateButtonWithIcon(
 				profile,
-				tr::lng_menu_my_profile(),
+				layout.title(Sidebar::kProfile, tr::lng_menu_my_profile()),
 				st::mainMenuButton,
 				{ &st::menuIconProfile })
 		)->setClickedCallback([=] {
@@ -704,7 +708,7 @@ void MainMenu::setupMenu() {
 				Info::Stories::MakeMyProfile(controller->session().user()));
 		});
 
-		SetupMenuBots(_menu, controller);
+		SetupMenuBots(layout.container(Sidebar::kBots), controller);
 
 		profile->add(
 			object_ptr<Ui::PlainShadow>(profile),
@@ -753,12 +757,12 @@ void MainMenu::setupMenu() {
 		});
 		const auto session = &controller->session();
 		addBadgedAction(
+			Sidebar::kWallet,
 			tr::lng_wallet_menu(),
 			{ &st::walletMenuIcon },
 			session->appConfig().value(
 			) | rpl::map([=] {
-				return session->appConfig().walletAvailable()
-					&& Sidebar::Visible(Sidebar::kWallet);
+				return session->appConfig().walletAvailable();
 			}) | rpl::distinct_until_changed(),
 			QDate(2026, 10, 9),
 			14
@@ -778,11 +782,10 @@ void MainMenu::setupMenu() {
 			controller->removeLayerBlackout();
 		};
 		const auto news = addBadgedAction(
+			Sidebar::kNews,
 			tr::lng_menu_news(),
 			{ &st::menuIconNews },
-			Sidebar::Visible(Sidebar::kNews)
-				? Api::NewsAvailableValue(session)
-				: rpl::single(false),
+			Api::NewsAvailableValue(session),
 			QDate(2026, 12, 3));
 		news->setClickedCallback([=] {
 			showNews(news->clickModifiers());
@@ -823,7 +826,8 @@ void MainMenu::setupMenu() {
 	}
 	addAction(
 		tr::lng_menu_settings(),
-		{ &st::menuIconSettings }
+		{ &st::menuIconSettings },
+		Sidebar::kSettings
 	)->setClickedCallback([=] {
 		controller->showSettings();
 	});
@@ -868,9 +872,9 @@ void MainMenu::setupMenu() {
 		}
 	}, _nightThemeToggle->lifetime());
 
-	if (Sidebar::Visible(Sidebar::kCapture)) {
-		Mod::StreamerMode::AddMainMenuToggle(_menu);
-	}
+	Mod::StreamerMode::AddMainMenuToggle(
+		layout.container(Sidebar::kCapture),
+		layout.title(Sidebar::kCapture, rpl::single(QString())));
 }
 
 void MainMenu::resizeEvent(QResizeEvent *e) {

@@ -829,16 +829,23 @@ real accounts.
 
 ## Side Menu
 
-The FurryGram Side Menu section in Settings controls which shortcuts appear
-when the menu opens. Preferences are shared across accounts in the local
-profile. Each item uses a stable `mainmenu.visible.<item>` boolean in mod
-storage and defaults to visible. Telegram still decides whether Wallet and
-News are available. Settings stays visible so every change is reversible.
+In Settings → FurryGram → Side Menu, drag rows to reorder them or drop
+shortcuts onto a folder. Drag a child between root rows to move it back.
+Double-click a name to edit it. Clearing an alias restores the localized name.
+Deleting a folder promotes its children in order. Reset restores the default
+order, names and visibility. Settings is always visible at the root.
 
-Keep item keys and settings in `mod/mainmenu/`. The integration point is
-`Window::MainMenu::setupMenu`. After a Telegram update, hide all shortcuts,
-reopen the menu, restore them via Settings and verify persistence after a
-restart. Hiding Night Mode or Capture Guard must leave its state unchanged.
+The editor stores a single JSON array in `mainmenu.layout.v1` in the local
+profile, shared across accounts. Until the first save, visibility comes from
+the existing `mainmenu.visible.<item>` keys. Keep IDs stable in `mod/mainmenu/`.
+Unknown and duplicate buttons are ignored, missing ones appended. Only the
+root can contain folders. Telegram still determines Wallet and News availability.
+
+After updating Telegram check `Window::MainMenu::setupMenu`. Move and rename
+a button, create a folder, drag a button in and out, then restart and verify
+the order. Check that empty folders disappear from the actual menu, deleting
+a folder preserves its buttons and hiding Night Mode or Capture Guard leaves
+its state unchanged. Verify reset and access to Settings.
 
 ## Updating upstream
 

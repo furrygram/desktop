@@ -28,6 +28,8 @@ void RegisterWindow(QWidget *window);
 void UnregisterWindow(QWidget *window);
 
 void AddSettings(Settings::Builder::SectionBuilder &builder);
-void AddMainMenuToggle(not_null<Ui::VerticalLayout*> menu);
+void AddMainMenuToggle(
+	not_null<Ui::VerticalLayout*> menu,
+	rpl::producer<QString> title);
 
 } // namespace Mod::StreamerMode

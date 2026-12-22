@@ -269,6 +269,11 @@ extern const Translation kTranslations[] = {
 	{ u"Недоступный чат", u"Unavailable chat" },
 	{ u"Боковое меню", u"Side Menu" },
 	{ u"Показывать в боковом меню", u"Show in Side Menu" },
+	{ u"Перетащите строку для сортировки или положите кнопку на папку. Двойной щелчок меняет название. Очистите его для возврата исходного.", u"Drag rows to reorder or drop a button onto a folder. Double-click to rename. Clear the name to restore the original." },
+	{ u"Новая папка", u"New folder" },
+	{ u"Удалить папку", u"Delete folder" },
+	{ u"Сбросить меню", u"Reset menu" },
+	{ u"Не удалось сохранить меню", u"Could not save menu" },
 };
 
 static_assert(

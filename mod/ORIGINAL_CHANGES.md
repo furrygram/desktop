@@ -608,6 +608,10 @@ Audit log of changes made to official Telegram Desktop source files.
 - Introduced in commit: 98e4ba7381
 
 ### 43. Telegram/SourceFiles/window/window_main_menu.cpp
+- 2026-12-22: Pass native button titles and destinations through
+  Mod::MainMenu::Layout in setupMenu. Only this function constructs the
+  session-specific actions and badges. Verify drag, grouping and custom labels
+  after reopening, including Settings, Night Mode, News and Capture Guard.
 - 2026-12-22: MainMenu::setupMenu delegates row visibility to mod/mainmenu.
   Telegram constructs the buttons and owns the night toggle here. Keep that
   toggle alive when hidden and preserve Wallet and News availability checks.
@@ -615,7 +619,7 @@ Audit log of changes made to official Telegram Desktop source files.
   switching themes. Settings must remain accessible.
 - Change: added include "mod/streamermode/mod_streamermode.h"; at the end of
   MainMenu::setupMenu(), right after the Night Mode toggle, calls
-  Mod::StreamerMode::AddMainMenuToggle(_menu).
+  Mod::StreamerMode::AddMainMenuToggle with the configured destination and title.
 - Purpose: expose the Streamer Mode capture toggle directly in the left
   sidebar as a localized "Hide from stream" / "Скрыть в стриме" row
   (menuIconStealth) like AyuGram Ghost Mode, kept in sync with the Settings

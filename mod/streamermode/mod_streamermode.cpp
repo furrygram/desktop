@@ -317,14 +317,15 @@ void SetCaptureBlurEnabled(bool enabled) {
 #endif
 }
 
-void AddMainMenuToggle(not_null<Ui::VerticalLayout*> menu) {
+void AddMainMenuToggle(
+		not_null<Ui::VerticalLayout*> menu,
+		rpl::producer<QString> title) {
 	if (!Supported()) {
 		return;
 	}
 	const auto button = Settings::AddButtonWithIcon(
 		menu,
-		rpl::single(Localization::Tr(
-			Localization::String::MainMenuHideFromStreamTitle)),
+		std::move(title),
 		st::mainMenuButton,
 		{ &st::menuIconStealth });
 	button->toggleOn(CaptureBlurValue());

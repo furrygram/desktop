@@ -292,6 +292,11 @@ enum class String {
 
 	CategoryMainMenu,
 	MainMenuVisible,
+	MainMenuHint,
+	MainMenuFolder,
+	MainMenuDelete,
+	MainMenuReset,
+	MainMenuFailed,
 
 	Count,
 };
