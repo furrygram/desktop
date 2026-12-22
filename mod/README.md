@@ -899,8 +899,14 @@ the existing `mainmenu.visible.<item>` keys. Keep IDs stable in `mod/mainmenu/`.
 Unknown and duplicate buttons are ignored, missing ones appended. Only the
 root can contain folders. Telegram still determines Wallet and News availability.
 
-After updating Telegram check `Window::MainMenu::setupMenu`. Move and rename
-a button, create a folder, drag a button in and out, then restart and verify
+After updating Telegram check `Window::MainMenu::setupMenu`. Left-clicking a
+visibility row should toggle only its switch; right-clicking it should open
+the rename menu without changing visibility (including if the menu is dismissed).
+The rename dialog uses Telegram's native name field and two footer buttons.
+Delete a folder from its right-click menu and confirm; its items remain.
+The help footer uses a native top divider without a bottom shadow; the settings
+layer's bottom rounding uses the same theme divider background.
+Move and rename a button, create a folder, drag a button in and out, then restart and verify
 the order. Check that empty folders disappear from the actual menu, deleting
 a folder preserves its buttons and hiding Night Mode or Capture Guard leaves
 its state unchanged. Verify reset and access to Settings.

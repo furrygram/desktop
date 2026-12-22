@@ -8,6 +8,11 @@
 #include "settings/settings_builder.h"
 #include "settings/settings_common.h"
 #include "ui/widgets/buttons.h"
+#include "ui/widgets/labels.h"
+#include "ui/widgets/menu/menu_add_action_callback.h"
+#include "ui/widgets/menu/menu_add_action_callback_factory.h"
+#include "ui/vertical_list.h"
+#include "ui/boxes/confirm_box.h"
 #include "ui/wrap/slide_wrap.h"
 #include "ui/wrap/vertical_layout.h"
 #include "styles/style_menu_icons.h"
@@ -309,9 +314,16 @@ private:
 		const auto weak = QPointer<Editor>(this);
 		_controller->show(Box([=](not_null<Ui::GenericBox*> box) {
 			box->setTitle(title);
+			const auto name = Localization::Russian() ? u"Название"_q : u"Name"_q;
+			box->addRow(object_ptr<Ui::FlatLabel>(
+				box, rpl::single(name), st::defaultSubsectionTitle),
+				st::boxRowPadding + style::margins(
+					0, st::defaultSubsectionTitlePadding.top(), 0, 0));
 			const auto field = box->addRow(object_ptr<Ui::InputField>(
-				box, st::customBadgeField, rpl::single(title), initial),
-				st::boxRowPadding);
+				box, st::settingsDeviceName, rpl::single(name), initial),
+				st::boxRowPadding - style::margins(
+					st::settingsDeviceName.textMargins.left(), 0,
+					st::settingsDeviceName.textMargins.right(), 0));
 			field->setMaxLength(40);
 			box->addSkip(st::boxRowPadding.bottom());
 			const auto submit = [=] {
@@ -336,22 +348,35 @@ private:
 			};
 			box->addButton(tr::lng_settings_save(), submit);
 			field->submits() | rpl::on_next([=] { submit(); }, box->lifetime());
-			if (folder) {
-				box->addButton(rpl::single(Tr(String::MainMenuDelete)), [=] {
-					if (weak) {
-						auto children = std::move(at(*pos).children);
-						const auto it = _rows.erase(_rows.begin() + pos->index);
-						_rows.insert(it, children.begin(), children.end());
-						save();
-					}
-					box->closeBox();
-				});
-			}
 			box->addButton(tr::lng_cancel(), [=] { box->closeBox(); });
 			box->setFocusCallback([=] {
 				field->setFocus();
 				field->selectAll();
 			});
+		}));
+	}
+
+	void deleteFolder(const QString &folderId) {
+		const auto weak = QPointer<Editor>(this);
+		const auto text = Localization::Russian()
+			? u"Удалить папку? Все её пункты останутся в боковом меню."_q
+			: u"Delete this folder? All of its items will remain in the side menu."_q;
+		_controller->show(Ui::MakeConfirmBox({
+			.text = text,
+			.confirmed = [=] {
+				if (!weak) return;
+				const auto it = std::find_if(
+					_rows.begin(), _rows.end(), [&](const MenuRow &row) {
+						return row.id.isEmpty() && row.folderId == folderId;
+					});
+				if (it == _rows.end()) return;
+				auto children = std::move(it->children);
+				const auto position = _rows.erase(it);
+				_rows.insert(position, children.begin(), children.end());
+				save();
+			},
+			.confirmText = rpl::single(Tr(String::MainMenuDelete)),
+			.confirmStyle = &st::attentionBoxButton,
 		}));
 	}
 
@@ -444,19 +469,35 @@ private:
 		if (folder || row.id == kSettings) {
 			button->setClickedCallback([=] { edit(pos); });
 		} else {
-			button->toggleOn(rpl::single(row.visible))->toggledChanges(
-			) | rpl::on_next([=](bool enabled) {
+			// SetupButtonContextMenu accepts both mouse buttons. The default
+			// toggle handler reacts to both, so drive the switch only from
+			// AbstractButton's left-click (and keyboard activation) callback.
+			const auto visible = button->lifetime().make_state<rpl::variable<bool>>(
+				row.visible);
+			button->toggleOn(visible->value(), true);
+			button->setClickedCallback([=] {
+				const auto enabled = !at(pos).visible;
 				at(pos).visible = enabled;
+				*visible = enabled;
 				save(false);
-			}, button->lifetime());
+			});
 		}
 		if (folder) {
 			button->setColorOverride(st::windowActiveTextFg->c);
 		}
+		const auto folderId = row.folderId;
 		Ui::SetupButtonContextMenu(button, &st::popupMenuWithIcons, [=](
 				not_null<Ui::PopupMenu*> menu) {
 			menu->addAction(tr::lng_settings_rename_device(tr::now),
 				[=] { edit(pos); }, &st::menuIconEdit);
+			if (folder) {
+				Ui::Menu::CreateAddActionCallback(menu)({
+					.text = Tr(String::MainMenuDelete),
+					.handler = [=] { deleteFolder(folderId); },
+					.icon = &st::menuIconDeleteAttention,
+					.isAttention = true,
+				});
+			}
 		});
 	}
 
@@ -478,6 +519,11 @@ private:
 			_rows = Load(true);
 			save();
 		});
+		// Native footer: a top divider only, not a second shadow at the
+		// bottom edge of the settings panel.
+		Ui::AddDividerText(this, rpl::single(Tr(String::MainMenuHint)),
+			st::defaultBoxDividerLabelPadding, st::defaultDividerLabel,
+			RectPart::Top);
 	}
 
 	not_null<Window::SessionController*> _controller;
@@ -633,7 +679,6 @@ void AddSettings(Settings::Builder::SectionBuilder &builder) {
 		.id = u"vibegram/mainmenu/layout"_q,
 		.title = rpl::single(Tr(String::CategoryMainMenu)),
 	});
-	builder.addDividerText(rpl::single(Tr(String::MainMenuHint)));
 }
 
 } // namespace Mod::MainMenu

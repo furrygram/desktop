@@ -269,7 +269,7 @@ extern const Translation kTranslations[] = {
 	{ u"Недоступный чат", u"Unavailable chat" },
 	{ u"Боковое меню", u"Side Menu" },
 	{ u"Показывать в боковом меню", u"Show in Side Menu" },
-	{ u"Тяните за три полоски, чтобы переместить кнопку или добавить её в папку. Нажмите правой кнопкой для переименования. Чтобы удалить папку, нажмите на её название.", u"Drag the handle to reorder or drop a button onto a folder. Right-click to rename. Click a folder name to delete it." },
+	{ u"Перетаскивайте пункты за ручки, в том числе в папки. Нажмите правой кнопкой, чтобы переименовать пункт или удалить папку.", u"Drag the handle to reorder items or move them into folders. Right-click to rename an item or delete a folder." },
 	{ u"Новая папка", u"New folder" },
 	{ u"Удалить папку", u"Delete folder" },
 	{ u"Сбросить меню", u"Reset menu" },

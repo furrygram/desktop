@@ -27,6 +27,7 @@ It is kept outside the official Telegram source tree.
 #include "settings/settings_common_session.h"
 #include "ui/qt_object_factory.h"
 #include "ui/rp_widget.h"
+#include "ui/round_rect.h"
 #include "ui/widgets/labels.h"
 #include "ui/wrap/vertical_layout.h"
 #include "window/window_session_controller.h"
@@ -454,8 +455,14 @@ public:
 
 	[[nodiscard]] rpl::producer<QString> title() override;
 
+	const Ui::RoundRect *bottomSkipRounding() const override {
+		return &_bottomSkipRounding;
+	}
+
 private:
 	void setupContent();
+
+	const Ui::RoundRect _bottomSkipRounding{ st::boxRadius, st::boxDividerBg };
 };
 
 const auto kNotSortedMeta = BuildHelper({
