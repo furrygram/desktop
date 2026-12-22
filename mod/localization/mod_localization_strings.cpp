@@ -274,6 +274,8 @@ extern const Translation kTranslations[] = {
 	{ u"Удалить папку", u"Delete folder" },
 	{ u"Сбросить меню", u"Reset menu" },
 	{ u"Не удалось сохранить меню", u"Could not save menu" },
+	{ u"Включить Streamer Mode", u"Enable Streamer Mode" },
+	{ u"Отключить Streamer Mode", u"Disable Streamer Mode" },
 };
 
 static_assert(

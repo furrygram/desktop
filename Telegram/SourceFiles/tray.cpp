@@ -11,6 +11,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "core/core_settings.h"
 #include "core/version.h"
 #include "lang/lang_keys.h"
+#include "mod/streamermode/mod_streamermode.h"
 #include "mod/vibegram/mod_tray_icon.h"
 #include "platform/platform_notifications_manager.h"
 #include "platform/platform_specific.h"
@@ -83,9 +84,9 @@ void Tray::rebuildMenu() {
 		auto minimizeText = _textUpdates.events(
 		) | rpl::map([=] {
 			_activeForTrayIconAction = Core::App().isActiveForTrayMenu();
-			return _activeForTrayIconAction
+			return Mod::VibeGram::TrayMenuText(_activeForTrayIconAction
 				? tr::lng_minimize_to_tray(tr::now)
-				: tr::lng_open_from_tray(tr::now);
+				: tr::lng_open_from_tray(tr::now));
 		});
 
 		_tray.addAction(
@@ -106,7 +107,11 @@ void Tray::rebuildMenu() {
 			[=] { toggleSoundNotifications(); });
 	}
 
-	_tray.addAction(tr::lng_quit_from_tray(), [] { Core::Quit(); });
+	Mod::StreamerMode::AddTrayToggle(_tray);
+
+	_tray.addAction(
+		tr::lng_quit_from_tray() | rpl::map(Mod::VibeGram::TrayMenuText),
+		[] { Core::Quit(); });
 
 	TrayAccountsMenu::Fill(_tray);
 

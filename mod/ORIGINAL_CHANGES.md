@@ -818,6 +818,23 @@ Audit log of changes made to official Telegram Desktop source files.
 - Verification: hover the Windows tray icon with and without unread messages.
 - Introduced in commit: desktop tray tooltip commit (2026-12-22)
 
+### 58. Telegram/SourceFiles/tray.cpp
+- 2026-12-22: included "mod/streamermode/mod_streamermode.h";
+  Core::Tray::rebuildMenu() passes the open/minimize and quit labels through
+  Mod::VibeGram::TrayMenuText() (replaces "Telegram" with "FurryGram") and
+  calls Mod::StreamerMode::AddTrayToggle(_tray) before the quit action.
+- Purpose: rename Telegram to FurryGram in the tray context menu and expose
+  the existing Streamer Mode toggle (hide windows from streams) in the tray
+  menu; the toggle label and action live in mod/ and stay in sync with the
+  sidebar and Settings switches through CaptureBlurValue()/
+  SetCaptureBlurEnabled().
+- Verification: right-click the tray icon; the menu shows "Открыть FurryGram"
+  / "Open FurryGram", "Включить Streamer Mode" / "Enable Streamer Mode", and
+  "Закрыть FurryGram" / "Quit FurryGram"; toggling changes the label to
+  "Отключить Streamer Mode" / "Disable Streamer Mode" and the sidebar/settings
+  switch follows.
+- Introduced in commit: desktop tray menu commit (2026-12-22)
+
 ## Custom code location
 
 All custom implementation is outside the upstream source paths above:

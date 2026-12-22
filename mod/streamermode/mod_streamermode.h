@@ -9,6 +9,10 @@ It is kept outside the official Telegram source tree.
 
 class QWidget;
 
+namespace Platform {
+class Tray;
+} // namespace Platform
+
 namespace Ui {
 class VerticalLayout;
 } // namespace Ui
@@ -31,5 +35,6 @@ void AddSettings(Settings::Builder::SectionBuilder &builder);
 void AddMainMenuToggle(
 	not_null<Ui::VerticalLayout*> menu,
 	rpl::producer<QString> title);
+void AddTrayToggle(Platform::Tray &tray);
 
 } // namespace Mod::StreamerMode

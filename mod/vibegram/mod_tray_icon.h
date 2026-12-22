@@ -14,6 +14,10 @@ namespace Mod::VibeGram {
 		: name;
 }
 
+[[nodiscard]] inline QString TrayMenuText(QString text) {
+	return text.replace(u"Telegram"_q, u"FurryGram"_q);
+}
+
 [[nodiscard]] inline QImage TrayPlane(int size, bool darkTaskbar) {
 	auto result = QImage(size, size, QImage::Format_ARGB32_Premultiplied);
 	result.fill(Qt::transparent);

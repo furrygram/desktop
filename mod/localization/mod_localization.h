@@ -298,6 +298,9 @@ enum class String {
 	MainMenuReset,
 	MainMenuFailed,
 
+	TrayStreamerModeEnable,
+	TrayStreamerModeDisable,
+
 	Count,
 };
 

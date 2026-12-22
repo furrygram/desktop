@@ -770,7 +770,10 @@ migrated). While enabled:
   `Защита от захвата` toggle (`st::menuIconStealth`, `st::mainMenuButton`)
   bound live to `CaptureBlurValue()` and writing back through
   `SetCaptureBlurEnabled`, so the sidebar and Settings switches stay in sync
-  and share the same persisted state.
+  and share the same persisted state;
+- `AddTrayToggle` adds the same switch to the Windows tray context menu as
+  `Включить Streamer Mode` / `Enable Streamer Mode`, changing to
+  `Отключить Streamer Mode` / `Disable Streamer Mode` while enabled.
 
 The masking submodules `streamermode/phonespoiler/` and
 `streamermode/usernamespoiler/` live inside the same module directory and are
@@ -833,7 +836,10 @@ real accounts.
 system icon size. The taskbar theme selects the brand color. Telegram still
 draws the unread dot in monochrome mode or the numeric badge in regular mode.
 The tray tooltip is "Furrygram Desktop", with the unread counter in parentheses
-when non-zero. The window icon and the settings logo are independent.
+when non-zero. The tray context menu replaces "Telegram" with "FurryGram" in
+its labels ("Открыть FurryGram" / "Open FurryGram", "Закрыть FurryGram" /
+"Quit FurryGram") and includes the Streamer Mode toggle from
+`streamermode/`. The window icon and the settings logo are independent.
 
 ## Side Menu
 

@@ -6,6 +6,7 @@ It is kept outside the official Telegram source tree.
 
 #include "mod/localization/mod_localization.h"
 #include "mod/storage/mod_storage_qt.h"
+#include "platform/platform_tray.h"
 #include "settings.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_common.h"
@@ -333,6 +334,21 @@ void AddMainMenuToggle(
 	) | rpl::on_next([=](bool enabled) {
 		SetCaptureBlurEnabled(enabled);
 	}, button->lifetime());
+}
+
+void AddTrayToggle(Platform::Tray &tray) {
+	if (!Supported()) {
+		return;
+	}
+	tray.addAction(
+		CaptureBlurValue() | rpl::map([](bool enabled) {
+			return Localization::Tr(enabled
+				? Localization::String::TrayStreamerModeDisable
+				: Localization::String::TrayStreamerModeEnable);
+		}),
+		[] {
+			SetCaptureBlurEnabled(!CaptureBlurEnabled());
+		});
 }
 
 void RegisterWindow(QWidget *window) {
