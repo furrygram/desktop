@@ -28,6 +28,7 @@ It is kept outside the official Telegram source tree.
 #include "ui/qt_object_factory.h"
 #include "ui/rp_widget.h"
 #include "ui/round_rect.h"
+#include "ui/widgets/buttons.h"
 #include "ui/widgets/labels.h"
 #include "ui/wrap/vertical_layout.h"
 #include "window/window_session_controller.h"
@@ -246,27 +247,31 @@ void BuildNotSortedContent(SectionBuilder &builder) {
 		},
 		.keywords = { u"tracking"_q, u"utm"_q, u"links"_q, u"ссылки"_q },
 	});
-	builder.addButton({
+	// A reactive setting already drives the switch. Ignore the built-in
+	// click toggle, which would otherwise invert the new value once more.
+	if (const auto button = builder.addButton({
 		.id = u"vibegram/paste_link_on_selection"_q,
 		.title = rpl::single(Localization::Tr(Localization::String::PasteLinkOnSelection)),
 		.st = &st::settingsButtonNoIcon,
-		.toggled = Mod::LinkCleaner::PasteLinkEnabledValue(),
-		.onClick = [] {
-			Mod::LinkCleaner::SetPasteLinkEnabled(!Mod::LinkCleaner::PasteLinkEnabled());
-		},
 		.keywords = { u"paste"_q, u"link"_q, u"hyperlink"_q, u"ctrl+v"_q },
-	});
-	builder.addButton({
+	})) {
+		button->toggleOn(Mod::LinkCleaner::PasteLinkEnabledValue(), true);
+		button->setClickedCallback([] {
+			Mod::LinkCleaner::SetPasteLinkEnabled(!Mod::LinkCleaner::PasteLinkEnabled());
+		});
+	}
+	if (const auto button = builder.addButton({
 		.id = u"vibegram/paste_link_without_preview"_q,
 		.title = rpl::single(Localization::Tr(Localization::String::PasteLinkDisablePreview)),
 		.st = &st::settingsButton,
-		.toggled = Mod::LinkCleaner::DisablePreviewValue(),
-		.onClick = [] {
-			Mod::LinkCleaner::SetDisablePreview(!Mod::LinkCleaner::DisablePreview());
-		},
 		.keywords = { u"preview"_q, u"embed"_q, u"link"_q },
 		.shown = Mod::LinkCleaner::PasteLinkEnabledValue(),
-	});
+	})) {
+		button->toggleOn(Mod::LinkCleaner::DisablePreviewValue(), true);
+		button->setClickedCallback([] {
+			Mod::LinkCleaner::SetDisablePreview(!Mod::LinkCleaner::DisablePreview());
+		});
+	}
 	builder.addSkip();
 }
 
