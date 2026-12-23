@@ -305,6 +305,8 @@ enum class String {
 	StableChatList,
 	CleanupInProgress,
 	CleanupIncomplete,
+	PasteLinkOnSelection,
+	PasteLinkDisablePreview,
 	Count,
 };
 

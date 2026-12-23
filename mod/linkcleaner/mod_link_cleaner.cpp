@@ -28,23 +28,82 @@ bool &Setting() {
 	return enabled;
 }
 
+rpl::variable<bool> &PasteLinkSetting() {
+	static auto value = rpl::variable<bool>(
+		Storage::ConfigBool(u"links.paste_on_selection"_q, false));
+	return value;
+}
+
+rpl::variable<bool> &DisablePreviewSetting() {
+	static auto value = rpl::variable<bool>(
+		Storage::ConfigBool(u"links.selection_no_preview"_q, false));
+	return value;
+}
+
+rpl::event_stream<Ui::InputField*> &PreviewRemovalStream() {
+	static auto result = new rpl::event_stream<Ui::InputField*>();
+	return *result;
+}
+
+bool ContainsLink(const TextWithTags &marked, const QString &link) {
+	for (const auto &tag : marked.tags) {
+		if (TextUtilities::SplitTags(tag.id).contains(QStringView(link))) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool SuitableSelection(const TextWithTags &marked) {
+	if (marked.text.trimmed().isEmpty()
+		|| marked.text.contains(u'\n')
+		|| marked.text.contains(u'\r')
+		|| marked.text.contains(QChar::ParagraphSeparator)) {
+		return false;
+	}
+	// Inline formatting survives native link editing. Existing links,
+	// mentions, dates, code and other special tags retain normal paste.
+	using Field = Ui::InputField;
+	for (const auto &tag : marked.tags) {
+		for (const auto part : TextUtilities::SplitTags(tag.id)) {
+			if (part != Field::kTagBold && part != Field::kTagItalic
+				&& part != Field::kTagUnderline && part != Field::kTagStrikeOut
+				&& part != Field::kTagSpoiler) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+bool AdjacentLink(Ui::InputField *field, int from, int till, const QString &link) {
+	return (from > 0 && ContainsLink(field->getTextWithTagsPart(from - 1, from), link))
+		|| (till < field->document()->characterCount() - 1
+			&& ContainsLink(field->getTextWithTagsPart(till, till + 1), link));
+}
+
 void ShowRestoreToast(
 		Ui::InputField *field,
 		int from,
 		int till,
-		const QString &original) {
+		const QString &original,
+		const QString &insertedLink = QString()) {
 	if (from >= till) return;
+	const auto hyperlink = !insertedLink.isEmpty();
+	if (hyperlink && AdjacentLink(field, from, till, insertedLink)) return;
 	auto selection = field->textCursor();
 	selection.setPosition(from);
 	selection.setPosition(till, QTextCursor::KeepAnchor);
 	const auto expected = selection.selectedText();
 	const auto draft = selection.document()->toPlainText();
+	const auto taggedDraft = hyperlink ? field->getTextWithTags() : TextWithTags();
 	const auto document = QPointer<QTextDocument>(selection.document());
 	const auto guard = QPointer<Ui::InputField>(field);
 	crl::on_main(field, [=] {
 		if (!guard || !document || !guard->isVisible()
 			|| guard->document().get() != document.data()
-			|| document->toPlainText() != draft) {
+			|| document->toPlainText() != draft
+			|| (hyperlink && guard->getTextWithTags() != taggedDraft)) {
 			return;
 		}
 		// Choose the nearest containing chat surface with space above the
@@ -83,6 +142,7 @@ void ShowRestoreToast(
 				if (!guard || !document || !guard->isVisible()
 					|| guard->document().get() != document.data()
 					|| document->toPlainText() != draft
+					|| (hyperlink && guard->getTextWithTags() != taggedDraft)
 					|| till >= document->characterCount()) {
 					return false;
 				}
@@ -90,8 +150,18 @@ void ShowRestoreToast(
 				cursor.setPosition(from);
 				cursor.setPosition(till, QTextCursor::KeepAnchor);
 				if (cursor.selectedText() != expected) return false;
-				cursor.insertText(original);
-				guard->setTextCursor(cursor);
+				if (hyperlink) {
+					const auto selected = guard->getTextWithTagsPart(from, till);
+					if (!ContainsLink(selected, insertedLink)
+						|| AdjacentLink(guard, from, till, insertedLink)) {
+						return false;
+					}
+					guard->commitMarkdownLinkEdit(
+						{ from, till }, selected, original.trimmed());
+				} else {
+					cursor.insertText(original);
+					guard->setTextCursor(cursor);
+				}
 				guard->ensureCursorVisible();
 				return false;
 			},
@@ -105,7 +175,9 @@ void ShowRestoreToast(
 			guard->changes() | rpl::on_next([=] {
 				// Telegram can normalize formatting after insertion, without
 				// actually changing the draft. Keep the action in that case.
-				if (!document || document->toPlainText() != draft) {
+				if (!document || document->toPlainText() != draft
+					|| (hyperlink && guard
+						&& guard->getTextWithTags() != taggedDraft)) {
 					*active = false;
 					if (const auto strong = toast->get()) strong->hideAnimated();
 				}
@@ -137,8 +209,42 @@ void SetEnabled(bool enabled) {
 	(void)Storage::ConfigSet(u"links.clean_tracking"_q, enabled);
 }
 
+bool PasteLinkEnabled() {
+	return PasteLinkSetting().current();
+}
+
+rpl::producer<bool> PasteLinkEnabledValue() {
+	return PasteLinkSetting().value();
+}
+
+void SetPasteLinkEnabled(bool enabled) {
+	PasteLinkSetting() = enabled;
+	(void)Storage::ConfigSet(u"links.paste_on_selection"_q, enabled);
+}
+
+bool DisablePreview() {
+	return DisablePreviewSetting().current();
+}
+
+rpl::producer<bool> DisablePreviewValue() {
+	return DisablePreviewSetting().value();
+}
+
+void SetDisablePreview(bool enabled) {
+	DisablePreviewSetting() = enabled;
+	(void)Storage::ConfigSet(u"links.selection_no_preview"_q, enabled);
+}
+
+rpl::producer<> PreviewRemovalRequests(Ui::InputField *field) {
+	return PreviewRemovalStream().events()
+		| rpl::filter([field](Ui::InputField *candidate) {
+			return candidate == field;
+		})
+		| rpl::to_empty;
+}
+
 bool TryPaste(Ui::InputField *field, const QMimeData *data) {
-	if (!Enabled() || data->hasImage()) return false;
+	if ((!Enabled() && !PasteLinkEnabled()) || data->hasImage()) return false;
 	const auto urls = data->urls();
 	if (urls.size() > 1 || (!urls.isEmpty() && urls.front().isLocalFile())) {
 		return false;
@@ -198,12 +304,40 @@ bool TryPaste(Ui::InputField *field, const QMimeData *data) {
 		}
 	}
 	const auto input = text.toUtf8();
-	const auto cleaned = Logic::Clean(std::string_view(input.constData(), static_cast<size_t>(input.size())));
+	const auto cleaned = Enabled()
+		? Logic::Clean(std::string_view(input.constData(), static_cast<size_t>(input.size())))
+		: std::string(input.constData(), static_cast<size_t>(input.size()));
 	const auto output = QString::fromUtf8(cleaned.data(), cleaned.size());
-	if (output == text) return false;
-	const auto offset = original.indexOf(text);
 	auto cursor = field->textCursor();
 	const auto from = cursor.selectionStart();
+	const auto end = cursor.selectionEnd();
+	const auto selected = (PasteLinkEnabled() && !plain && cursor.hasSelection())
+		? field->getTextWithTagsPart(from, end)
+		: TextWithTags();
+	const auto mode = Logic::ChoosePasteMode(
+		PasteLinkEnabled(),
+		SuitableSelection(selected),
+		plain,
+		output != text);
+	if (mode == Logic::PasteMode::LinkSelection) {
+		// Native formatting path retains the selected text and undo history.
+		const auto before = field->getTextWithTags();
+		field->commitMarkdownLinkEdit({ from, end }, selected, output);
+		if (field->getTextWithTags() != before) {
+			field->ensureCursorVisible();
+			if (output != text) {
+				ShowRestoreToast(field, from, field->textCursor().position(),
+					text, output);
+			}
+			if (DisablePreview()) {
+				PreviewRemovalStream().fire_copy(field);
+			}
+			return true;
+		}
+		// A field that cannot create links must still accept ordinary paste.
+	}
+	if (output == text) return false;
+	const auto offset = original.indexOf(text);
 	cursor.insertText(original.left(offset) + output + original.mid(offset + text.size()));
 	const auto till = cursor.position();
 	field->setTextCursor(cursor);

@@ -19,6 +19,17 @@ Audit log of changes made to official Telegram Desktop source files.
 - Purpose: extend Telegram's existing two-second hover freeze only in the active, visible normal list while the setting is enabled and pointer remains over it. Keep native sort, unread updates, pin drag and leave behavior.
 - Verify: enable Stable chat list, hover the conversation list for over two seconds, receive messages in another conversation, check no date reordering until pointer leaves; disable and verify native behavior.
 
+### 2026-12-23: selected-text hyperlink paste
+- Path: Telegram/SourceFiles/history/view/controls/history_view_webpage_processor.cpp.
+- Hook: subscribe to a synchronous field-scoped preview-removal request from
+  Mod::LinkCleaner (the existing message-field MIME hook is unchanged).
+  Set the native draft removal flag before reparsing the new entity,
+  then apply ordinary preview removal. No public upstream header changes.
+- Verify: paste a single HTTP(S) URL over selected ordinary/bold text,
+  check the label and target (Ctrl+K), undo, plain-paste with Ctrl+Shift+V,
+  and enable the nested preview setting to confirm no card appears. With
+  tracking cleanup enabled the restore action changes only the target.
+
 ### 2026-12-22: chat_helpers/message_field.cpp
 - Path: Telegram/SourceFiles/chat_helpers/message_field.cpp
 - Hook: before the original MIME handler (but after Telegram's special drag format), delegate safe single-link clipboard paste to Mod::LinkCleaner. Other MIME input follows the original handler unchanged.

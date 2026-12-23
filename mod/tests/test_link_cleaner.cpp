@@ -25,4 +25,21 @@ int main() {
 	check("https://example.com/?q=a%26b&utm_campaign=x", "https://example.com/?q=a%26b");
 	check("https://example.com/?utm_source=x&%73ig=y", "https://example.com/?utm_source=x&%73ig=y");
 	check("https://example.com/?utm_source=x;id=2", "https://example.com/?utm_source=x;id=2");
+	using Mod::LinkCleaner::Logic::ChoosePasteMode;
+	using Mod::LinkCleaner::Logic::PasteMode;
+	const auto mode = [](bool enabled, bool selected, bool plain, bool cleaned,
+			PasteMode expected) {
+		if (ChoosePasteMode(enabled, selected, plain, cleaned) != expected) {
+			std::cerr << "Unexpected paste routing\n";
+			std::exit(1);
+		}
+	};
+	mode(true, true, false, false, PasteMode::LinkSelection);
+	mode(true, true, false, true, PasteMode::LinkSelection);
+	mode(false, true, false, false, PasteMode::Native);
+	mode(false, true, false, true, PasteMode::CleanPlain);
+	mode(true, false, false, false, PasteMode::Native);
+	mode(true, false, false, true, PasteMode::CleanPlain);
+	mode(true, true, true, false, PasteMode::Native);
+	mode(true, true, true, true, PasteMode::CleanPlain);
 }

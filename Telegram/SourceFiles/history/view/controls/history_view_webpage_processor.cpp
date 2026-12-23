@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/controls/history_view_webpage_processor.h"
 
+#include "mod/linkcleaner/mod_link_cleaner.h"
 #include "base/unixtime.h"
 #include "data/data_chat_participant_status.h"
 #include "data/data_file_origin.h"
@@ -220,6 +221,13 @@ WebpageProcessor::WebpageProcessor(
 		_parsedLinks = std::move(parsed);
 		checkPreview();
 	}, _lifetime);
+
+	Mod::LinkCleaner::PreviewRemovalRequests(field)
+		| rpl::on_next([=] {
+			_draft.removed = true;
+			_parser.parseNow();
+			apply({ .removed = true }, false);
+		}, _lifetime);
 
 	_resolver->resolved() | rpl::on_next([=](QString link) {
 		if (_link != link

@@ -38,6 +38,18 @@ bool Sensitive(std::string_view key) {
 
 } // namespace
 
+PasteMode ChoosePasteMode(
+		bool linkEnabled,
+		bool suitableSelection,
+		bool plainPaste,
+		bool trackingChanged) {
+	return (linkEnabled && suitableSelection && !plainPaste)
+		? PasteMode::LinkSelection
+		: trackingChanged
+		? PasteMode::CleanPlain
+		: PasteMode::Native;
+}
+
 std::string Clean(std::string_view url) {
 	const auto unchanged = [&] { return std::string(url); };
 	const auto scheme = url.find("://");

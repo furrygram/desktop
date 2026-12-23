@@ -246,6 +246,27 @@ void BuildNotSortedContent(SectionBuilder &builder) {
 		},
 		.keywords = { u"tracking"_q, u"utm"_q, u"links"_q, u"ссылки"_q },
 	});
+	builder.addButton({
+		.id = u"vibegram/paste_link_on_selection"_q,
+		.title = rpl::single(Localization::Tr(Localization::String::PasteLinkOnSelection)),
+		.st = &st::settingsButtonNoIcon,
+		.toggled = Mod::LinkCleaner::PasteLinkEnabledValue(),
+		.onClick = [] {
+			Mod::LinkCleaner::SetPasteLinkEnabled(!Mod::LinkCleaner::PasteLinkEnabled());
+		},
+		.keywords = { u"paste"_q, u"link"_q, u"hyperlink"_q, u"ctrl+v"_q },
+	});
+	builder.addButton({
+		.id = u"vibegram/paste_link_without_preview"_q,
+		.title = rpl::single(Localization::Tr(Localization::String::PasteLinkDisablePreview)),
+		.st = &st::settingsButton,
+		.toggled = Mod::LinkCleaner::DisablePreviewValue(),
+		.onClick = [] {
+			Mod::LinkCleaner::SetDisablePreview(!Mod::LinkCleaner::DisablePreview());
+		},
+		.keywords = { u"preview"_q, u"embed"_q, u"link"_q },
+		.shown = Mod::LinkCleaner::PasteLinkEnabledValue(),
+	});
 	builder.addSkip();
 }
 

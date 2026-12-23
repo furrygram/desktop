@@ -942,6 +942,19 @@ restoring the original link; changing or sending the draft dismisses it, and
 restoration validates the unchanged document and exact inserted text. Unit
 tests cover exact query/fragment preservation.
 
+The independent Paste links into selected text setting uses the existing
+Telegram Ctrl+K formatting path when a single validated HTTP(S) URL is
+pasted onto plain or inline-formatted text. It retains the label and its
+formatting, and native undo works as for Ctrl+K. Multi-line/special-tag
+selections, file drops, non-URL clipboard content and explicit plain paste
+(Ctrl+Shift+V) retain ordinary paste behavior. Tracking cleanup and the
+restore toast work with the hyperlink target, not its visible label.
+The optional nested Without link previews toggle slides into view when
+enabled; it uses Telegram's native draft-level preview removal flag after
+reparsing the new entity (no preview request for this paste). Other normal
+pastes are unchanged. Both settings default to off. The routing matrix is
+covered by the link cleaner unit tests.
+
 ## Stable chat list (desktop)
 
 Optional and off by default. In FurryGram settings, Stable chat list extends

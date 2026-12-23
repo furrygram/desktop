@@ -280,6 +280,8 @@ extern const Translation kTranslations[] = {
 	{ u"Стабильный список чатов", u"Stable chat list" },
 	{ u"Очистка…", u"Clearing…" },
 	{ u"Очистка прервана. Очищено: %1", u"Cleanup interrupted. Cleared: %1" },
+	{ u"Вставлять ссылки в выделенный текст", u"Paste links into selected text" },
+	{ u"Без предпросмотра ссылок", u"Without link previews" },
 };
 
 static_assert(
